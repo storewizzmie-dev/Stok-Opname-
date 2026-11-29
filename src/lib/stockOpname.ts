@@ -1033,22 +1033,21 @@ export function formatShortRupiahTag(amount: number): string {
   if (abs >= 1_000_000) {
     return `${(abs / 1_000_000).toLocaleString('id-ID', {
       maximumFractionDigits: 1,
-    })} jt`;
+    })} Jt`;
   }
   if (abs >= 1_000) {
     return `${(abs / 1_000).toLocaleString('id-ID', {
       maximumFractionDigits: 1,
-    })} rb`;
+    })} Rb`;
   }
   return '';
 }
 
-export function formatRupiah(amount: number, includeShort = true): string {
+export function formatRupiah(amount: number, _includeShort = true): string {
   const absRounded = Math.abs(Math.round(amount));
   const base = `Rp ${absRounded.toLocaleString('id-ID')}`;
-  if (!includeShort) return base;
-  if (absRounded >= 1_000_000) return `${base} jt`;
-  if (absRounded >= 1_000) return `${base} rb`;
+  if (absRounded >= 1_000_000) return `${base} Jt`;
+  if (absRounded >= 1_000) return `${base} Rb`;
   return base;
 }
 
@@ -1057,10 +1056,10 @@ export function formatCompactRupiah(amount: number): string {
   if (abs >= 1_000_000) {
     return `${(abs / 1_000_000).toLocaleString('id-ID', {
       maximumFractionDigits: 1,
-    })}jt`;
+    })} Jt`;
   }
   if (abs >= 1_000) {
-    return `${Math.round(abs / 1_000).toLocaleString('id-ID')}rb`;
+    return `${Math.round(abs / 1_000).toLocaleString('id-ID')} Rb`;
   }
   return abs.toLocaleString('id-ID');
 }

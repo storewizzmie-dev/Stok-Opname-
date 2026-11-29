@@ -14,7 +14,7 @@ import { Sheet } from './Sheet';
 /* ---------- helpers ---------- */
 const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
 const rp = (v: number) => `${sign(v)}${formatCompactRupiah(Math.abs(v))}`;
-const rpFull = (v: number) => `${sign(v)}Rp ${Math.abs(Math.round(v)).toLocaleString('id-ID')}`;
+const rpFull = (v: number) => `${sign(v)}${formatRupiah(Math.abs(v))}`;
 const tone = (v: number) => (v < -0.5 ? 'neg' : v > 0.5 ? 'pos' : 'zero');
 const dayNum = (d: string) => Number(d.slice(8));
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];

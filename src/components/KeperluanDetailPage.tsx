@@ -355,80 +355,50 @@ export function KeperluanDetailPage({
 
   return (
     <div className="space-y-4">
-      {/* TOP BAR: TOMBOL KEMBALI KE BERANDA + PILIHAN 4 KEPERLUAN */}
-      <section className="rounded-3xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-3.5 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onBackToBeranda}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F9F5F0] hover:bg-[#FEE7DE] dark:bg-[#26201B] dark:hover:bg-[#342D27] border border-[#F8C8B6] dark:border-[#48413B] text-xs sm:text-sm font-extrabold text-[#A33D05] dark:text-amber-300 transition-all cursor-pointer shadow-2xs"
-          >
-            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-            <span>Kembali ke Beranda</span>
-          </button>
+      {/* STICKY TOP BAR: TOMBOL KEMBALI KE BERANDA + PERIODE */}
+      <div className="sticky top-[3.75rem] md:top-[3.25rem] z-30 rounded-2xl bg-white/95 dark:bg-[#18130F]/95 backdrop-blur-md border border-[#F8C8B6] dark:border-[#3E3731] p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+        <button
+          type="button"
+          onClick={onBackToBeranda}
+          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F9F5F0] hover:bg-[#FEE7DE] dark:bg-[#26201B] dark:hover:bg-[#342D27] border border-[#F8C8B6] dark:border-[#48413B] text-xs sm:text-sm font-extrabold text-[#A33D05] dark:text-amber-300 transition-all cursor-pointer shadow-2xs shrink-0"
+        >
+          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+          <span>Kembali ke Beranda</span>
+        </button>
 
-          {/* Period & Scope Controls */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-[#814730] dark:text-[#BEB6AC] mr-1">
-              Periode:{' '}
-              <strong className="text-[#451300] dark:text-white">
-                {periodLabel}
-              </strong>{' '}
-              ({summary.activeDates.length} hari)
-            </span>
+        {/* Period & Scope Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-[#814730] dark:text-[#BEB6AC] hidden sm:inline mr-1">
+            Periode:{' '}
+            <strong className="text-[#451300] dark:text-white">
+              {periodLabel}
+            </strong>{' '}
+            ({summary.activeDates.length} hari)
+          </span>
 
-            <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5">
-              <button
-                type="button"
-                onClick={() => {
-                  onChangeViewScope('range');
-                  onOpenRangePicker();
-                }}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                  viewScope === 'range'
-                    ? 'wizzmie-pink-pill text-white'
-                    : 'text-[#451300] dark:text-slate-300 hover:text-[#BE490C]'
-                }`}
-              >
-                <CalendarRange className="w-3.5 h-3.5" />
-                <span>Rentang Tanggal</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeViewScope('day')}
-                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                  viewScope === 'day'
-                    ? 'wizzmie-pink-pill text-white'
-                    : 'text-[#451300] dark:text-slate-300 hover:text-[#BE490C]'
-                }`}
-              >
-                <CalendarDays className="w-3.5 h-3.5" />
-                <span>Cek 1 Hari</span>
-              </button>
-            </div>
-
-            {viewScope === 'day' && (
-              <select
-                aria-label="Pilih tanggal"
-                value={activeDay}
-                onChange={(e) => onSelectDay(e.target.value)}
-                className="px-2.5 py-1 text-xs font-bold rounded-full border border-[#F8C8B6] dark:border-[#37302A] bg-white dark:bg-[#241D18] text-[#451300] dark:text-slate-200 cursor-pointer"
-              >
-                {activeMonthDates
-                  .slice()
-                  .reverse()
-                  .map((d) => (
-                    <option key={d} value={d}>
-                      {formatDateFullId(d)}
-                    </option>
-                  ))}
-              </select>
-            )}
+          <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5">
+            <button
+              type="button"
+              onClick={() => {
+                onChangeViewScope('range');
+                onOpenRangePicker();
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                viewScope === 'range'
+                  ? 'wizzmie-pink-pill text-white'
+                  : 'text-[#451300] dark:text-slate-300 hover:text-[#BE490C]'
+              }`}
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              <span>Ubah Tanggal</span>
+            </button>
           </div>
         </div>
+      </div>
 
-        {/* 4 Keperluan Quick Switcher Tabs (Shows exact item count for active Minus / Lebih mode) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 pt-2 border-t border-[#ECE7E2] dark:border-[#322B25]">
+      {/* 4 Keperluan Quick Switcher Tabs */}
+      <section className="rounded-3xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-3.5 sm:p-5 shadow-xs">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           {KEPERLUAN_GROUP_LIST.map((g) => {
             const isSelected = g.id === activeKeperluanId;
             const bStat = allBucketsSummary[g.id];
@@ -847,11 +817,6 @@ export function KeperluanDetailPage({
                                       >
                                         {formatDateId(entry.date)}
                                       </button>
-                                      {r[10] && (
-                                        <span className="text-[10px] font-mono text-[#924D32] dark:text-[#BEB6AC]">
-                                          No. {r[10]}
-                                        </span>
-                                      )}
                                     </div>
                                     <div className="text-[11px] font-mono text-[#814730] dark:text-[#BEB6AC] tabular-nums">
                                       Di Sistem ESB: {formatQty(r[2])} {unit} ·

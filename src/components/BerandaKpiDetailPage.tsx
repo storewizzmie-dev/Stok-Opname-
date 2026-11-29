@@ -3,9 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
-  ArrowRight,
   ArrowUp,
-  Calculator,
   CalendarDays,
   CalendarRange,
   Check,
@@ -30,7 +28,6 @@ import {
   formatQty,
   formatQtyMap,
   formatRupiah,
-  formatSignedQty,
 } from '../lib/stockOpname';
 
 export type BerandaKpiPageType = 'neg' | 'pos' | 'net' | 'pas';
@@ -46,7 +43,7 @@ interface FilteredProductEntry {
 
 export function BerandaKpiDetailPage({
   pageType,
-  onChangePageType,
+  onChangePageType: _onChangePageType,
   onBackToBeranda,
   onOpenProductInCekBarang,
   onOpenDayInHarian,
@@ -74,8 +71,12 @@ export function BerandaKpiDetailPage({
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [sortOrder, setSortOrder] = useState<'largest' | 'name'>('largest');
-  const [pasScope, setPasScope] = useState<'pasProducts' | 'allPasEvents'>('pasProducts');
-  const [expandedProducts, setExpandedProducts] = useState<Record<string, boolean>>({});
+  const [pasScope, setPasScope] = useState<'pasProducts' | 'allPasEvents'>(
+    'pasProducts'
+  );
+  const [expandedProducts, setExpandedProducts] = useState<
+    Record<string, boolean>
+  >({});
 
   useEffect(() => {
     setSearch('');
@@ -84,9 +85,17 @@ export function BerandaKpiDetailPage({
     setExpandedProducts({});
   }, [pageType]);
 
-  const totalUniqueProducts = Math.max(1, Object.keys(summary.productMap).length);
+  const totalUniqueProducts = Math.max(
+    1,
+    Object.keys(summary.productMap).length
+  );
   const exactRowAccPct = summary.totalRowsCount
-    ? Number(((summary.totalPasRowsCount / summary.totalRowsCount) * 100).toFixed(2)).toLocaleString('id-ID')
+    ? Number(
+        (
+          (summary.totalPasRowsCount / summary.totalRowsCount) *
+          100
+        ).toFixed(2)
+      ).toLocaleString('id-ID')
     : '0';
   const exactProdAccPct = Number(
     ((summary.pasProductCount / totalUniqueProducts) * 100).toFixed(2)
@@ -200,7 +209,10 @@ export function BerandaKpiDetailPage({
       if (pageType === 'net') {
         return Math.abs(b.displayVal) - Math.abs(a.displayVal);
       }
-      return b.stat.pasDays - a.stat.pasDays || a.stat.name.localeCompare(b.stat.name, 'id');
+      return (
+        b.stat.pasDays - a.stat.pasDays ||
+        a.stat.name.localeCompare(b.stat.name, 'id')
+      );
     });
 
     return list;
@@ -215,17 +227,11 @@ export function BerandaKpiDetailPage({
     viewScope === 'day'
       ? formatDateFullId(activeDay)
       : viewScope === 'range'
-      ? `${formatDateRangeFullLabel(activeRange.start, activeRange.end)} (${summary.activeDates.length} hari)`
+      ? `${formatDateRangeFullLabel(activeRange.start, activeRange.end)} (${
+          summary.activeDates.length
+        } hari)`
       : `${formatMonthId(activeMonth)} (${summary.activeDates.length} hari)`;
 
-  const negProductTotalCount = useMemo(
-    () => Object.values(summary.productMap).filter((p) => p.negVal < -0.5).length,
-    [summary.productMap]
-  );
-  const posProductTotalCount = useMemo(
-    () => Object.values(summary.productMap).filter((p) => p.posVal > 0.5).length,
-    [summary.productMap]
-  );
   const everPasProductTotalCount = useMemo(
     () => Object.values(summary.productMap).filter((p) => p.pasDays > 0).length,
     [summary.productMap]
@@ -235,113 +241,33 @@ export function BerandaKpiDetailPage({
 
   return (
     <div className="space-y-4">
-      {/* Top Navigation & Period Bar */}
-      <div className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200 dark:border-[#352E28] p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-xs">
+      {/* Sticky Top Navigation & Period Bar (Stays fixed in position when scrolling) */}
+      <div className="sticky top-[3.75rem] md:top-[3.25rem] z-30 rounded-2xl bg-white/95 dark:bg-[#18130F]/95 backdrop-blur-md border border-slate-200 dark:border-[#352E28] p-3 sm:p-4 flex items-center justify-between gap-2 shadow-sm">
         <button
           type="button"
           onClick={onBackToBeranda}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-pink-50 dark:bg-white/5 dark:hover:bg-white/10 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-white transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-3 sm:px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-pink-50 dark:bg-white/5 dark:hover:bg-white/10 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-white transition-colors cursor-pointer shrink-0"
         >
-          <ArrowLeft className="w-4 h-4 text-pink-600 dark:text-pink-400" />
+          <ArrowLeft className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0" />
           <span>Kembali ke Beranda</span>
         </button>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline">
-            Periode: <strong className="text-slate-800 dark:text-slate-200">{periodLabel}</strong>
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 hidden sm:inline truncate">
+            Periode:{' '}
+            <strong className="text-slate-800 dark:text-slate-200">
+              {periodLabel}
+            </strong>
           </span>
           <button
             type="button"
             onClick={onOpenRangePicker}
-            className="v2-ghost"
+            className="v2-ghost shrink-0"
           >
             <CalendarRange className="w-3.5 h-3.5" />
             <span>Ubah Tanggal</span>
           </button>
         </div>
-      </div>
-
-      {/* 4 Card Switcher Tabs */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <button
-          type="button"
-          onClick={() => onChangePageType('neg')}
-          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-            pageType === 'neg'
-              ? 'bg-rose-50 dark:bg-rose-950/35 border-rose-400 dark:border-rose-500 shadow-xs'
-              : 'bg-white dark:bg-[#18130F] border-slate-200 dark:border-[#352E28] opacity-75 hover:opacity-100'
-          }`}
-        >
-          <div className="text-[10px] font-extrabold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-            Kekurangan Stok
-          </div>
-          <div className="text-xs sm:text-sm font-black font-mono text-rose-600 dark:text-rose-400 mt-1 tabular-nums truncate">
-            −{formatRupiah(Math.abs(summary.totalNeg), false)}
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            {negProductTotalCount} barang minus
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangePageType('pos')}
-          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-            pageType === 'pos'
-              ? 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-400 dark:border-emerald-500 shadow-xs'
-              : 'bg-white dark:bg-[#18130F] border-slate-200 dark:border-[#352E28] opacity-75 hover:opacity-100'
-          }`}
-        >
-          <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
-            Kelebihan Stok
-          </div>
-          <div className="text-xs sm:text-sm font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums truncate">
-            +{formatRupiah(Math.abs(summary.totalPos), false)}
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            {posProductTotalCount} barang lebih
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangePageType('net')}
-          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-            pageType === 'net'
-              ? 'bg-pink-50 dark:bg-pink-950/35 border-pink-400 dark:border-pink-500 shadow-xs'
-              : 'bg-white dark:bg-[#18130F] border-slate-200 dark:border-[#352E28] opacity-75 hover:opacity-100'
-          }`}
-        >
-          <div className="text-[10px] font-extrabold uppercase tracking-wider text-pink-600 dark:text-pink-400">
-            Hasil Gabungan
-          </div>
-          <div className="text-xs sm:text-sm font-black font-mono text-pink-600 dark:text-pink-400 mt-1 tabular-nums truncate">
-            {sign(summary.netTotal)}{formatRupiah(Math.abs(summary.netTotal), false)}
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            {totalUniqueProducts} total barang
-          </div>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onChangePageType('pas')}
-          className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
-            pageType === 'pas'
-              ? 'bg-purple-50 dark:bg-purple-950/35 border-purple-400 dark:border-purple-500 shadow-xs'
-              : 'bg-white dark:bg-[#18130F] border-slate-200 dark:border-[#352E28] opacity-75 hover:opacity-100'
-          }`}
-        >
-          <div className="text-[10px] font-extrabold uppercase tracking-wider text-purple-600 dark:text-purple-400">
-            Akurasi Stok Pas
-          </div>
-          <div className="text-xs sm:text-sm font-black font-mono text-purple-600 dark:text-purple-400 mt-1 tabular-nums truncate">
-            {exactRowAccPct}%
-          </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            {summary.pasProductCount} barang pas
-          </div>
-        </button>
       </div>
 
       {/* Main Hero Banner for Selected KPI Page */}
@@ -359,10 +285,18 @@ export function BerandaKpiDetailPage({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-              {pageType === 'neg' && <ArrowDown className="w-4 h-4 text-rose-600" />}
-              {pageType === 'pos' && <ArrowUp className="w-4 h-4 text-emerald-600" />}
-              {pageType === 'net' && <Scale className="w-4 h-4 text-pink-600" />}
-              {pageType === 'pas' && <Check className="w-4 h-4 text-purple-600" />}
+              {pageType === 'neg' && (
+                <ArrowDown className="w-4 h-4 text-rose-600 shrink-0" />
+              )}
+              {pageType === 'pos' && (
+                <ArrowUp className="w-4 h-4 text-emerald-600 shrink-0" />
+              )}
+              {pageType === 'net' && (
+                <Scale className="w-4 h-4 text-pink-600 shrink-0" />
+              )}
+              {pageType === 'pas' && (
+                <Check className="w-4 h-4 text-purple-600 shrink-0" />
+              )}
               <span>
                 {pageType === 'neg'
                   ? 'Halaman Khusus Data Barang Kekurangan Stok (Minus Saja)'
@@ -388,37 +322,30 @@ export function BerandaKpiDetailPage({
               }`}
             >
               {pageType === 'neg'
-                ? `−${formatRupiah(Math.abs(summary.totalNeg), false)}`
+                ? `−${formatRupiah(Math.abs(summary.totalNeg))}`
                 : pageType === 'pos'
-                ? `+${formatRupiah(Math.abs(summary.totalPos), false)}`
+                ? `+${formatRupiah(Math.abs(summary.totalPos))}`
                 : pageType === 'pas'
                 ? `${exactRowAccPct}% (${summary.pasProductCount} Barang Pas · Rp 0)`
-                : `${sign(summary.netTotal)}${formatRupiah(Math.abs(summary.netTotal), false)}`}
+                : `${sign(summary.netTotal)}${formatRupiah(
+                    Math.abs(summary.netTotal)
+                  )}`}
             </div>
 
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
               {pageType === 'neg' &&
-                `Menampilkan khusus ${itemsForPage.length} barang yang mengalami minus (${totalMatchingRowsCount} catatan tanggal minus) dengan total persis −${formatRupiah(
-                  Math.abs(summary.totalNeg),
-                  false
-                )}.`}
+                `Menampilkan khusus ${itemsForPage.length} barang yang mengalami minus (${totalMatchingRowsCount} catatan tanggal minus).`}
               {pageType === 'pos' &&
-                `Menampilkan khusus ${itemsForPage.length} barang yang mengalami kelebihan stok (${totalMatchingRowsCount} catatan tanggal lebih) dengan total persis +${formatRupiah(
-                  Math.abs(summary.totalPos),
-                  false
-                )}.`}
+                `Menampilkan khusus ${itemsForPage.length} barang yang mengalami kelebihan stok (${totalMatchingRowsCount} catatan tanggal lebih).`}
               {pageType === 'pas' &&
                 `Menampilkan khusus barang yang stoknya pas (Hitungan Gudang = Sistem ESB, Selisih Rp 0). Akurasi pengecekan: ${summary.totalPasRowsCount} dari ${summary.totalRowsCount} catatan (${exactRowAccPct}%), atau ${summary.pasProductCount} dari ${totalUniqueProducts} barang pas bersih (${exactProdAccPct}%).`}
               {pageType === 'net' &&
                 `Total Kelebihan (+${formatRupiah(
-                  Math.abs(summary.totalPos),
-                  false
+                  Math.abs(summary.totalPos)
                 )}) dikurangi Total Kekurangan (−${formatRupiah(
-                  Math.abs(summary.totalNeg),
-                  false
+                  Math.abs(summary.totalNeg)
                 )}) = ${sign(summary.netTotal)}${formatRupiah(
-                  Math.abs(summary.netTotal),
-                  false
+                  Math.abs(summary.netTotal)
                 )}.`}
             </p>
           </div>
@@ -459,7 +386,7 @@ export function BerandaKpiDetailPage({
                 1. Total Kelebihan Stok
               </div>
               <div className="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                +{formatRupiah(Math.abs(summary.totalPos), false)}
+                +{formatRupiah(Math.abs(summary.totalPos))}
               </div>
             </div>
             <div className="rounded-xl bg-white dark:bg-[#130E0B] p-3 border border-rose-200 dark:border-rose-900/50">
@@ -467,7 +394,7 @@ export function BerandaKpiDetailPage({
                 2. Total Kekurangan Stok
               </div>
               <div className="text-sm sm:text-base font-black text-rose-600 dark:text-rose-400 mt-0.5">
-                −{formatRupiah(Math.abs(summary.totalNeg), false)}
+                −{formatRupiah(Math.abs(summary.totalNeg))}
               </div>
             </div>
             <div className="rounded-xl bg-white dark:bg-[#130E0B] p-3 border border-pink-300 dark:border-pink-500/40">
@@ -481,7 +408,8 @@ export function BerandaKpiDetailPage({
                     : 'text-emerald-600 dark:text-emerald-400'
                 }`}
               >
-                {sign(summary.netTotal)}{formatRupiah(Math.abs(summary.netTotal), false)}
+                {sign(summary.netTotal)}
+                {formatRupiah(Math.abs(summary.netTotal))}
               </div>
             </div>
           </div>
@@ -522,7 +450,9 @@ export function BerandaKpiDetailPage({
             <select
               aria-label="Urutkan"
               value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as 'largest' | 'name')}
+              onChange={(e) =>
+                setSortOrder(e.target.value as 'largest' | 'name')
+              }
               className="w-full px-3 py-2.5 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-slate-50 dark:bg-[#130E0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
             >
               <option value="largest">
@@ -562,7 +492,9 @@ export function BerandaKpiDetailPage({
             >
               {pageType === 'pas'
                 ? 'Pas Rp 0'
-                : `${sign(filteredTotalVal)}${formatRupiah(Math.abs(filteredTotalVal), false)}`}
+                : `${sign(filteredTotalVal)}${formatRupiah(
+                    Math.abs(filteredTotalVal)
+                  )}`}
             </strong>
           </span>
         </div>
@@ -590,34 +522,31 @@ export function BerandaKpiDetailPage({
                 key={s.name}
                 className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200 dark:border-[#352E28] overflow-hidden shadow-2xs"
               >
-                <div className="p-3.5 sm:p-4 space-y-3">
+                <div className="p-3 sm:p-4 space-y-2.5">
                   {/* Top Row: Rank + Name + Exact Value */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-start gap-2.5 min-w-0">
-                      <span className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-mono font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                      <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-mono font-extrabold text-[11px] sm:text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
                         {idx + 1}
                       </span>
-                      <div className="min-w-0">
-                        <div className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug break-words">
+                      <div className="min-w-0 flex-1">
+                        <div className="font-extrabold text-xs sm:text-base text-slate-900 dark:text-white leading-snug break-words">
                           {s.name}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400">
                           {s.code && (
                             <span className="font-mono font-bold text-pink-600 dark:text-pink-400">
                               {s.code}
                             </span>
                           )}
                           <span>Bagian: {s.category}</span>
-                          {s.purposes.length > 0 && (
-                            <span>· {s.purposes.join(', ')}</span>
-                          )}
                         </div>
                       </div>
                     </div>
 
                     <div className="text-right shrink-0 font-mono tabular-nums whitespace-nowrap">
                       <div
-                        className={`text-sm sm:text-base font-black ${
+                        className={`text-xs sm:text-base font-black ${
                           pageType === 'neg'
                             ? 'text-rose-600 dark:text-rose-400'
                             : pageType === 'pos'
@@ -634,11 +563,10 @@ export function BerandaKpiDetailPage({
                         {pageType === 'pas'
                           ? 'Pas Rp 0'
                           : `${sign(item.displayVal)}${formatRupiah(
-                              Math.abs(item.displayVal),
-                              false
+                              Math.abs(item.displayVal)
                             )}`}
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      <div className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                         {item.entries.length} tanggal{' '}
                         {pageType === 'neg'
                           ? 'minus'
@@ -651,38 +579,38 @@ export function BerandaKpiDetailPage({
                     </div>
                   </div>
 
-                  {/* Metrics Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-3 py-2">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
-                        Di Sistem ESB
+                  {/* Precision 3-Column Metrics Grid (Fits cleanly on mobile & desktop) */}
+                  <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
+                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-2.5 sm:px-3 py-2 min-w-0">
+                      <div className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold truncate">
+                        Sistem ESB
                       </div>
-                      <div className="font-mono font-bold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums break-words">
+                      <div className="font-mono font-bold text-[11px] sm:text-xs text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums truncate">
                         {sysLabel}
                       </div>
                     </div>
 
-                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-3 py-2">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-2.5 sm:px-3 py-2 min-w-0">
+                      <div className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold truncate">
                         Hitungan Gudang
                       </div>
-                      <div className="font-mono font-bold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums break-words">
+                      <div className="font-mono font-bold text-[11px] sm:text-xs text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums truncate">
                         {opLabel}
                       </div>
                     </div>
 
-                    <div className="col-span-2 sm:col-span-1 rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-3 py-2">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
+                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-2.5 sm:px-3 py-2 min-w-0 text-right">
+                      <div className="text-[9px] sm:text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold truncate">
                         {pageType === 'neg'
-                          ? 'Total Kuantitas Minus'
+                          ? 'Total Minus'
                           : pageType === 'pos'
-                          ? 'Total Kuantitas Lebih'
+                          ? 'Total Lebih'
                           : pageType === 'pas'
-                          ? 'Status Selisih'
+                          ? 'Selisih'
                           : 'Selisih Bersih'}
                       </div>
                       <div
-                        className={`font-mono font-bold mt-0.5 tabular-nums break-words ${
+                        className={`font-mono font-bold text-[11px] sm:text-xs mt-0.5 tabular-nums truncate ${
                           pageType === 'neg'
                             ? 'text-rose-600 dark:text-rose-400'
                             : pageType === 'pos'
@@ -700,7 +628,7 @@ export function BerandaKpiDetailPage({
                   </div>
 
                   {/* Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -709,9 +637,9 @@ export function BerandaKpiDetailPage({
                           [s.name]: !prev[s.name],
                         }))
                       }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-pink-50 dark:bg-white/5 dark:hover:bg-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-pink-50 dark:bg-white/5 dark:hover:bg-white/10 text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
                     >
-                      <CalendarDays className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
+                      <CalendarDays className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
                       <span>
                         Lihat Tanggal{' '}
                         {pageType === 'neg'
@@ -724,26 +652,26 @@ export function BerandaKpiDetailPage({
                         ({item.entries.length} catatan)
                       </span>
                       {isExpanded ? (
-                        <ChevronUp className="w-3.5 h-3.5" />
+                        <ChevronUp className="w-3.5 h-3.5 shrink-0" />
                       ) : (
-                        <ChevronDown className="w-3.5 h-3.5" />
+                        <ChevronDown className="w-3.5 h-3.5 shrink-0" />
                       )}
                     </button>
 
                     <button
                       type="button"
                       onClick={() => onOpenProductInCekBarang(s.name)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-500/10 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-500/10 transition-colors cursor-pointer shrink-0"
                     >
                       <span>Buka di Cek Barang</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                     </button>
                   </div>
                 </div>
 
-                {/* Expanded Per-Date Rows (Strictly filtered to match the page mode) */}
+                {/* Expanded Per-Date Rows (Strictly filtered & precision-aligned for mobile) */}
                 {isExpanded && (
-                  <div className="border-t border-slate-200 dark:border-[#352E28] bg-slate-50/70 dark:bg-[#130E0B] divide-y divide-slate-200/70 dark:divide-[#29221D]">
+                  <div className="border-t border-slate-200 dark:border-[#352E28] bg-slate-50/80 dark:bg-[#130E0B] divide-y divide-slate-200/80 dark:divide-[#29221D]">
                     {item.entries.map((entry, eIdx) => {
                       const r = entry.meta.row;
                       const unit = r[1];
@@ -762,62 +690,86 @@ export function BerandaKpiDetailPage({
                       return (
                         <div
                           key={`${entry.date}-${eIdx}`}
-                          className="px-3.5 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                          className="p-3 sm:px-4 sm:py-3 space-y-2 text-xs"
                         >
-                          <div className="space-y-0.5 min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
+                          {/* Row Header: Date + Unit Price on left, Rupiah Diff on right */}
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2 min-w-0">
                               <button
                                 type="button"
                                 onClick={() => onOpenDayInHarian(entry.date)}
-                                className="font-bold text-slate-900 dark:text-white hover:text-pink-600 underline decoration-dotted cursor-pointer"
+                                className="inline-flex items-center gap-1 font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-pink-600 underline decoration-dotted cursor-pointer"
                               >
-                                {formatDateId(entry.date)}
+                                <span>{formatDateId(entry.date)}</span>
                               </button>
-                              {r[10] && (
-                                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                                  No. {r[10]}
+                              {r[5] > 0 && (
+                                <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#1E1813] border border-slate-200/80 dark:border-[#352E28] text-[10px] sm:text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                                  Harga {formatRupiah(r[5])}/{unit}
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
-                              Sistem ESB: {formatQty(r[2])} {unit} · Hitungan Gudang:{' '}
-                              {formatQty(r[3])} {unit}
-                              {r[5] > 0 &&
-                                ` · Harga ${formatRupiah(r[5], false)}/${unit}`}
+
+                            <div
+                              className={`font-mono font-black text-xs sm:text-sm tabular-nums whitespace-nowrap shrink-0 ${
+                                rowState === 'neg'
+                                  ? 'text-rose-600 dark:text-rose-400'
+                                  : rowState === 'pos'
+                                  ? 'text-emerald-600 dark:text-emerald-400'
+                                  : 'text-purple-600 dark:text-purple-400'
+                              }`}
+                            >
+                              {rowState === 'neg'
+                                ? `−${formatRupiah(Math.abs(r[6]))}`
+                                : rowState === 'pos'
+                                ? `+${formatRupiah(Math.abs(r[6]))}`
+                                : 'Rp 0'}
                             </div>
                           </div>
 
-                          <div className="sm:text-right shrink-0 font-mono tabular-nums whitespace-nowrap">
-                            <div
-                              className={`font-bold ${
-                                rowState === 'neg'
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : rowState === 'pos'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-purple-600 dark:text-purple-400'
-                              }`}
-                            >
-                              {rowState === 'neg'
-                                ? `Minus ${formatQty(r[4])} ${unit}`
-                                : rowState === 'pos'
-                                ? `Lebih ${formatQty(r[4])} ${unit}`
-                                : `Pas 0 ${unit}`}
-                              {packNote ? ` (${packNote})` : ''}
+                          {/* Row 3-Column Aligned Numbers: Sistem ESB | Hitungan Gudang | Selisih */}
+                          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 rounded-xl bg-white dark:bg-[#1A1410] border border-slate-200/70 dark:border-[#2C2520] px-2.5 sm:px-3 py-2 font-mono tabular-nums">
+                            <div className="min-w-0">
+                              <div className="text-[9px] sm:text-[10px] font-sans font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Sistem ESB
+                              </div>
+                              <div className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
+                                {formatQty(r[2])} {unit}
+                              </div>
                             </div>
-                            <div
-                              className={`text-[11px] font-extrabold ${
-                                rowState === 'neg'
-                                  ? 'text-rose-600 dark:text-rose-400'
+
+                            <div className="min-w-0">
+                              <div className="text-[9px] sm:text-[10px] font-sans font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Hitungan Gudang
+                              </div>
+                              <div className="text-[11px] sm:text-xs font-bold text-slate-900 dark:text-slate-100 mt-0.5 truncate">
+                                {formatQty(r[3])} {unit}
+                              </div>
+                            </div>
+
+                            <div className="min-w-0 text-right">
+                              <div className="text-[9px] sm:text-[10px] font-sans font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                                Selisih
+                              </div>
+                              <div
+                                className={`text-[11px] sm:text-xs font-extrabold mt-0.5 truncate ${
+                                  rowState === 'neg'
+                                    ? 'text-rose-600 dark:text-rose-400'
+                                    : rowState === 'pos'
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-purple-600 dark:text-purple-400'
+                                }`}
+                              >
+                                {rowState === 'neg'
+                                  ? `Minus ${formatQty(r[4])} ${unit}`
                                   : rowState === 'pos'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-purple-600 dark:text-purple-400'
-                              }`}
-                            >
-                              {rowState === 'neg'
-                                ? `−${formatRupiah(Math.abs(r[6]), false)}`
-                                : rowState === 'pos'
-                                ? `+${formatRupiah(Math.abs(r[6]), false)}`
-                                : 'Rp 0'}
+                                  ? `Lebih ${formatQty(r[4])} ${unit}`
+                                  : `Pas 0 ${unit}`}
+                              </div>
+                              {packNote && (
+                                <div className="text-[10px] font-sans font-semibold text-slate-500 dark:text-slate-400 truncate">
+                                  ({packNote})
+                                </div>
+                              )}
                             </div>
                           </div>
                         </div>
