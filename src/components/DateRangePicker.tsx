@@ -163,11 +163,16 @@ export function DateRangePicker({
 
   useEffect(() => {
     if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onOpenChange(false);
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [isOpen, onOpenChange]);
 
   if (!isOpen) return null;
@@ -274,10 +279,10 @@ export function DateRangePicker({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[420px] bg-white dark:bg-[#141018] border border-pink-200/80 dark:border-pink-500/25 rounded-3xl overflow-hidden shadow-[0_24px_60px_-15px_rgba(219,39,119,0.28)] flex flex-col"
+        className="w-full max-w-[420px] max-h-[90vh] bg-white dark:bg-[#141018] border border-pink-200/80 dark:border-pink-500/25 rounded-3xl overflow-hidden shadow-[0_24px_60px_-15px_rgba(219,39,119,0.28)] flex flex-col"
       >
         {/* Top Glowing Live Capsule Header */}
-        <div className="px-4 py-3 bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-600 text-white flex items-center justify-between gap-2">
+        <div className="px-4 py-3 bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-600 text-white flex items-center justify-between gap-2 shrink-0">
           <div className="min-w-0 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
               <CalendarRange className="w-4 h-4 text-white" />
@@ -311,7 +316,7 @@ export function DateRangePicker({
           </button>
         </div>
 
-        <div className="p-3.5 space-y-3">
+        <div data-modal-scroll className="p-3.5 space-y-3 overflow-y-auto overscroll-contain">
           {/* Compact Single-Row Year + Month Horizontal Ribbon */}
           <div className="flex items-center gap-1.5">
             <div className="inline-flex items-center bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl px-1 py-1 shrink-0">

@@ -27,12 +27,22 @@ export function LenisGsapProvider({
 
     if (prefersReducedMotion) return;
 
+    const isInsideModalNode = (node: HTMLElement | null): boolean => {
+      if (!node || typeof node.closest !== 'function') return false;
+      return Boolean(
+        node.closest(
+          '[data-lenis-prevent], [role="dialog"], .s3-modal, .s3-sheet-root, .s3-sheet, .s3-sheet-body'
+        )
+      );
+    };
+
     const lenis = new Lenis({
       duration: 1.1,
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
       wheelMultiplier: 0.95,
       touchMultiplier: 1.5,
+      prevent: (node: HTMLElement) => isInsideModalNode(node),
     });
     lenisRef.current = lenis;
 
@@ -45,7 +55,61 @@ export function LenisGsapProvider({
     gsap.ticker.add(tickerCallback);
     gsap.ticker.lagSmoothing(0);
 
+    // Ensure wheel scrolling anywhere inside an open modal scrolls the modal's scrollable container and never the background page
+    const handleGlobalWheel = (e: WheelEvent) => {
+      const target = e.target as HTMLElement | null;
+      const modalRoot = target?.closest?.(
+        '[role="dialog"], .s3-modal, .s3-sheet-root'
+      ) as HTMLElement | null;
+
+      const anyOpenModal =
+        modalRoot ||
+        (document.querySelector(
+          '[role="dialog"], .s3-modal, .s3-sheet-root'
+        ) as HTMLElement | null);
+
+      if (!anyOpenModal) return;
+
+      // Check if target is already inside a vertically scrollable element within the modal
+      let el: HTMLElement | null = target;
+      while (el && el !== anyOpenModal && el !== document.body) {
+        const style = window.getComputedStyle(el);
+        const canScrollY =
+          (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+          el.scrollHeight > el.clientHeight;
+        if (canScrollY) {
+          const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+          const atBottom =
+            el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
+            e.deltaY > 0;
+          if (atTop || atBottom) {
+            e.preventDefault();
+          }
+          return;
+        }
+        el = el.parentElement;
+      }
+
+      // Cursor is on modal header, non-scrolling box area, or backdrop: forward scroll to modal's primary scrollable container
+      const candidates = Array.from(
+        anyOpenModal.querySelectorAll<HTMLElement>(
+          '.s3-sheet-body, [data-modal-scroll], .overflow-y-auto'
+        )
+      );
+      const scrollBox =
+        candidates.find((c) => c.scrollHeight > c.clientHeight) ??
+        candidates[0];
+
+      e.preventDefault();
+      if (scrollBox) {
+        scrollBox.scrollTop += e.deltaY;
+      }
+    };
+
+    window.addEventListener('wheel', handleGlobalWheel, { passive: false });
+
     return () => {
+      window.removeEventListener('wheel', handleGlobalWheel);
       gsap.ticker.remove(tickerCallback);
       lenis.destroy();
       lenisRef.current = null;

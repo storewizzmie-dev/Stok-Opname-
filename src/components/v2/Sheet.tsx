@@ -32,11 +32,11 @@ export function Sheet({ open, onClose, title, eyebrow, children, wide }: {
   return createPortal(
     <AnimatePresence>
       {open && (
-        <div className="s3-sheet-root">
+        <div className="s3-sheet-root" data-lenis-prevent>
           <motion.div className="s3-sheet-backdrop" onClick={onClose}
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} />
           <motion.div
-            role="dialog" aria-modal="true"
+            role="dialog" aria-modal="true" data-lenis-prevent
             className={`s3-sheet ${desktop ? 's3-sheet-side' : 's3-sheet-bottom'} ${wide ? 's3-sheet-wide' : ''}`}
             initial={desktop ? { x: '100%' } : { y: '100%' }}
             animate={desktop ? { x: 0 } : { y: 0 }}
@@ -55,7 +55,7 @@ export function Sheet({ open, onClose, title, eyebrow, children, wide }: {
               </div>
               <button type="button" className="s3-icon-btn" onClick={onClose} aria-label="Tutup"><X className="w-4 h-4" /></button>
             </header>
-            <div className="s3-sheet-body" onPointerDown={(e) => e.stopPropagation()}>{children}</div>
+            <div data-modal-scroll className="s3-sheet-body" onPointerDown={(e) => e.stopPropagation()}>{children}</div>
           </motion.div>
         </div>
       )}

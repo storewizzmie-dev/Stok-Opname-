@@ -63,6 +63,10 @@ import {
   KeperluanDetailPage,
   KeperluanGroupId,
 } from './components/KeperluanDetailPage';
+import {
+  BerandaKpiDetailPage,
+  BerandaKpiPageType,
+} from './components/BerandaKpiDetailPage';
 import heroInventory3d from './assets/images/hero_inventory_3d_1795152375997.jpg';
 import {
   PnlDataset,
@@ -292,6 +296,8 @@ export default function App() {
   const [purposeRankMode, setPurposeRankMode] = useState<RankMode>('neg');
   const [activeKeperluanPageId, setActiveKeperluanPageId] =
     useState<KeperluanGroupId | null>(null);
+  const [activeBerandaKpiPage, setActiveBerandaKpiPage] =
+    useState<BerandaKpiPageType | null>(null);
   const [selectedCombinedMonths, setSelectedCombinedMonths] = useState<
     string[]
   >([]);
@@ -831,6 +837,7 @@ export default function App() {
       const n = Number(e.key);
       if (n >= 1 && n <= 5 && !e.metaKey && !e.ctrlKey) {
         setActiveKeperluanPageId(null);
+        setActiveBerandaKpiPage(null);
         setActiveTab(order[n - 1]);
       }
     };
@@ -840,7 +847,7 @@ export default function App() {
 
   return (
       <LenisGsapProvider
-      activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}`}
+      activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}`}
     >
       <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-20 md:pb-10 transition-colors">
       {/* Unified Hidden File Input: Stock Opname & Profit Loss Consolidation */}
@@ -874,6 +881,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setActiveKeperluanPageId(null);
+                  setActiveBerandaKpiPage(null);
                   setActiveTab(item.id);
                 }}
                 className={`wz-side-item ${isActive ? 'is-active' : ''}`}
@@ -1815,6 +1823,33 @@ export default function App() {
                       onOpenInfo={setActiveInfoKey}
                     />
                   </>
+                ) : activeBerandaKpiPage ? (
+                  <BerandaKpiDetailPage
+                    pageType={activeBerandaKpiPage}
+                    onChangePageType={(nextType) => {
+                      setActiveBerandaKpiPage(nextType);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onBackToBeranda={() => {
+                      setActiveBerandaKpiPage(null);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onOpenProductInCekBarang={(name) => {
+                      setActiveBerandaKpiPage(null);
+                      handlePickProduct(name);
+                    }}
+                    onOpenDayInHarian={(date) => {
+                      setActiveBerandaKpiPage(null);
+                      handleOpenDayInHarian(date);
+                    }}
+                    onOpenRangePicker={() => setIsRangePickerOpen(true)}
+                    summary={summary}
+                    data={data}
+                    activeMonth={activeMonth}
+                    activeDay={activeDay}
+                    activeRange={activeRange}
+                    viewScope={viewScope}
+                  />
                 ) : activeKeperluanPageId ? (
                   <KeperluanDetailPage
                     activeKeperluanId={activeKeperluanPageId}
@@ -2019,11 +2054,17 @@ export default function App() {
                           .join(', ')})`
                       : 'conic-gradient(#D65106 0deg 360deg)';
 
+                  const allProductsList = Object.values(summary.productMap);
+                  const negOnlyProducts = allProductsList
+                    .filter((p) => p.negVal < -0.5)
+                    .sort((a, b) => a.negVal - b.negVal);
+                  const posOnlyProducts = allProductsList
+                    .filter((p) => p.posVal > 0.5)
+                    .sort((a, b) => b.posVal - a.posVal);
+
                   const rankedItems = (
-                    rankMode === 'neg'
-                      ? summary.topDeficits
-                      : summary.topSurpluses
-                  ).slice(0, 5);
+                    rankMode === 'neg' ? negOnlyProducts : posOnlyProducts
+                  ).slice(0, 10);
                   const totalRankedAbs =
                     (rankMode === 'neg'
                       ? Math.abs(summary.totalNeg)
@@ -2031,10 +2072,24 @@ export default function App() {
 
                   return (
                     <div className="space-y-4">
-                      {/* V2 BERANDA HERO & 4 COMPACT KPI CARDS */}
+                      {/* V2 BERANDA HERO & 4 COMPACT KPI CARDS (ANGKA REAL TANPA PENGGENAPAN) */}
                       {(() => {
-                        const acc = summary.totalRowsCount ? Math.round((summary.totalPasRowsCount / summary.totalRowsCount) * 100) : 0;
-                        const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
+                        const accExact = summary.totalRowsCount
+                          ? Number(
+                              (
+                                (summary.totalPasRowsCount /
+                                  summary.totalRowsCount) *
+                                100
+                              ).toFixed(2)
+                            ).toLocaleString('id-ID')
+                          : '0';
+                        const sign = (v: number) =>
+                          v < -0.5 ? '−' : v > 0.5 ? '+' : '';
+                        const openKpiPage = (page: BerandaKpiPageType) => {
+                          setActiveKeperluanPageId(null);
+                          setActiveBerandaKpiPage(page);
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        };
                         return (
                           <>
                             <section className="v2-hero">
@@ -2042,56 +2097,126 @@ export default function App() {
                               <div className="relative flex items-center justify-between gap-3">
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <div className={`v2-hero-num ${summary.netTotal < -0.5 ? 'v2-t-neg' : 'v2-t-pos'}`}>
-                                      {sign(summary.netTotal)}{formatCompactRupiah(Math.abs(summary.netTotal))}
+                                    <div
+                                      className={`v2-hero-num ${
+                                        summary.netTotal < -0.5
+                                          ? 'v2-t-neg'
+                                          : 'v2-t-pos'
+                                      }`}
+                                    >
+                                      {sign(summary.netTotal)}
+                                      {formatRupiah(
+                                        Math.abs(summary.netTotal),
+                                        false
+                                      )}
                                     </div>
-                                    <InfoButton guideKey="overview" onOpen={setActiveInfoKey} />
+                                    <InfoButton
+                                      guideKey="overview"
+                                      onOpen={setActiveInfoKey}
+                                    />
                                   </div>
                                   <p className="v2-hero-sub truncate">
                                     Selisih stok bersih ·{' '}
-                                    {viewScope === 'day' ? formatDateId(activeDay) : formatDateRangeFullLabel(activeRange.start, activeRange.end)}
+                                    {viewScope === 'day'
+                                      ? formatDateId(activeDay)
+                                      : formatDateRangeFullLabel(
+                                          activeRange.start,
+                                          activeRange.end
+                                        )}
                                   </p>
                                 </div>
                                 <div className="v2-controls shrink-0">
-                                  <button type="button" className="v2-ghost" onClick={() => setIsRangePickerOpen(true)}>
-                                    <CalendarRange className="w-3.5 h-3.5" /> Ubah Tanggal
+                                  <button
+                                    type="button"
+                                    className="v2-ghost"
+                                    onClick={() => setIsRangePickerOpen(true)}
+                                  >
+                                    <CalendarRange className="w-3.5 h-3.5" />{' '}
+                                    Ubah Tanggal
                                   </button>
                                 </div>
                               </div>
                             </section>
 
                             <div className="v2-kpis">
-                              <button type="button" className="v2-kpi v2-neg text-left cursor-pointer" onClick={() => setBerandaModal('neg')}>
+                              <button
+                                type="button"
+                                className="v2-kpi v2-neg text-left cursor-pointer hover:border-rose-400 transition-colors"
+                                onClick={() => openKpiPage('neg')}
+                              >
                                 <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon"><TrendingDown /></div>
-                                  <div className="v2-kpi-label">Kekurangan Stok</div>
+                                  <div className="v2-kpi-icon">
+                                    <TrendingDown />
+                                  </div>
+                                  <div className="v2-kpi-label">
+                                    Kekurangan Stok
+                                  </div>
                                 </div>
-                                <div className="v2-kpi-value">−{formatCompactRupiah(Math.abs(summary.totalNeg))}</div>
-                                <div className="v2-kpi-sub">{summary.negProductCount} barang · ketuk detail</div>
+                                <div className="v2-kpi-value">
+                                  −{formatRupiah(Math.abs(summary.totalNeg), false)}
+                                </div>
+                                <div className="v2-kpi-sub">
+                                  {negOnlyProducts.length} barang minus · buka halaman
+                                </div>
                               </button>
-                              <button type="button" className="v2-kpi v2-pos text-left cursor-pointer" onClick={() => setBerandaModal('pos')}>
+                              <button
+                                type="button"
+                                className="v2-kpi v2-pos text-left cursor-pointer hover:border-emerald-400 transition-colors"
+                                onClick={() => openKpiPage('pos')}
+                              >
                                 <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon"><TrendingUp /></div>
-                                  <div className="v2-kpi-label">Kelebihan Stok</div>
+                                  <div className="v2-kpi-icon">
+                                    <TrendingUp />
+                                  </div>
+                                  <div className="v2-kpi-label">
+                                    Kelebihan Stok
+                                  </div>
                                 </div>
-                                <div className="v2-kpi-value">+{formatCompactRupiah(summary.totalPos)}</div>
-                                <div className="v2-kpi-sub">{summary.posProductCount} barang · ketuk detail</div>
+                                <div className="v2-kpi-value">
+                                  +{formatRupiah(Math.abs(summary.totalPos), false)}
+                                </div>
+                                <div className="v2-kpi-sub">
+                                  {posOnlyProducts.length} barang lebih · buka halaman
+                                </div>
                               </button>
-                              <button type="button" className="v2-kpi v2-ok text-left cursor-pointer" onClick={() => setBerandaModal('net')}>
+                              <button
+                                type="button"
+                                className="v2-kpi v2-ok text-left cursor-pointer hover:border-pink-400 transition-colors"
+                                onClick={() => openKpiPage('net')}
+                              >
                                 <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon"><Scale /></div>
-                                  <div className="v2-kpi-label">Hasil Gabungan</div>
+                                  <div className="v2-kpi-icon">
+                                    <Scale />
+                                  </div>
+                                  <div className="v2-kpi-label">
+                                    Hasil Gabungan
+                                  </div>
                                 </div>
-                                <div className="v2-kpi-value">{sign(summary.netTotal)}{formatCompactRupiah(Math.abs(summary.netTotal))}</div>
-                                <div className="v2-kpi-sub">minus + lebih · detail</div>
+                                <div className="v2-kpi-value">
+                                  {sign(summary.netTotal)}
+                                  {formatRupiah(Math.abs(summary.netTotal), false)}
+                                </div>
+                                <div className="v2-kpi-sub">
+                                  minus + lebih · buka halaman
+                                </div>
                               </button>
-                              <button type="button" className="v2-kpi v2-acc text-left cursor-pointer" onClick={() => { setActiveKeperluanPageId(null); setActiveTab('barang'); }}>
+                              <button
+                                type="button"
+                                className="v2-kpi v2-acc text-left cursor-pointer hover:border-sky-400 transition-colors"
+                                onClick={() => openKpiPage('pas')}
+                              >
                                 <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon"><Check /></div>
-                                  <div className="v2-kpi-label">Akurasi Stok Pas</div>
+                                  <div className="v2-kpi-icon">
+                                    <Check />
+                                  </div>
+                                  <div className="v2-kpi-label">
+                                    Akurasi Stok Pas
+                                  </div>
                                 </div>
-                                <div className="v2-kpi-value">{acc}%</div>
-                                <div className="v2-kpi-sub">{summary.pasProductCount} barang pas</div>
+                                <div className="v2-kpi-value">{accExact}%</div>
+                                <div className="v2-kpi-sub">
+                                  {summary.pasProductCount} barang pas · buka halaman
+                                </div>
                               </button>
                             </div>
                           </>
@@ -2310,15 +2435,15 @@ export default function App() {
                           </div>
                         </MotionSection>
 
-                        {/* Col 2 (7 cols): BARANG PRIORITAS DICEK (5 Horizontal Progress Bars + View All Link) */}
+                        {/* Col 2 (7 cols): BARANG PRIORITAS DICEK (10 Horizontal Progress Bars + View All Link) */}
                         <MotionSection className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between shadow-xs">
-                          <div className="flex items-center justify-between gap-2 mb-2">
-                            <div>
+                          <div className="flex items-center justify-between gap-2 mb-2.5">
+                            <div className="min-w-0">
                               <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] truncate">
-                                BARANG PRIORITAS DICEK (TOP 5)
+                                BARANG PRIORITAS DICEK (TOP 10)
                               </h2>
                               <p className="text-[11px] text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
-                                5 barang dengan nilai selisih Rupiah terbesar pada periode ini.
+                                10 barang dengan nilai selisih Rupiah terbesar pada periode ini.
                               </p>
                             </div>
                             <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5 shrink-0">
@@ -2352,56 +2477,72 @@ export default function App() {
                               Tidak ada barang selisih pada kategori ini.
                             </p>
                           ) : (
-                            <div className="space-y-3 my-auto py-1">
+                            <div className="divide-y divide-[#F3ECE6] dark:divide-[#2C2520] my-auto">
                               {rankedItems.map((item, idx) => {
+                                const itemModeVal =
+                                  rankMode === 'neg'
+                                    ? item.negVal
+                                    : item.posVal;
+                                const exactPct =
+                                  (Math.abs(itemModeVal) / totalRankedAbs) *
+                                  100;
                                 const sharePct = Math.min(
                                   100,
-                                  Math.max(
-                                    6,
-                                    Math.round(
-                                      (Math.abs(item.netVal) / totalRankedAbs) *
-                                        100
-                                    )
-                                  )
+                                  Math.max(1, Math.round(exactPct))
+                                );
+                                const barWidthPct = Math.min(
+                                  100,
+                                  Math.max(4, Math.round(exactPct))
                                 );
                                 return (
                                   <button
                                     key={item.name}
                                     type="button"
                                     onClick={() => handlePickProduct(item.name)}
-                                    className="w-full grid grid-cols-12 items-center gap-3 text-left text-xs hover:bg-[#FBF7F2] dark:hover:bg-[#26201B]/60 rounded-xl py-2.5 px-3 transition-colors cursor-pointer"
+                                    className="w-full text-left hover:bg-[#FBF7F2] dark:hover:bg-[#26201B]/60 rounded-xl py-2.5 px-2 sm:px-3 transition-colors cursor-pointer space-y-1.5"
                                   >
-                                    <span className="col-span-5 font-semibold text-[#451300] dark:text-slate-100 truncate flex items-center gap-2.5">
-                                      <span className="w-6 h-6 rounded-md bg-[#FEE7DE] dark:bg-amber-400/15 text-[#BE490C] dark:text-amber-300 font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0">
-                                        {idx + 1}
-                                      </span>
-                                      <span className="truncate">
-                                        {item.name}
-                                      </span>
-                                    </span>
-                                    <span
-                                      className={`col-span-3 font-mono font-bold text-right tabular-nums tracking-wide ${
-                                        rankMode === 'neg'
-                                          ? 'text-rose-600 dark:text-rose-400'
-                                          : 'text-emerald-600 dark:text-emerald-400'
-                                      }`}
-                                    >
-                                      {rankMode === 'neg' ? '-' : '+'}
-                                      {formatRupiah(item.netVal)}
-                                    </span>
-                                    <div className="col-span-3 h-2.5 rounded-full bg-[#ECE7E2] dark:bg-[#2E2721] overflow-hidden">
-                                      <div
-                                        className={`h-full rounded-full ${
-                                          rankMode === 'neg'
-                                            ? 'bg-gradient-to-r from-[#F96213] to-[#BE490C] dark:from-rose-500 dark:to-rose-400'
-                                            : 'bg-gradient-to-r from-emerald-500 to-emerald-400'
-                                        }`}
-                                        style={{ width: `${sharePct}%` }}
-                                      />
+                                    <div className="flex items-center justify-between gap-2.5">
+                                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                                        <span className="w-6 h-6 rounded-md bg-[#FEE7DE] dark:bg-amber-400/15 text-[#BE490C] dark:text-amber-300 font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                                          {idx + 1}
+                                        </span>
+                                        <span className="font-semibold text-xs sm:text-[13px] text-[#451300] dark:text-slate-100 truncate">
+                                          {item.name}
+                                        </span>
+                                      </div>
+
+                                      <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0 font-mono tabular-nums">
+                                        <span
+                                          className={`text-xs sm:text-[13px] font-bold text-right whitespace-nowrap ${
+                                            rankMode === 'neg'
+                                              ? 'text-rose-600 dark:text-rose-400'
+                                              : 'text-emerald-600 dark:text-emerald-400'
+                                          }`}
+                                        >
+                                          {rankMode === 'neg' ? '−' : '+'}
+                                          {formatRupiah(
+                                            Math.abs(itemModeVal),
+                                            false
+                                          )}
+                                        </span>
+                                        <span className="w-10 text-right text-[11px] font-bold text-[#814730] dark:text-[#BEB6AC] whitespace-nowrap">
+                                          {sharePct}%
+                                        </span>
+                                      </div>
                                     </div>
-                                    <span className="col-span-1 font-mono text-[11px] font-bold text-right text-[#814730] dark:text-[#BEB6AC] tabular-nums tracking-wide">
-                                      {sharePct}%
-                                    </span>
+
+                                    <div className="pl-8">
+                                      <div className="w-full h-2 rounded-full bg-[#ECE7E2] dark:bg-[#2E2721] overflow-hidden">
+                                        <div
+                                          className={`h-full rounded-full ${
+                                            rankMode === 'neg'
+                                              ? 'bg-gradient-to-r from-[#F96213] to-[#BE490C] dark:from-rose-500 dark:to-rose-400'
+                                              : 'bg-gradient-to-r from-emerald-500 to-emerald-400'
+                                          }`}
+                                          style={{ width: `${barWidthPct}%` }}
+                                        />
+                                      </div>
+                                    </div>
                                   </button>
                                 );
                               })}
@@ -2570,6 +2711,7 @@ export default function App() {
                 aria-label={item.label}
                 onClick={() => {
                   setActiveKeperluanPageId(null);
+                  setActiveBerandaKpiPage(null);
                   setActiveTab(item.id);
                 }}
                 className={`wz-dock-item ${isActive ? 'is-active' : ''}`}
@@ -3009,11 +3151,16 @@ function SelisihFormulaModal({
   onClose: () => void;
 }) {
   useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKey);
+    };
   }, [onClose]);
 
   const b = useMemo(() => buildSelisihFormulaBreakdown(meta), [meta]);
@@ -3029,8 +3176,9 @@ function SelisihFormulaModal({
     <div
       role="dialog"
       aria-modal="true"
+      data-lenis-prevent
       aria-label={`Rincian Rumus Selisih ${b.productName}`}
-      className="s3-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm"
+      className="s3-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/80 backdrop-blur-sm overscroll-contain"
       onClick={onClose}
     >
       <div
@@ -3070,7 +3218,10 @@ function SelisihFormulaModal({
         </div>
 
         {/* Scrollable Body with Generous Spacing */}
-        <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs sm:text-sm">
+        <div
+          data-modal-scroll
+          className="p-5 sm:p-6 overflow-y-auto overscroll-contain space-y-5 text-xs sm:text-sm"
+        >
           {/* Hero Summary Card */}
           <div
             className={`p-4 sm:p-5 rounded-2xl border ${

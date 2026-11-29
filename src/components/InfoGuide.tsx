@@ -230,11 +230,16 @@ export function InfoDialog({
 }) {
   useEffect(() => {
     if (!guideKey) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [guideKey, onClose]);
 
   if (!guideKey) return null;
@@ -245,6 +250,7 @@ export function InfoDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="info-dialog-title"
+      data-lenis-prevent
       className="s3-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-slate-950/60 backdrop-blur-xs"
       onClick={onClose}
     >
@@ -252,7 +258,7 @@ export function InfoDialog({
         onClick={(e) => e.stopPropagation()}
         className="surface-3d w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl overflow-hidden max-h-[88vh] flex flex-col"
       >
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-[#352E28] flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-slate-100 dark:border-[#352E28] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
               <HelpCircle className="w-4 h-4" />
@@ -274,7 +280,7 @@ export function InfoDialog({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 overflow-y-auto text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+        <div data-modal-scroll className="p-5 space-y-4 overflow-y-auto overscroll-contain text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
           <div>
             <div className="text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">
               Untuk apa data ini?
