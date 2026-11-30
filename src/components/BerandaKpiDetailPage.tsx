@@ -524,25 +524,47 @@ export function BerandaKpiDetailPage({
             const diffEntries = Object.entries(item.diffByUnit).filter(
               ([, val]) => Math.abs(val) > 1e-9
             );
-            const diffQtyLabel =
-              pageType === 'pas' || !diffEntries.length
-                ? 'Pas 0'
-                : diffEntries
-                    .map(([unit, val]) => {
-                      const absStr = `${formatQty(val)} ${unit}`;
-                      const compactEquiv = formatCompactContainerDiff(
-                        val,
-                        unit,
-                        s.name
-                      ).replace(/^[-+]\s*/, '');
-                      const isNeg = val < -1e-9;
-                      const wordPrefix = isNeg ? 'Minus -' : 'Lebih +';
-                      const parenSign = isNeg ? '- ' : '+ ';
-                      return compactEquiv
-                        ? `${wordPrefix}${absStr} (${parenSign}${compactEquiv} )`
-                        : `${wordPrefix}${absStr}`;
-                    })
-                    .join(', ');
+            const diffPrimaryLines: string[] = [];
+            const diffSecondaryLines: string[] = [];
+
+            if (pageType === 'pas' || !diffEntries.length) {
+              diffPrimaryLines.push('Pas 0');
+            } else {
+              for (const [unit, val] of diffEntries) {
+                const isNeg = val < -1e-9;
+                const wordPrefix = isNeg ? 'Minus -' : 'Lebih +';
+                const signToken = isNeg ? '- ' : '+ ';
+                diffPrimaryLines.push(`${wordPrefix}${formatQty(val)} ${unit}`);
+
+                const compactEquiv = formatCompactContainerDiff(
+                  val,
+                  unit,
+                  s.name
+                ).replace(/^[-+]\s*/, '');
+                if (compactEquiv) {
+                  const signedParts = compactEquiv
+                    .split(' / ')
+                    .map((part) => `${signToken}${part.trim()}`)
+                    .join(' / ');
+                  diffSecondaryLines.push(`(${signedParts})`);
+                }
+              }
+            }
+
+            const diffPrimaryText = diffPrimaryLines.join(', ');
+            const diffSecondaryText = diffSecondaryLines.join(', ');
+            const diffColorClass =
+              pageType === 'neg'
+                ? 'text-red-700 dark:text-red-500'
+                : pageType === 'pos'
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : pageType === 'pas'
+                ? 'text-purple-600 dark:text-purple-400'
+                : item.displayVal < -0.5
+                ? 'text-red-700 dark:text-red-500'
+                : item.displayVal > 0.5
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : 'text-slate-500';
             const priceSign =
               item.displayVal < -0.5 ? '-' : item.displayVal > 0.5 ? '+' : '';
             const priceLabel =
@@ -555,51 +577,51 @@ export function BerandaKpiDetailPage({
                 key={s.name}
                 className="rounded-[22px] bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] overflow-hidden shadow-xs"
               >
-                <div className="p-4 sm:p-5 space-y-2.5">
-                  {/* Line 1: Nama Barang | Kode | Pill Bagian */}
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                    <span className="font-extrabold text-base sm:text-xl text-slate-900 dark:text-white leading-snug break-words">
-                      {s.name}
-                    </span>
+                <div className="p-4 sm:p-5 space-y-3">
+                  {/* Top Header: Left (Purple Bar + Name on Top, Code | Category Below) & Top Right (Minus -14,3 KG on Top, (- 1,19 Dus / - 7,15 Pack) Below) */}
+                  <div className="flex items-start justify-between gap-3">
+                    {/* Left: Vertical Purple Accent Bar + Product Name + Code | Category */}
+                    <div className="flex items-stretch gap-2.5 sm:gap-3 min-w-0 flex-1">
+                      <span
+                        aria-hidden="true"
+                        className="w-1.5 sm:w-2 rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="font-extrabold text-base sm:text-xl text-slate-900 dark:text-white leading-tight break-words">
+                          {s.name}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-base font-semibold text-slate-500 dark:text-[#96ACC0] leading-snug">
+                          {s.code && (
+                            <>
+                              <span>{s.code}</span>
+                              <span
+                                aria-hidden="true"
+                                className="text-slate-400 dark:text-white/40 select-none"
+                              >
+                                |
+                              </span>
+                            </>
+                          )}
+                          <span>{s.category}</span>
+                        </div>
+                      </div>
+                    </div>
 
-                    {s.code && (
-                      <>
-                        <span
-                          aria-hidden="true"
-                          className="h-4 sm:h-5 w-[1.5px] bg-slate-300 dark:bg-white/40 shrink-0"
-                        />
-                        <span className="font-extrabold text-base sm:text-xl text-slate-900 dark:text-white leading-snug">
-                          {s.code}
-                        </span>
-                      </>
-                    )}
-
-                    <span
-                      aria-hidden="true"
-                      className="h-4 sm:h-5 w-[1.5px] bg-slate-300 dark:bg-white/40 shrink-0"
-                    />
-                    <span className="inline-flex items-center px-3 py-1 rounded-xl border border-slate-300 dark:border-white/20 bg-slate-100/80 dark:bg-white/[0.04] text-xs sm:text-sm font-semibold text-slate-600 dark:text-[#AFC2D4]">
-                      Bagian: {s.category}
-                    </span>
-                  </div>
-
-                  {/* Line 2: Big Diff Quantity Headline (e.g. Minus -1.833,32 KG (- 101,85 Pack )) */}
-                  <div
-                    className={`text-lg sm:text-2xl font-extrabold tracking-tight leading-snug break-words ${
-                      pageType === 'neg'
-                        ? 'text-pink-600 dark:text-[#EB5E91]'
-                        : pageType === 'pos'
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : pageType === 'pas'
-                        ? 'text-purple-600 dark:text-purple-400'
-                        : item.displayVal < -0.5
-                        ? 'text-pink-600 dark:text-[#EB5E91]'
-                        : item.displayVal > 0.5
-                        ? 'text-emerald-600 dark:text-emerald-400'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    {diffQtyLabel}
+                    {/* Top Right (Pojok Kanan Atas): Primary Diff Qty on Top, Container Conversion Below */}
+                    <div className="text-right shrink-0 max-w-[54%] sm:max-w-none">
+                      <div
+                        className={`font-extrabold text-base sm:text-xl leading-tight tabular-nums break-words ${diffColorClass}`}
+                      >
+                        {diffPrimaryText}
+                      </div>
+                      {diffSecondaryText && (
+                        <div
+                          className={`mt-1 font-extrabold text-xs sm:text-sm leading-snug tabular-nums break-words ${diffColorClass}`}
+                        >
+                          {diffSecondaryText}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   {/* Line 3: Inner Framed Box (SISTEM ESB | HITUNGAN GUDANG + Divider + Lihat tanggal pill & MINUSAN HARGA) */}
@@ -669,13 +691,13 @@ export function BerandaKpiDetailPage({
                         <span
                           className={`text-sm sm:text-xl font-extrabold tabular-nums break-words ${
                             pageType === 'neg'
-                              ? 'text-pink-600 dark:text-[#EB5E91]'
+                              ? 'text-red-700 dark:text-red-500'
                               : pageType === 'pos'
                               ? 'text-emerald-600 dark:text-emerald-400'
                               : pageType === 'pas'
                               ? 'text-purple-600 dark:text-purple-400'
                               : item.displayVal < -0.5
-                              ? 'text-pink-600 dark:text-[#EB5E91]'
+                              ? 'text-red-700 dark:text-red-500'
                               : 'text-emerald-600 dark:text-emerald-400'
                           }`}
                         >

@@ -435,6 +435,30 @@ html.lenis body {
   --color-amber-800: #831843;
   --color-amber-900: #6B21A8;
   --color-amber-950: #4C1D95;
+  /* Map rose utilities to Merah Darah (Blood Red) across all menus */
+  --color-rose-50: #FEF2F2;
+  --color-rose-100: #FEE2E2;
+  --color-rose-200: #FECACA;
+  --color-rose-300: #F87171;
+  --color-rose-400: #DC2626;
+  --color-rose-500: #B91C1C;
+  --color-rose-600: #991B1B;
+  --color-rose-700: #7F1D1D;
+  --color-rose-800: #6B141A;
+  --color-rose-900: #450A0A;
+  --color-rose-950: #2A0505;
+  /* Map emerald utilities to Hijau (Green) across all menus */
+  --color-emerald-50: #F0FDF4;
+  --color-emerald-100: #DCFCE7;
+  --color-emerald-200: #BBF7D0;
+  --color-emerald-300: #4ADE80;
+  --color-emerald-400: #22C55E;
+  --color-emerald-500: #16A34A;
+  --color-emerald-600: #15803D;
+  --color-emerald-700: #166534;
+  --color-emerald-800: #14532D;
+  --color-emerald-900: #0F3F22;
+  --color-emerald-950: #052E16;
 }
 :root {
   --ember: #DB2777;
@@ -582,8 +606,8 @@ nav.wz-navbar { border-radius: 1.5rem; }
 
 /* ===== V2 data views ===== */
 :root {
-  --v2-neg: #E11D48;
-  --v2-pos: #059669;
+  --v2-neg: #991B1B;
+  --v2-pos: #15803D;
   --v2-acc: #7C3AED;
   --v2-panel: #FFFFFF;
   --v2-line: #E2E8F0;
@@ -591,8 +615,8 @@ nav.wz-navbar { border-radius: 1.5rem; }
   --v2-mute: #64748B;
 }
 .dark {
-  --v2-neg: oklch(0.72 0.19 25);
-  --v2-pos: oklch(0.82 0.19 140);
+  --v2-neg: #DC2626;
+  --v2-pos: #22C55E;
   --v2-acc: oklch(0.78 0.13 230);
   --v2-panel: oklch(0.19 0.007 60 / .82);
   --v2-line: oklch(1 0 0 / .07);
@@ -726,8 +750,8 @@ nav.wz-navbar { border-radius: 1.5rem; }
   --s3-fg: #0F172A;
   --s3-mute: #64748B;
   --s3-acc: #DB2777;
-  --s3-neg: #E11D48;
-  --s3-pos: #059669;
+  --s3-neg: #991B1B;
+  --s3-pos: #15803D;
 }
 .dark {
   --s3-bg: oklch(0.14 0.003 60);
@@ -737,8 +761,8 @@ nav.wz-navbar { border-radius: 1.5rem; }
   --s3-fg: oklch(0.95 0.004 80);
   --s3-mute: oklch(0.64 0.008 70);
   --s3-acc: #F472B6;
-  --s3-neg: oklch(0.7 0.17 25);
-  --s3-pos: oklch(0.76 0.13 160);
+  --s3-neg: #DC2626;
+  --s3-pos: #22C55E;
 }
 .s3-page { display: flex; flex-direction: column; gap: 1.15rem; color: var(--s3-fg); }
 .s3-t-neg { color: var(--s3-neg); } .s3-t-pos { color: var(--s3-pos); } .s3-t-zero { color: var(--s3-mute); }

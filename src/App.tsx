@@ -2188,7 +2188,9 @@ export default function App() {
                               </button>
                               <button
                                 type="button"
-                                className="v2-kpi v2-ok text-left cursor-pointer hover:border-pink-400 transition-colors"
+                                className={`v2-kpi ${
+                                  summary.netTotal < -0.5 ? 'v2-neg' : 'v2-pos'
+                                } text-left cursor-pointer hover:border-pink-400 transition-colors`}
                                 onClick={() => openKpiPage('net')}
                               >
                                 <div className="v2-kpi-head">
@@ -2249,7 +2251,7 @@ export default function App() {
                                 onClick={() => setPurposeRankMode('neg')}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   purposeRankMode === 'neg'
-                                    ? 'wizzmie-pink-pill text-white'
+                                    ? 'bg-rose-600 text-white shadow-xs'
                                     : 'text-[#814730] dark:text-slate-400'
                                 }`}
                               >
@@ -2260,7 +2262,7 @@ export default function App() {
                                 onClick={() => setPurposeRankMode('pos')}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   purposeRankMode === 'pos'
-                                    ? 'wizzmie-pink-pill text-white'
+                                    ? 'bg-emerald-600 text-white shadow-xs'
                                     : 'text-[#814730] dark:text-slate-400'
                                 }`}
                               >
@@ -2310,10 +2312,11 @@ export default function App() {
                                     <div className="min-w-0">
                                       <div className="flex items-center gap-1.5">
                                         <span
-                                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                                          style={{
-                                            backgroundColor: bucket.barColor,
-                                          }}
+                                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                                            purposeRankMode === 'neg'
+                                              ? 'bg-rose-600 dark:bg-rose-400'
+                                              : 'bg-emerald-600 dark:bg-emerald-400'
+                                          }`}
                                         />
                                         <span className="text-xs sm:text-sm font-extrabold text-[#451300] group-hover:text-[#BE490C] dark:text-white dark:group-hover:text-amber-300 truncate">
                                           {bucket.title}
@@ -2348,10 +2351,13 @@ export default function App() {
                                   {/* Horizontal Progress Bar */}
                                   <div className="w-full h-2.5 rounded-full bg-[#ECE7E2] dark:bg-[#2E2721] overflow-hidden">
                                     <div
-                                      className="h-full rounded-full transition-all duration-300"
+                                      className={`h-full rounded-full transition-all duration-300 ${
+                                        purposeRankMode === 'neg'
+                                          ? 'bg-rose-600 dark:bg-rose-400'
+                                          : 'bg-emerald-600 dark:bg-emerald-400'
+                                      }`}
                                       style={{
                                         width: `${pct}%`,
-                                        backgroundColor: bucket.barColor,
                                       }}
                                     />
                                   </div>
@@ -2391,7 +2397,7 @@ export default function App() {
                                 style={{ background: conicGradientStr }}
                               >
                                 <div className="w-21 h-21 sm:w-24 sm:h-24 rounded-full bg-white dark:bg-[#18130F] flex flex-col items-center justify-center text-center px-1.5 shadow-xs">
-                                  <span className="text-xs sm:text-sm font-black font-mono text-[#451300] dark:text-white tabular-nums leading-tight">
+                                  <span className="text-xs sm:text-sm font-black font-mono text-rose-600 dark:text-rose-400 tabular-nums leading-tight">
                                     -{formatCompactRupiah(summary.totalNeg)}
                                   </span>
                                   <span className="text-[9px] font-semibold text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
@@ -2459,7 +2465,7 @@ export default function App() {
                                 onClick={() => setRankMode('neg')}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   rankMode === 'neg'
-                                    ? 'wizzmie-pink-pill text-white'
+                                    ? 'bg-rose-600 text-white shadow-xs'
                                     : 'text-[#814730] dark:text-slate-400'
                                 }`}
                               >
@@ -2470,7 +2476,7 @@ export default function App() {
                                 onClick={() => setRankMode('pos')}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   rankMode === 'pos'
-                                    ? 'wizzmie-pink-pill text-white'
+                                    ? 'bg-emerald-600 text-white shadow-xs'
                                     : 'text-[#814730] dark:text-slate-400'
                                 }`}
                               >
@@ -2543,8 +2549,8 @@ export default function App() {
                                         <div
                                           className={`h-full rounded-full ${
                                             rankMode === 'neg'
-                                              ? 'bg-gradient-to-r from-[#F96213] to-[#BE490C] dark:from-rose-500 dark:to-rose-400'
-                                              : 'bg-gradient-to-r from-emerald-500 to-emerald-400'
+                                              ? 'bg-gradient-to-r from-rose-700 to-rose-500 dark:from-rose-500 dark:to-rose-400'
+                                              : 'bg-gradient-to-r from-emerald-600 to-emerald-400'
                                           }`}
                                           style={{ width: `${barWidthPct}%` }}
                                         />
@@ -2666,13 +2672,32 @@ export default function App() {
 
         {/* PAGE 5: PENGATURAN */}
         {activeTab === 'pengaturan' && (
-          <div className="flex flex-col items-center justify-center py-10">
+          <div className="flex flex-col items-center justify-center gap-3.5 py-10">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="wizzmie-pink-pill inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold cursor-pointer"
             >
               <Upload className="w-4 h-4" /> Upload File Excel
+            </button>
+
+            {/* Tombol Ganti Tema khusus tampilan HP (md:hidden) */}
+            <button
+              type="button"
+              onClick={() => setIsDark((prev) => !prev)}
+              className="md:hidden inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#1A1417] text-slate-900 dark:text-white text-sm font-extrabold shadow-xs cursor-pointer transition-colors"
+            >
+              {isDark ? (
+                <>
+                  <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span>Ganti Tema: Mode Terang</span>
+                </>
+              ) : (
+                <>
+                  <Moon className="w-4 h-4 text-slate-700 shrink-0" />
+                  <span>Ganti Tema: Mode Gelap</span>
+                </>
+              )}
             </button>
           </div>
         )}
