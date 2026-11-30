@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import {
-  ArrowDownRight, ArrowUpRight, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList, FileSpreadsheet,
+  ArrowDownRight, ArrowUpRight, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList,
   Info, MapPin, PackageSearch, Search, SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -91,30 +91,6 @@ function Seg<T extends string>({ id, value, options, onChange, full }: {
         ))}
       </div>
     </LayoutGroup>
-  );
-}
-
-function Section({ title, hint, right, children, collapsible, defaultOpen = true, className = '' }: {
-  title: ReactNode; hint?: ReactNode; right?: ReactNode; children: ReactNode; collapsible?: boolean; defaultOpen?: boolean; className?: string;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <motion.section className={`s3-card ${className}`} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
-      <header className="s3-card-head">
-        <button type="button" className="s3-card-title" onClick={() => collapsible && setOpen(!open)} disabled={!collapsible}>
-          <span>{title}</span>
-          {collapsible && <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />}
-        </button>
-        {right ?? (hint && <span className="s3-hint">{hint}</span>)}
-      </header>
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease }} style={{ overflow: 'hidden' }}>
-            {children}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.section>
   );
 }
 
@@ -546,42 +522,56 @@ export function HarianV2(p: StockViewProps) {
   const [filter, setFilter] = useState<Filt>('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('minus');
-  const [session, setSession] = useState('');
   const [limit, setLimit] = useState(60);
   const [openRec, setOpenRec] = useState<Rec | null>(null);
   const [openProd, setOpenProd] = useState<string>('');
-  useEffect(() => { setSession(''); setLimit(60); setOpenRec(null); setOpenProd(''); }, [p.activeDay, p.viewScope]);
+  useEffect(() => { setLimit(60); setOpenRec(null); setOpenProd(''); }, [p.activeDay, p.viewScope]);
   useEffect(() => { setFilter('all'); }, [p.resetKey]);
-
-  const sessions = useMemo(() => {
-    const m = new Map<string, { so: string; info: string; status: string; count: number; diff: number; val: number }>();
-    for (const r of recs) {
-      const k = `${r.raw[10] ?? ''}|${r.raw[7] ?? ''}`;
-      const e = m.get(k) ?? { so: r.raw[10] ?? '', info: r.raw[7] ?? '', status: r.raw[15] ?? '', count: 0, diff: 0, val: 0 };
-      e.count++; if (Math.abs(r.row[6]) > 0.5) e.diff++; e.val += r.row[6];
-      m.set(k, e);
-    }
-    return [...m.entries()].map(([k, v]) => ({ k, ...v })).sort((a, b) => a.val - b.val);
-  }, [recs]);
 
   const items: Item[] = useMemo(() => {
     if (isDay) {
       return recs
-        .filter((r) => !session || `${r.raw[10] ?? ''}|${r.raw[7] ?? ''}` === session)
         .map((r, i) => ({
           key: `${r.row[0]}-${i}`, name: r.row[0], code: r.raw[13] ?? '', cat: r.raw[8] ?? '', sub: r.raw[14] ?? '', unit: r.row[1],
           purposes: r.raw[12] ? [r.raw[12]] : [], sys: r.row[2], fis: r.row[3], qtyText: `${formatSignedQty(r.row[4])} ${r.row[1]}`,
           packText: formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]), val: r.row[6], info: r.raw[7] ?? '', so: r.raw[10] ?? '', rec: r,
         }));
     }
+    const aggMap = new Map<string, { sys: number; fis: number; diffQty: number; unit: string }>();
+    for (const r of recs) {
+      const name = r.row[0];
+      const cur = aggMap.get(name) ?? { sys: 0, fis: 0, diffQty: 0, unit: r.row[1] };
+      cur.sys += r.row[2];
+      cur.fis += r.row[3];
+      cur.diffQty += r.row[4];
+      if (!cur.unit && r.row[1]) cur.unit = r.row[1];
+      aggMap.set(name, cur);
+    }
     return Object.values(s.productMap)
       .filter((ps) => isAllowedInHarian(ps.name))
-      .map((ps) => ({
-        key: ps.name, name: ps.name, code: ps.code, cat: ps.category, sub: ps.subcategory, unit: Object.keys(ps.qtyByUnit)[0] ?? '',
-        purposes: ps.purposes, sys: null, fis: null, qtyText: formatQtyMap(ps.qtyByUnit, ps.name, true) || '0',
-        packText: `${ps.negDays} hari minus · ${ps.posDays} lebih`, val: ps.netVal, info: '', so: '',
-      }));
-  }, [isDay, recs, session, s.productMap]);
+      .map((ps) => {
+        const fallbackUnit = Object.keys(ps.qtyByUnit)[0] ?? '';
+        const agg = aggMap.get(ps.name);
+        const unit = agg?.unit || fallbackUnit;
+        const diffQty = agg ? agg.diffQty : (ps.qtyByUnit[unit] ?? 0);
+        return {
+          key: ps.name,
+          name: ps.name,
+          code: ps.code,
+          cat: ps.category,
+          sub: ps.subcategory,
+          unit,
+          purposes: ps.purposes,
+          sys: agg ? agg.sys : null,
+          fis: agg ? agg.fis : null,
+          qtyText: `${formatSignedQty(diffQty)} ${unit}`.trim(),
+          packText: formatCompactContainerDiff(diffQty, unit, ps.name),
+          val: ps.netVal,
+          info: '',
+          so: '',
+        };
+      });
+  }, [isDay, recs, s.productMap]);
 
   const counts = useMemo(() => {
     return {
@@ -601,7 +591,7 @@ export function HarianV2(p: StockViewProps) {
   const prodStat = openProd ? s.productMap[openProd] : undefined;
   const harianLabel = isDay ? formatDateId(p.activeDay) : formatMonthId(p.activeMonth);
   const dataKey = `${p.activeMonth}-${harianScope}-${isDay ? p.activeDay : 'month'}`;
-  const listKey = `${dataKey}-${filter}-${session}-${sort}`;
+  const listKey = `${dataKey}-${filter}-${sort}`;
 
   return (
     <motion.div
@@ -627,25 +617,6 @@ export function HarianV2(p: StockViewProps) {
               )} />
             </motion.div>
           </AnimatePresence>
-
-          {isDay && sessions.length > 0 && (
-            <Section title={<><FileSpreadsheet className="w-4 h-4" /> Sesi opname</>} hint={`${sessions.length} nomor SO`}>
-              <ul className="s3-sessions">
-                {sessions.map((se) => (
-                  <li key={se.k}>
-                    <button type="button" className={`s3-session ${session === se.k ? 'is-on' : ''}`} onClick={() => setSession(session === se.k ? '' : se.k)}>
-                      <span className="min-w-0 flex-1 text-left">
-                        <b className="s3-mono">{se.so || 'Tanpa nomor'}</b>
-                        <small className="block truncate">{se.info || '—'}</small>
-                        <small className="block">{se.count} barang · {se.diff} selisih{se.status ? ` · ${se.status}` : ''}</small>
-                      </span>
-                      <b className={`s3-t-${tone(se.val)}`}>{rp(se.val)}</b>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          )}
         </div>
 
         <div className="s3-col-main">
@@ -660,11 +631,6 @@ export function HarianV2(p: StockViewProps) {
             <Seg id="harian-f" value={filter} onChange={setFilter} full
               options={[['neg', 'Minus', counts.neg], ['pos', 'Lebih', counts.pos], ['pas', 'Pas', counts.pas], ['all', 'Semua', counts.all]] as const} />
             <ItemToolbar q={q} setQ={setQ} sort={sort} setSort={setSort} placeholder="Cari nama, kode, kategori…" />
-            {session && (
-              <div className="s3-active-filters">
-                <button type="button" onClick={() => setSession('')}>SO: {session.split('|')[0] || 'Tanpa nomor'} ✕</button>
-              </div>
-            )}
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={listKey}

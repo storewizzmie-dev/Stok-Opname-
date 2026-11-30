@@ -864,12 +864,20 @@ nav.wz-navbar { border-radius: 1.5rem; }
 .s3-item-main > b { font-size: .92rem; font-weight: 700; line-height: 1.35; color: var(--s3-fg); }
 .s3-item-main > small { display: flex; flex-wrap: wrap; gap: .25rem .65rem; font-size: .72rem; line-height: 1.4; color: var(--s3-mute); }
 .s3-item-main > small > span + span::before { content: "·"; margin-right: .65rem; opacity: .6; }
-.s3-item-flow { display: inline-flex; align-items: center; gap: .45rem; font-size: .75rem; color: var(--s3-mute); margin-top: .1rem; }
+.s3-item-flow { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .3rem .4rem; font-size: .75rem; color: var(--s3-mute); margin-top: .1rem; }
 .s3-item-flow em { font-style: normal; font-weight: 700; color: var(--s3-fg); font-variant-numeric: tabular-nums; letter-spacing: 0.025em; padding: .15rem .5rem; border-radius: .4rem; background: var(--s3-sunk); }
-.s3-item-val { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; text-align: right; flex-shrink: 0; max-width: 48%; }
+.s3-item-val { display: flex; flex-direction: column; align-items: flex-end; gap: .25rem; text-align: right; flex-shrink: 0; max-width: 46%; }
 .s3-item-val b { font-size: .96rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; line-height: 1.25; }
 .s3-item-val small { font-size: .72rem; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; line-height: 1.35; }
 .s3-pack { color: var(--s3-mute); }
+@media (max-width: 640px) {
+  .s3-item { gap: .65rem; padding: .85rem .45rem .85rem .8rem; }
+  .s3-item-main > b { font-size: .86rem; }
+  .s3-item-flow { font-size: .7rem; gap: .25rem .35rem; }
+  .s3-item-flow em { padding: .12rem .4rem; }
+  .s3-item-val { max-width: 44%; }
+  .s3-item-val b { font-size: .88rem; }
+}
 .s3-more { display: flex; align-items: center; justify-content: center; gap: .45rem; width: 100%; margin-top: .75rem; padding: .85rem; border-radius: .95rem; border: 1px dashed var(--s3-line); font-size: .82rem; font-weight: 700; color: var(--s3-fg); cursor: pointer; }
 .s3-more:hover { border-color: var(--s3-acc); color: var(--s3-acc); background: #FDF2F8; }
 .dark .s3-more:hover { background: transparent; }
