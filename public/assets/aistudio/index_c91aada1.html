@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Info Barang Kedatangan</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f24;--mu:#6b7380;--bd:#e1e4e8;--pr:#1f6feb;--ok:#1a7f37;--wr:#b35900;--er:#cf222e}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--tx:#e8eaed;--mu:#99a1ad;--bd:#2a2f38;--pr:#4c8dff;--ok:#3fb950;--wr:#e3a008;--er:#f85149}}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx);padding:12px}
+.wrap{max-width:820px;margin:0 auto}
+h1{font-size:1.3rem;margin:8px 0 14px}
+h2{font-size:1rem;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:14px}
+button,.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 12px;border-radius:8px;cursor:pointer}
+button.p{background:var(--pr);border-color:var(--pr);color:#fff}
+button.d{color:var(--er)}
+input[type=text],input[type=date],input[type=number]{font:inherit;width:100%;padding:7px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.mu{color:var(--mu);font-size:.85rem}
+#drop{border:2px dashed var(--bd);border-radius:12px;padding:22px;text-align:center;cursor:pointer}
+#drop:hover{border-color:var(--pr)}
+#prev{max-width:100%;max-height:220px;border-radius:8px;margin-top:10px;display:none}
+.bar{height:8px;background:var(--bd);border-radius:4px;overflow:hidden;margin-top:10px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--pr);transition:width .2s}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+.grid label{font-size:.8rem;color:var(--mu);display:block;margin-bottom:2px}
+.it{display:grid;grid-template-columns:3fr 1fr .8fr 1.2fr auto;gap:6px;margin-bottom:6px}
+.it.h{font-size:.75rem;color:var(--mu)}
+.grp{margin:16px 0 6px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.tag{font-size:.72rem;padding:2px 8px;border-radius:99px;border:1px solid currentColor;font-weight:600}
+.t-today{color:var(--ok)}.t-late{color:var(--er)}.t-next{color:var(--wr)}.t-n{color:var(--mu)}
+.li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd)}
+.li:first-of-type{border-top:0}
+.li input{margin-top:4px;width:18px;height:18px}
+.li.done .nm{text-decoration:line-through;opacity:.5}
+.li .nm{font-weight:600}
+.li .in{flex:1}
+.hide{display:none}
+@media(max-width:560px){.it{grid-template-columns:1fr 1fr}.it .nmf{grid-column:1/-1}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>📦 Info Barang Kedatangan</h1>
+
+<div class="card">
+  <h2>1. Upload gambar PO</h2>
+  <div id="drop">Klik untuk pilih gambar PO (JPG / PNG / JPEG)<br><span class="mu">atau ambil foto langsung dari HP</span></div>
+  <input type="file" id="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="hide">
+  <img id="prev" alt="Preview">
+  <div class="bar" id="bar"><i id="barI"></i></div>
+  <div class="mu" id="stat"></div>
+  <div class="row" style="margin-top:10px"><button id="manual">+ Input manual</button></div>
+</div>
+
+<div class="card hide" id="edit">
+  <h2>2. Cek & edit hasil baca</h2>
+  <div class="grid">
+    <div><label>Nomor PO</label><input type="text" id="po"></div>
+    <div><label>Supplier</label><input type="text" id="sup"></div>
+    <div><label>Tanggal kedatangan</label><input type="date" id="dt"></div>
+  </div>
+  <div class="it h"><div>Nama barang</div><div>Qty</div><div>Unit</div><div>Pack/Catatan</div><div></div></div>
+  <div id="items"></div>
+  <div class="row" style="margin-top:8px">
+    <button id="addIt">+ Baris</button>
+    <button class="p" id="save">Simpan</button>
+    <button id="cancel">Batal</button>
+  </div>
+  <details style="margin-top:10px"><summary class="mu">Teks mentah hasil OCR</summary><pre id="raw" class="mu" style="white-space:pre-wrap"></pre></details>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between">
+    <h2 style="margin:0">Daftar kedatangan</h2>
+    <label class="mu"><input type="checkbox" id="hideDone"> Sembunyikan yang sudah diterima</label>
+  </div>
+  <div id="list"></div>
+  <div class="row" style="margin-top:14px">
+    <button id="csv">Export CSV</button>
+    <button id="json">Export JSON</button>
+    <button id="imp">Import JSON</button>
+    <input type="file" id="impF" accept=".json" class="hide">
+    <button class="d" id="clr">Hapus semua</button>
+  </div>
+  <p class="mu">Data tersimpan di browser perangkat ini. Gunakan Export/Import untuk memindahkan data.</p>
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='kedatangan_v1';
+let data=[];
+try{data=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){data=[]}
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){alert('Gagal menyimpan ke browser')}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- OCR ---------- */
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  if(!/^image\/(jpe?g|png)$/.test(f.type)){alert('Hanya JPG/PNG/JPEG');return}
+  const url=URL.createObjectURL(f);
+  $('prev').src=url;$('prev').style.display='block';
+  $('bar').style.display='block';$('barI').style.width='0';
+  $('stat').textContent='Memulai OCR...';
+  try{
+    const r=await Tesseract.recognize(url,'eng',{logger:m=>{
+      if(m.status==='recognizing text'){$('barI').style.width=Math.round(m.progress*100)+'%';$('stat').textContent='Membaca gambar... '+Math.round(m.progress*100)+'%'}
+      else $('stat').textContent='Menyiapkan: '+m.status}});
+    $('stat').textContent='Selesai. Periksa hasil di bawah.';
+    $('raw').textContent=r.data.text;
+    openEdit(parsePO(r.data.text));
+  }catch(err){
+    $('stat').textContent='OCR gagal (cek koneksi internet). Gunakan input manual.';
+  }
+  e.target.value='';
+};
+
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,mei:5,jun:6,jul:7,aug:8,agu:8,ags:8,sep:9,oct:10,okt:10,nov:11,dec:12,des:12};
+function toISO(d,m,y){
+  const mm=isNaN(m)?MON[String(m).toLowerCase().slice(0,3)]:+m;
+  if(!mm) return '';
+  return `${y}-${String(mm).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+}
+const num=s=>{s=String(s).replace(/[^\d.,]/g,'');if(/,\d{1,2}$/.test(s))s=s.replace(/\./g,'').replace(',','.');else s=s.replace(/,/g,'');return parseFloat(s)||0};
+
+function parsePO(text){
+  const out={po:'',sup:'',dt:'',items:[]};
+  const t=text.replace(/\r/g,'');
+  const mPO=t.match(/P[O0]\s?\d{8,}/i); if(mPO) out.po=mPO[0].replace(/\s/g,'').replace(/^p0/i,'PO');
+  const mS=t.match(/Supplier\s*[:\-]?\s*(.+)/i);
+  if(mS){out.sup=mS[1].trim();
+    const nx=t.split('\n'); const i=nx.findIndex(l=>/Supplier/i.test(l));
+    if(i>=0&&nx[i+1]&&/^[\sA-Z().]+\)?$/.test(nx[i+1].trim())&&nx[i+1].trim().length<25&&!/Branch/i.test(nx[i+1])) out.sup+=' '+nx[i+1].trim();}
+  const dre=/(\d{1,2})\s*[\/\-.]\s*([A-Za-z]{3,9}|\d{1,2})\s*[\/\-.]\s*(\d{4})/g;
+  const mR=t.match(/Required\s*Date\s*[:\-]?\s*(\d{1,2})\s*[\/\-.]\s*([A-Za-z]{3,9}|\d{1,2})\s*[\/\-.]\s*(\d{4})/i);
+  if(mR) out.dt=toISO(mR[1],mR[2],mR[3]);
+  else{ // cadangan: ambil tanggal paling akhir
+    const all=[...t.matchAll(dre)].map(m=>toISO(m[1],m[2],m[3])).filter(Boolean).sort();
+    if(all.length) out.dt=all[all.length-1];
+  }
+  const lines=t.split('\n').map(l=>l.trim()).filter(Boolean);
+  const unit='(KG|PCS|PACK|PAK|LTR|BOX|DUS|ROLL|SAK|GR|ZAK|BTL|CTN|UNIT)';
+  const re=new RegExp('^\\d{1,2}\\s+(.+?)\\s+'+unit+'\\s+([\\d.,]+)\\s','i');
+  let last=null;
+  for(const l of lines){
+    const m=l.match(re);
+    if(m){last={name:m[1].replace(/\s+/g,' ').trim(),qty:num(m[3]),unit:m[2].toUpperCase(),note:''};out.items.push(last);continue}
+    const n=l.match(/^NOTES?\s*[:\-]?\s*(.*)$/i);
+    if(n&&last){last.note=n[1].trim();last=null}
+  }
+  return out;
+}
+
+/* ---------- Edit form ---------- */
+function openEdit(d){
+  $('po').value=d.po||'';$('sup').value=d.sup||'';$('dt').value=d.dt||'';
+  $('items').innerHTML='';
+  (d.items.length?d.items:[{}]).forEach(addRow);
+  $('edit').classList.remove('hide');
+  $('edit').scrollIntoView({behavior:'smooth'});
+}
+function addRow(it={}){
+  const r=document.createElement('div');r.className='it';
+  r.innerHTML=`<div class="nmf"><input type="text" class="n" value="${esc(it.name)}"></div>
+  <input type="number" step="any" class="q" value="${it.qty??''}">
+  <input type="text" class="u" value="${esc(it.unit||'KG')}">
+  <input type="text" class="o" value="${esc(it.note)}">
+  <button class="d" title="Hapus baris">✕</button>`;
+  r.querySelector('button').onclick=()=>r.remove();
+  $('items').appendChild(r);
+}
+$('addIt').onclick=()=>addRow();
+$('manual').onclick=()=>openEdit({items:[]});
+$('cancel').onclick=()=>$('edit').classList.add('hide');
+$('save').onclick=()=>{
+  const dt=$('dt').value;
+  if(!dt){alert('Isi tanggal kedatangan');return}
+  const items=[...$('items').children].map(r=>({
+    name:r.querySelector('.n').value.trim(),qty:parseFloat(r.querySelector('.q').value)||0,
+    unit:r.querySelector('.u').value.trim(),note:r.querySelector('.o').value.trim()})).filter(i=>i.name);
+  if(!items.length){alert('Isi minimal satu barang');return}
+  items.forEach(i=>data.push({id:uid(),po:$('po').value.trim(),sup:$('sup').value.trim(),dt,...i,done:false}));
+  persist();render();$('edit').classList.add('hide');
+  $('prev').style.display='none';$('bar').style.display='none';$('stat').textContent='Tersimpan ✔';
+};
+
+/* ---------- Daftar ---------- */
+const today=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const fmtD=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'})};
+function tag(iso){
+  const [y,m,d]=iso.split('-').map(Number);
+  const diff=Math.round((new Date(y,m-1,d)-today())/864e5);
+  if(diff===0)return['Hari ini','t-today'];
+  if(diff===1)return['Besok','t-next'];
+  if(diff<0)return['Lewat '+(-diff)+' hari','t-late'];
+  return['Dalam '+diff+' hari','t-n'];
+}
+const fq=n=>Number.isInteger(n)?n:n.toLocaleString('id-ID');
+function render(){
+  const hd=$('hideDone').checked;
+  const rows=data.filter(x=>!(hd&&x.done)).sort((a,b)=>a.dt.localeCompare(b.dt));
+  if(!rows.length){$('list').innerHTML='<p class="mu">Belum ada data.</p>';return}
+  const g={};rows.forEach(x=>(g[x.dt]??=[]).push(x));
+  $('list').innerHTML=Object.keys(g).map(dt=>{
+    const [t,c]=tag(dt);
+    return `<div class="grp">${fmtD(dt)} <span class="tag ${c}">${t}</span></div>`+
+    g[dt].map(x=>`<div class="li ${x.done?'done':''}">
+      <input type="checkbox" ${x.done?'checked':''} onchange="toggle('${x.id}')">
+      <div class="in"><div class="nm">${esc(x.name)}</div>
+      <div>${fq(x.qty)} ${esc(x.unit)}${x.note?' · '+esc(x.note):''}</div>
+      <div class="mu">${esc(x.po)}${x.sup?' · '+esc(x.sup):''}</div></div>
+      <button class="d" onclick="del('${x.id}')" title="Hapus">✕</button></div>`).join('');
+  }).join('');
+}
+window.toggle=id=>{const x=data.find(i=>i.id===id);if(x){x.done=!x.done;persist();render()}};
+window.del=id=>{if(confirm('Hapus item ini?')){data=data.filter(i=>i.id!==id);persist();render()}};
+$('hideDone').onchange=render;
+$('clr').onclick=()=>{if(confirm('Hapus SEMUA data?')){data=[];persist();render()}};
+
+/* ---------- Export / Import ---------- */
+function dl(name,content,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
+}
+$('csv').onclick=()=>{
+  const h=['PO','Supplier','Tanggal Kedatangan','Nama Barang','Qty','Unit','Catatan','Diterima'];
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const body=data.map(x=>[x.po,x.sup,x.dt,x.name,x.qty,x.unit,x.note,x.done?'Ya':'Tidak'].map(q).join(','));
+  dl('kedatangan.csv',[h.map(q).join(','),...body].join('\n'),'text/csv');
+};
+$('json').onclick=()=>dl('kedatangan.json',JSON.stringify(data,null,2),'application/json');
+$('imp').onclick=()=>$('impF').click();
+$('impF').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const arr=JSON.parse(await f.text());
+    if(!Array.isArray(arr))throw 0;
+    const ids=new Set(data.map(x=>x.id));
+    arr.filter(x=>x&&x.name&&x.dt).forEach(x=>{if(!ids.has(x.id))data.push({...x,id:x.id||uid()})});
+    persist();render();alert('Import selesai');
+  }catch(err){alert('File JSON tidak valid')}
+  e.target.value='';
+};
+
+render();
+</script>
+</body>
+</html>

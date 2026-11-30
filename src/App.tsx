@@ -36,6 +36,7 @@ import {
   TrendingDown,
   TrendingUp,
   Trophy,
+  Truck,
   Upload,
   Utensils,
   X,
@@ -67,6 +68,13 @@ import {
   BerandaKpiDetailPage,
   BerandaKpiPageType,
 } from './components/BerandaKpiDetailPage';
+import {
+  KedatanganItem,
+  KedatanganView,
+  PengaturanPoImageUploader,
+  loadKedatanganData,
+  saveKedatanganData,
+} from './components/KedatanganView';
 import heroInventory3d from './assets/images/hero_inventory_3d_1795152375997.jpg';
 import {
   PnlDataset,
@@ -116,6 +124,7 @@ type MenuTab =
   | 'harian'
   | 'barang'
   | 'labarugi'
+  | 'kedatangan'
   | 'pengaturan';
 type DailyFilter = 'all' | 'diff' | 'neg' | 'pos' | 'pas';
 type ProductFilter = 'all' | 'neg' | 'pos' | 'pas';
@@ -267,6 +276,25 @@ export default function App() {
     }
     return {};
   });
+
+  const [kedatanganItems, setKedatanganItems] = useState<KedatanganItem[]>(() =>
+    loadKedatanganData()
+  );
+
+  const handleUpdateKedatanganItems = (
+    nextOrUpdater:
+      | KedatanganItem[]
+      | ((prev: KedatanganItem[]) => KedatanganItem[])
+  ) => {
+    setKedatanganItems((prev) => {
+      const next =
+        typeof nextOrUpdater === 'function'
+          ? nextOrUpdater(prev)
+          : nextOrUpdater;
+      saveKedatanganData(next);
+      return next;
+    });
+  };
 
   const [activeTab, setActiveTab] = useState<MenuTab>(() =>
     Object.keys(data).length > 0
@@ -907,6 +935,12 @@ export default function App() {
       icon: <Coins className="w-5 h-5 md:w-4 md:h-4" />,
     },
     {
+      id: 'kedatangan',
+      label: 'Kedatangan',
+      mobileLabel: 'Kedatangan',
+      icon: <Truck className="w-5 h-5 md:w-4 md:h-4" />,
+    },
+    {
       id: 'pengaturan',
       label: 'Pengaturan',
       mobileLabel: 'Atur',
@@ -924,12 +958,19 @@ export default function App() {
   };
 
   useEffect(() => {
-    const order: MenuTab[] = ['beranda', 'harian', 'barang', 'labarugi', 'pengaturan'];
+    const order: MenuTab[] = [
+      'beranda',
+      'harian',
+      'barang',
+      'labarugi',
+      'kedatangan',
+      'pengaturan',
+    ];
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= 5 && !e.metaKey && !e.ctrlKey) {
+      if (n >= 1 && n <= 6 && !e.metaKey && !e.ctrlKey) {
         setActiveKeperluanPageId(null);
         setActiveBerandaKpiPage(null);
         setActiveTab(order[n - 1]);
@@ -1013,7 +1054,13 @@ export default function App() {
               <div className="wz-crumb">{navItems.find((n) => n.id === activeTab)?.label}</div>
               {activeTab !== 'beranda' && (
                 <h1 className="wz-page-title truncate">
-                  {({ harian: 'Opname Harian', barang: 'Cek per Barang', labarugi: 'Laba & Rugi', pengaturan: 'Data & Pengaturan' } as Record<string, string>)[activeTab]}
+                  {({
+                    harian: 'Opname Harian',
+                    barang: 'Cek per Barang',
+                    labarugi: 'Laba & Rugi',
+                    kedatangan: 'Info Barang Kedatangan',
+                    pengaturan: 'Data & Pengaturan',
+                  } as Record<string, string>)[activeTab]}
                 </h1>
               )}
             </motion.div>
@@ -2775,6 +2822,18 @@ export default function App() {
               <Upload className="w-4 h-4" /> Upload File Excel
             </button>
 
+            {/* Upload Gambar PO untuk disalin otomatis ke Menu Kedatangan */}
+            <PengaturanPoImageUploader
+              onItemsAdded={(newItems, summaryText) => {
+                handleUpdateKedatanganItems((prev) => [...prev, ...newItems]);
+                setStatus({ text: summaryText });
+              }}
+              onOpenKedatanganMenu={() => {
+                setActiveTab('kedatangan');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+
             {/* Tombol Ganti Tema khusus tampilan HP (md:hidden) */}
             <button
               type="button"
@@ -2794,6 +2853,18 @@ export default function App() {
               )}
             </button>
           </div>
+        )}
+
+        {/* PAGE: KEDATANGAN (Info Barang Kedatangan PO) */}
+        {activeTab === 'kedatangan' && (
+          <KedatanganView
+            items={kedatanganItems}
+            onChangeItems={handleUpdateKedatanganItems}
+            onGoToPengaturan={() => {
+              setActiveTab('pengaturan');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
         )}
 
         {/* PAGE: LABA RUGI (Profit Loss, % dari Net Sales) */}
@@ -2827,7 +2898,7 @@ export default function App() {
 
       {/* Mobile floating dock */}
       <nav aria-label="Menu utama" className="md:hidden fixed bottom-3 left-3 right-3 z-30 wz-navbar">
-        <div className="grid grid-cols-5 h-16 p-1.5 gap-1">
+        <div className="grid grid-cols-6 h-16 p-1.5 gap-1">
           {navItems.map((item) => {
             const isActive = activeTab === item.id;
             return (

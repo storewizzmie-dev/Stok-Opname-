@@ -1,4 +1,4 @@
-import { ThinkingLevel } from '@google/genai';
+import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   AiMessageTurn,
   ProviderGenerateParams,
@@ -11,13 +11,15 @@ export type ExtendedProviderId = 'gemini' | 'groq' | 'openai';
 export type ExtendedProviderPreference = 'auto' | ExtendedProviderId;
 
 export interface AiRequestBody {
-  action?: 'summary' | 'chat' | 'pnl_analysis' | 'pnl_chat';
+  action?: 'summary' | 'chat' | 'pnl_analysis' | 'pnl_chat' | 'parse_po_image';
   provider?: ExtendedProviderPreference;
   contextText?: string;
   question?: string;
   history?: AiMessageTurn[];
   pnlTargetLabel?: string;
   initialAnalysis?: string;
+  imageBase64?: string;
+  mimeType?: string;
 }
 
 const SYSTEM_INSTRUCTION = `Kamu adalah Asisten AI Pintar di aplikasi web "Pantau Stok Opname & Laba Rugi".
@@ -638,7 +640,173 @@ export async function processAiRequest(
       ? 'pnl_analysis'
       : body.action === 'pnl_chat'
       ? 'pnl_chat'
+      : body.action === 'parse_po_image'
+      ? 'parse_po_image'
       : 'chat';
+
+  if (action === 'parse_po_image') {
+    const rawBase64 = String(body.imageBase64 ?? '')
+      .trim()
+      .replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
+    const mimeType = String(body.mimeType ?? 'image/jpeg').trim() || 'image/jpeg';
+
+    if (!rawBase64) {
+      return {
+        status: 400,
+        body: { error: 'Data gambar PO tidak ditemukan.' },
+      };
+    }
+
+    const geminiKeys = [
+      process.env.GEMINI_API_KEY,
+      process.env.GOOGLE_API_KEY,
+    ]
+      .map((k) =>
+        (k ?? '')
+          .trim()
+          .replace(/^["']|["']$/g, '')
+          .trim()
+      )
+      .filter((k) => Boolean(k) && k !== 'MY_GEMINI_API_KEY');
+
+    const poPrompt = `Baca gambar dokumen Purchase Order (PO) / surat jalan / daftar pesanan barang ini secara teliti.
+Salin informasi berikut menjadi JSON yang akurat:
+1. "po": Nomor PO (contoh: "PO20261130001", kosongkan "" jika tidak ada).
+2. "sup": Nama Supplier / Vendor (contoh: "PT Sumber Pangan", kosongkan "" jika tidak ada).
+3. "dt": Tanggal Kedatangan / Required Date / Delivery Date / Tanggal PO dalam format YYYY-MM-DD (contoh: "2026-11-30"). Jika ada Required Date dan PO Date, utamakan Required Date / Tanggal Kedatangan.
+4. "items": Array berisi SEMUA baris barang yang ada di tabel gambar, masing-masing memiliki:
+   - "name": Nama barang lengkap sesuai gambar.
+   - "qty": Angka jumlah / quantity pesanan (number, contoh: 15 atau 12.5).
+   - "unit": Satuan barang dalam huruf besar (contoh: "KG", "PCS", "PACK", "DUS", "BOX", "LTR", "BTL", "SAK", "ROLL", "GR", "UNIT").
+   - "note": Catatan tambahan atau keterangan kemasan jika tertulis di bawah/samping barang (contoh: "NOTES: 2 DUS", kosongkan "" jika tidak ada).`;
+
+    let lastVisionErr: unknown = null;
+
+    for (const apiKey of geminiKeys) {
+      const modelsToTry = ['gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-2.5-flash'];
+      for (const modelName of modelsToTry) {
+        try {
+          const ai = new GoogleGenAI({
+            apiKey,
+            httpOptions: { headers: { 'User-Agent': 'aistudio-build' } },
+          });
+          const response = await ai.models.generateContent({
+            model: modelName,
+            contents: [
+              {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: rawBase64,
+                    },
+                  },
+                  {
+                    text: poPrompt,
+                  },
+                ],
+              },
+            ],
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  po: { type: Type.STRING },
+                  sup: { type: Type.STRING },
+                  dt: { type: Type.STRING },
+                  items: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        name: { type: Type.STRING },
+                        qty: { type: Type.NUMBER },
+                        unit: { type: Type.STRING },
+                        note: { type: Type.STRING },
+                      },
+                      required: ['name', 'qty', 'unit'],
+                    },
+                  },
+                },
+                required: ['po', 'sup', 'dt', 'items'],
+              },
+            },
+          });
+
+          const rawJson = (response.text ?? '').trim();
+          if (rawJson) {
+            const parsed = JSON.parse(rawJson);
+            if (parsed && Array.isArray(parsed.items)) {
+              return {
+                status: 200,
+                body: { parsed },
+              };
+            }
+          }
+        } catch (err) {
+          lastVisionErr = err;
+        }
+      }
+    }
+
+    // Fallback: if OpenAI API key is configured, try gpt-4o-mini vision
+    const openAiKey = readOpenAiApiKey();
+    if (openAiKey) {
+      try {
+        const resp = await fetch('https://api.openai.com/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${openAiKey}`,
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini',
+            response_format: { type: 'json_object' },
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: poPrompt },
+                  {
+                    type: 'image_url',
+                    image_url: { url: `data:${mimeType};base64,${rawBase64}` },
+                  },
+                ],
+              },
+            ],
+            temperature: 0.1,
+          }),
+        });
+        if (resp.ok) {
+          const data = (await resp.json()) as OpenAiChatCompletionResponse;
+          const content = data.choices?.[0]?.message?.content?.trim();
+          if (content) {
+            const parsed = JSON.parse(content);
+            if (parsed && Array.isArray(parsed.items)) {
+              return {
+                status: 200,
+                body: { parsed },
+              };
+            }
+          }
+        }
+      } catch (err) {
+        lastVisionErr = err;
+      }
+    }
+
+    return {
+      status: 500,
+      body: {
+        error:
+          lastVisionErr instanceof Error
+            ? lastVisionErr.message
+            : 'Vision AI tidak tersedia, gunakan pembacaan OCR browser.',
+      },
+    };
+  }
+
   const providerPref = normalizeProvider(body.provider);
   const contextText = String(body.contextText ?? '').trim();
 

@@ -5,7 +5,7 @@ import {
   Info, Layers, MapPin, PackageSearch, Search, SlidersHorizontal, Tag,
 } from 'lucide-react';
 import {
-  buildSelisihFormulaBreakdown, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
+  buildSelisihFormulaBreakdown, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
   formatDateRangeFullLabel, formatMonthId, formatQty, formatQtyMap, formatRupiah, formatSignedQty,
   type ConvertedStockRow, type ProductStat, type StockDataset, type StockRow, type SummaryResult, type ViewScope,
 } from '../../lib/stockOpname';
@@ -379,12 +379,85 @@ function ItemToolbar({ q, setQ, sort, setSort, placeholder }: { q: string; setQ:
 }
 
 /* =================== HARIAN =================== */
+const HARIAN_ALLOWED_RAW_NAMES = [
+  'Air Mineral Botol',
+  'Beras',
+  'DBL - Ayam Potong Dadu',
+  'DBL - Ayam WFC 1.1',
+  'DBL - Cabai Rawit',
+  'DBL - Sayap',
+  'Fresh Milk',
+  'Gelato',
+  'Kecap Manis',
+  'Minyak Goreng',
+  'SKM Carnation @2Kg',
+  'Tong Tji Super Jasmine Tea',
+  'Tong Tji Jasmine Tea',
+  'Telur Ayam',
+  'Tepung WizzChick (Tepung Krispi)',
+  'WIP - Adonan Pangsit',
+  'WIP - Ayam Tabur',
+  'WIP - Bola Keju',
+  'WIP - Bumbu Mie',
+  'WIP - Ceker',
+  'WIP - Ebi Furai (New)',
+  'WIP - Kulit Pangsit',
+  'WIP - Kulit Udang Rambutan',
+  'WIP - Lumpia Ayam',
+  'WIP - Lumpia Udang',
+  'WIP - Mie',
+  'WIP - Pao Ayam',
+  'WIP - Sambal Horeg',
+  'WIP - Siomay',
+  'WIP - Udang Keju',
+  'WIP - Udang Rambutan',
+  'Bungkus Dimsum / Sushi',
+  'Bungkus Mie / Rice Bowl',
+];
+
+function normalizeHarianItemKey(name: string): string {
+  return String(name ?? '')
+    .toLowerCase()
+    .replace(/\s*\(\s*/g, ' (')
+    .replace(/\s*\)\s*/g, ') ')
+    .replace(/\s*@\s*/g, ' @')
+    .replace(/\s*\/\s*/g, '/')
+    .replace(/(\d)\s+(oz|ml|kg|gr|gram|l)\b/gi, '$1$2')
+    .replace(/papper/g, 'paper')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const HARIAN_ALLOWED_SET = new Set(
+  HARIAN_ALLOWED_RAW_NAMES.flatMap((n) => [
+    n.toLowerCase().trim(),
+    normalizeHarianItemKey(n),
+  ])
+);
+
+function isAllowedInHarian(productName: string): boolean {
+  if (!productName) return false;
+  const lower = productName.toLowerCase().trim();
+  if (HARIAN_ALLOWED_SET.has(lower)) return true;
+  return HARIAN_ALLOWED_SET.has(normalizeHarianItemKey(productName));
+}
+
 export function HarianV2(p: StockViewProps) {
-  const s = p.summary;
+  const harianData = useMemo(() => {
+    const out: StockDataset = {};
+    for (const [date, rows] of Object.entries(p.data)) {
+      out[date] = (rows ?? []).filter((r) => isAllowedInHarian(r[0]));
+    }
+    return out;
+  }, [p.data]);
+  const s = useMemo(
+    () => computeSummary(harianData, p.activeMonth, p.viewScope, p.activeDay, p.activeRange),
+    [harianData, p.activeMonth, p.viewScope, p.activeDay, p.activeRange]
+  );
   const isDay = p.viewScope === 'day';
   const dates = useMemo(() => (isDay ? [p.activeDay] : s.activeDates), [isDay, p.activeDay, s.activeDates]);
-  const recs = useRecords(p.data, dates);
-  const allRecs = useRecords(p.data, s.allMonthDates);
+  const recs = useRecords(harianData, dates);
+  const allRecs = useRecords(harianData, s.allMonthDates);
   const maxNeg = Math.max(1, ...s.dailyStats.map((d) => Math.abs(d.negVal)));
 
   const [filter, setFilter] = useState<Filt>('diff');
@@ -429,11 +502,13 @@ export function HarianV2(p: StockViewProps) {
           packText: formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]), val: r.row[6], info: r.raw[7] ?? '', so: r.raw[10] ?? '', rec: r,
         }));
     }
-    return Object.values(s.productMap).map((ps) => ({
-      key: ps.name, name: ps.name, code: ps.code, cat: ps.category, sub: ps.subcategory, unit: Object.keys(ps.qtyByUnit)[0] ?? '',
-      purposes: ps.purposes, sys: null, fis: null, qtyText: formatQtyMap(ps.qtyByUnit, ps.name, true) || '0',
-      packText: `${ps.negDays} hari minus · ${ps.posDays} lebih`, val: ps.netVal, info: '', so: '',
-    }));
+    return Object.values(s.productMap)
+      .filter((ps) => isAllowedInHarian(ps.name))
+      .map((ps) => ({
+        key: ps.name, name: ps.name, code: ps.code, cat: ps.category, sub: ps.subcategory, unit: Object.keys(ps.qtyByUnit)[0] ?? '',
+        purposes: ps.purposes, sys: null, fis: null, qtyText: formatQtyMap(ps.qtyByUnit, ps.name, true) || '0',
+        packText: `${ps.negDays} hari minus · ${ps.posDays} lebih`, val: ps.netVal, info: '', so: '',
+      }));
   }, [isDay, recs, session, s.productMap]);
 
   const counts = useMemo(() => {
@@ -460,7 +535,7 @@ export function HarianV2(p: StockViewProps) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, ease }}
     >
-      <DateTape {...p} maxNeg={maxNeg} />
+      <DateTape {...p} summary={s} data={harianData} maxNeg={maxNeg} />
 
       <div className="s3-cols">
         <div className="s3-col-side">
