@@ -84,19 +84,27 @@ export function ProfitLossView({
   const [deleteArmedMonth, setDeleteArmedMonth] = useState<string | null>(null);
   const [notesVersion, setNotesVersion] = useState<number>(0);
 
-  const allReportKeys = useMemo(
-    () =>
-      Object.keys(pnlData).sort((a, b) => {
-        const ra = pnlData[a];
-        const rb = pnlData[b];
-        if (!ra || !rb) return a.localeCompare(b);
-        if (ra.periodStart !== rb.periodStart) {
-          return ra.periodStart.localeCompare(rb.periodStart);
-        }
+  const allReportKeys = useMemo(() => {
+    const latestKeyByMonth = new Map<string, string>();
+    const sortedRawKeys = Object.keys(pnlData).sort((a, b) => {
+      const ra = pnlData[a];
+      const rb = pnlData[b];
+      if (!ra || !rb) return a.localeCompare(b);
+      if (ra.periodEnd !== rb.periodEnd) {
         return ra.periodEnd.localeCompare(rb.periodEnd);
-      }),
-    [pnlData]
-  );
+      }
+      return (ra.updatedAt || '').localeCompare(rb.updatedAt || '');
+    });
+    for (const k of sortedRawKeys) {
+      const r = pnlData[k];
+      if (!r) continue;
+      const mKey = r.monthKey || k.slice(0, 7);
+      latestKeyByMonth.set(mKey, k);
+    }
+    return Array.from(latestKeyByMonth.entries())
+      .sort(([mA], [mB]) => mA.localeCompare(mB))
+      .map(([, k]) => k);
+  }, [pnlData]);
 
   const resolvedKey = useMemo(() => {
     if (!allReportKeys.length) return '';
@@ -157,7 +165,7 @@ export function ProfitLossView({
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
             Upload file Excel <strong>Profit Loss Consolidation Report</strong>{' '}
-            dari sistem ESB melalui menu <strong>Pengaturan</strong> lalu tentukan periode tanggalnya. Aplikasi langsung menghitung persentase setiap pos{' '}
+            dari sistem ESB melalui menu <strong>Pengaturan</strong>. Aplikasi langsung memeriksa tanggal periode di dalam file dan menghitung persentase setiap pos{' '}
             <strong>Description dibagi Net Sales</strong> secara otomatis.
           </p>
         </div>
@@ -165,10 +173,10 @@ export function ProfitLossView({
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs sm:text-sm">
           <MotionCard delay={0.03} className="rounded-2xl p-4 bg-slate-50 dark:bg-[#1D1712] border border-slate-200 dark:border-[#352E28] space-y-1">
             <div className="font-bold text-slate-900 dark:text-white">
-              1. Pilih Tanggal &amp; Bulan Manual
+              1. Tanggal Terbaca Otomatis
             </div>
             <p className="text-slate-600 dark:text-slate-300 text-xs leading-relaxed">
-              Setiap file yang diupload ditentukan tanggal/periodenya lewat pop-up (misal 1–16 Nov &amp; 18 Nov) sehingga tidak saling menimpa.
+              Tanggal dan bulan periode langsung diperiksa otomatis dari isi file Excel tanpa perlu memilih tanggal lagi lewat pop-up.
             </p>
           </MotionCard>
           <MotionCard delay={0.07} className="rounded-2xl p-4 bg-slate-50 dark:bg-[#1D1712] border border-slate-200 dark:border-[#352E28] space-y-1">
@@ -277,98 +285,33 @@ export function ProfitLossView({
 
   return (
     <div className="space-y-5 v2-pnl">
-      {/* V2 Hero */}
-      <section className="v2-hero">
-        <div className="v2-hero-glow" />
-        <div className="relative flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-          <div className="min-w-0">
-            <div className="v2-eyebrow">
-              Laba Bersih · {formatPnlPeriodRange(report)}
-              <InfoButton guideKey="profitLoss" onOpen={onOpenInfo} />
-            </div>
-            <div className={`v2-hero-num ${isNetLoss ? 'v2-t-neg' : 'v2-t-pos'}`}>
-              {formatSignedRupiah(report.netProfit)}
-            </div>
-            <p className="v2-hero-sub">
-              Margin {pct(report.netProfit)} dari Net Sales {formatRupiah(report.netSales)}
-              {report.branchName ? ` · ${report.branchName}` : ''}
-            </p>
-          </div>
-          <div className="v2-share w-full lg:max-w-md">
-            {(() => {
-              const ns = Math.max(1, Math.abs(report.netSales));
-              const parts = [
-                { k: 'HPP', v: Math.abs(report.totalCogs), c: 'v2-share-cogs' },
-                { k: 'Biaya Operasional', v: Math.abs(report.totalOpex), c: 'v2-share-opex' },
-                { k: 'Laba', v: Math.max(0, report.netProfit), c: 'v2-share-profit' },
-              ];
-              return (
-                <>
-                  <div className="v2-share-bar">
-                    {parts.map((pp) => (
-                      <i key={pp.k} className={pp.c} style={{ width: `${Math.min(100, (pp.v / ns) * 100)}%` }} />
-                    ))}
-                  </div>
-                  <div className="v2-share-legend">
-                    {parts.map((pp) => (
-                      <span key={pp.k}><i className={pp.c} />{pp.k} <b>{((pp.v / ns) * 100).toFixed(1)}%</b></span>
-                    ))}
-                  </div>
-                </>
-              );
-            })()}
-          </div>
-        </div>
-      </section>
-
-      {/* Period / Report Switcher */}
-      <section className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap gap-2">
-          {allReportKeys.map((repKey) => {
-            const isActive = repKey === resolvedKey;
-            const r = pnlData[repKey];
-            if (!r) return null;
-            return (
-              <button
-                key={repKey}
-                type="button"
-                onClick={() => {
-                  onSelectMonth(repKey);
-                  setExpandedRowKey(null);
-                  setSelectedKpiDesc(null);
-                  setDeleteArmedMonth(null);
-                }}
-                className={`v2-chip ${isActive ? 'is-on' : ''}`}
-              >
-                {formatPnlPeriodRange(r)}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => {
-            if (deleteArmedMonth === resolvedKey) {
-              setDeleteArmedMonth(null);
-              onDeleteMonth(resolvedKey);
-            } else {
-              setDeleteArmedMonth(resolvedKey);
-            }
-          }}
-          className={`px-3 py-2 text-xs font-semibold rounded-xl flex items-center gap-1.5 min-h-[38px] cursor-pointer ${
-            deleteArmedMonth === resolvedKey
-              ? 'bg-rose-600 text-white border border-rose-700'
-              : 'btn-3d-soft text-rose-600 dark:text-rose-400'
-          }`}
-        >
-          <Trash2 className="w-3.5 h-3.5" />
-          <span>
-            {deleteArmedMonth === resolvedKey
-              ? 'Yakin? Ketuk Lagi'
-              : `Hapus Periode (${formatPnlPeriodRange(report)})`}
-          </span>
-        </button>
+      {/* Tombol Tanggal Periode per Bulan */}
+      <section className="flex flex-wrap items-center gap-2">
+        {allReportKeys.map((repKey) => {
+          const isActive = repKey === resolvedKey;
+          const r = pnlData[repKey];
+          if (!r) return null;
+          return (
+            <button
+              key={repKey}
+              type="button"
+              onClick={() => {
+                onSelectMonth(repKey);
+                setExpandedRowKey(null);
+                setSelectedKpiDesc(null);
+                setDeleteArmedMonth(null);
+              }}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer border shadow-xs ${
+                isActive
+                  ? 'wizzmie-pink-pill text-white border-pink-600'
+                  : 'bg-white dark:bg-[#1D1712] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#352E28] hover:border-pink-400 dark:hover:border-pink-500/60'
+              }`}
+            >
+              <CalendarDays className="w-4 h-4 shrink-0" />
+              <span>{formatPnlPeriodRange(r)}</span>
+            </button>
+          );
+        })}
       </section>
 
       {/* 5 Main Summary KPI Cards (Klik untuk Rincian & Analisa) */}

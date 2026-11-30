@@ -1,6 +1,11 @@
 // @ts-nocheck -- imported legacy code written for a looser tsconfig
 import * as XLSX from 'xlsx';
-import { formatDateId, formatMonthId, formatRupiah } from './stockOpname';
+import {
+  formatDateFullId,
+  formatDateId,
+  formatMonthId,
+  formatRupiah,
+} from './stockOpname';
 
 export type PnlSection = 'revenue' | 'cogs' | 'opex' | 'other';
 export type PnlRowKind = 'item' | 'summary' | 'anchor';
@@ -114,11 +119,9 @@ export function getPnlPeriodDatesList(report: PnlMonthReport): string[] {
 
 export function buildPnlReportId(
   periodStart: string,
-  periodEnd: string
+  _periodEnd?: string
 ): string {
-  const s = periodStart <= periodEnd ? periodStart : periodEnd;
-  const e = periodStart <= periodEnd ? periodEnd : periodStart;
-  return `${s}__${e}`;
+  return periodStart.slice(0, 7);
 }
 
 export function applyPnlManualPeriod(
@@ -132,7 +135,7 @@ export function applyPnlManualPeriod(
   const monthKey = s.slice(0, 7);
   return {
     ...report,
-    id: buildPnlReportId(s, e),
+    id: monthKey,
     monthKey,
     periodStart: s,
     periodEnd: e,
@@ -144,13 +147,13 @@ export function applyPnlManualPeriod(
 export function formatPnlPeriodRange(report: PnlMonthReport): string {
   if (!report.periodStart || !report.periodEnd) return report.monthKey;
   if (report.periodStart === report.periodEnd) {
-    return formatDateId(report.periodStart);
+    return formatDateFullId(report.periodStart);
   }
   if (report.periodStart.slice(0, 7) === report.periodEnd.slice(0, 7)) {
     const startDay = Number(report.periodStart.slice(8, 10));
-    return `${startDay}–${formatDateId(report.periodEnd)}`;
+    return `${startDay}-${formatDateFullId(report.periodEnd)}`;
   }
-  return `${formatDateId(report.periodStart)} – ${formatDateId(report.periodEnd)}`;
+  return `${formatDateFullId(report.periodStart)} - ${formatDateFullId(report.periodEnd)}`;
 }
 
 export function detectExcelReportType(
@@ -229,7 +232,137 @@ function classifyPnlRow(
   return { section: currentSection, kind: 'item' };
 }
 
-export function parseProfitLossRows(rows: unknown[][]): PnlMonthReport {
+const MONTH_NAME_TO_NUM: Record<string, string> = {
+  jan: '01',
+  januari: '01',
+  january: '01',
+  feb: '02',
+  februari: '02',
+  february: '02',
+  mar: '03',
+  maret: '03',
+  march: '03',
+  apr: '04',
+  april: '04',
+  mei: '05',
+  may: '05',
+  jun: '06',
+  juni: '06',
+  june: '06',
+  jul: '07',
+  juli: '07',
+  july: '07',
+  agu: '08',
+  ags: '08',
+  agustus: '08',
+  aug: '08',
+  august: '08',
+  sep: '09',
+  sept: '09',
+  september: '09',
+  okt: '10',
+  oktober: '10',
+  oct: '10',
+  october: '10',
+  nov: '11',
+  november: '11',
+  des: '12',
+  desember: '12',
+  dec: '12',
+  december: '12',
+};
+
+function parsePeriodDatesFromText(
+  text: string
+): { start: string; end: string } | null {
+  if (!text) return null;
+  const pad = (s: string | number) => String(s).padStart(2, '0');
+  const norm = text.trim();
+
+  // 1) DD-MM-YYYY - DD-MM-YYYY or DD/MM/YYYY - DD/MM/YYYY
+  const dmyRange = norm.match(
+    /(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\s*(?:-|–|—|s\/d|sd|to|sampai)\s*(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/i
+  );
+  if (dmyRange) {
+    return {
+      start: `${dmyRange[3]}-${pad(dmyRange[2])}-${pad(dmyRange[1])}`,
+      end: `${dmyRange[6]}-${pad(dmyRange[5])}-${pad(dmyRange[4])}`,
+    };
+  }
+
+  // 2) YYYY-MM-DD - YYYY-MM-DD or YYYY/MM/DD - YYYY/MM/DD
+  const ymdRange = norm.match(
+    /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\s*(?:-|–|—|s\/d|sd|to|sampai)\s*(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/i
+  );
+  if (ymdRange) {
+    return {
+      start: `${ymdRange[1]}-${pad(ymdRange[2])}-${pad(ymdRange[3])}`,
+      end: `${ymdRange[4]}-${pad(ymdRange[5])}-${pad(ymdRange[6])}`,
+    };
+  }
+
+  // 3) DD Month YYYY - DD Month YYYY (e.g. 01 Nov 2026 - 20 Nov 2026 or 01-Nov-2026 - 20-Nov-2026)
+  const namedRange = norm.match(
+    /(\d{1,2})[\s\-/.]+([A-Za-z]+)[\s\-/.]+(\d{4})\s*(?:-|–|—|s\/d|sd|to|sampai)\s*(\d{1,2})[\s\-/.]+([A-Za-z]+)[\s\-/.]+(\d{4})/i
+  );
+  if (namedRange) {
+    const m1 = MONTH_NAME_TO_NUM[namedRange[2].toLowerCase()];
+    const m2 = MONTH_NAME_TO_NUM[namedRange[5].toLowerCase()];
+    if (m1 && m2) {
+      return {
+        start: `${namedRange[3]}-${m1}-${pad(namedRange[1])}`,
+        end: `${namedRange[6]}-${m2}-${pad(namedRange[4])}`,
+      };
+    }
+  }
+
+  // 4) DD - DD Month YYYY (e.g. 1 - 20 November 2026 or 1-20 Nov 2026)
+  const sameMonthNamed = norm.match(
+    /(\d{1,2})\s*(?:-|–|—|s\/d|sd|to|sampai)\s*(\d{1,2})[\s\-/.]+([A-Za-z]+)[\s\-/.]+(\d{4})/i
+  );
+  if (sameMonthNamed) {
+    const m = MONTH_NAME_TO_NUM[sameMonthNamed[3].toLowerCase()];
+    if (m) {
+      return {
+        start: `${sameMonthNamed[4]}-${m}-${pad(sameMonthNamed[1])}`,
+        end: `${sameMonthNamed[4]}-${m}-${pad(sameMonthNamed[2])}`,
+      };
+    }
+  }
+
+  // 5) Single date: DD-MM-YYYY or DD/MM/YYYY
+  const singleDmy = norm.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})\b/);
+  if (singleDmy) {
+    const iso = `${singleDmy[3]}-${pad(singleDmy[2])}-${pad(singleDmy[1])}`;
+    return { start: iso, end: iso };
+  }
+
+  // 6) Single date: YYYY-MM-DD
+  const singleYmd = norm.match(/\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/);
+  if (singleYmd) {
+    const iso = `${singleYmd[1]}-${pad(singleYmd[2])}-${pad(singleYmd[3])}`;
+    return { start: iso, end: iso };
+  }
+
+  // 7) Single date: DD Month YYYY
+  const singleNamed = norm.match(
+    /\b(\d{1,2})[\s\-/.]+([A-Za-z]+)[\s\-/.]+(\d{4})\b/
+  );
+  if (singleNamed) {
+    const m = MONTH_NAME_TO_NUM[singleNamed[2].toLowerCase()];
+    if (m) {
+      const iso = `${singleNamed[3]}-${m}-${pad(singleNamed[1])}`;
+      return { start: iso, end: iso };
+    }
+  }
+
+  return null;
+}
+
+export function parseProfitLossRows(
+  rows: unknown[][],
+  fileName?: string
+): PnlMonthReport {
   let headerIdx = -1;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i] ?? [];
@@ -270,24 +403,38 @@ export function parseProfitLossRows(rows: unknown[][]): PnlMonthReport {
   let branchName = '';
   let generatedAt = '';
   let periodText = '';
+  const nonGeneratedHeaderLines: string[] = [];
 
   for (let i = 0; i < headerIdx; i++) {
     const r = rows[i] ?? [];
     const k = normalizeDesc(cellText(r[0]));
-    const v = cellText(r[1]);
-    if (k === 'generated') {
-      generatedAt = v;
+    const restCells = r
+      .slice(1)
+      .map(cellText)
+      .filter((c) => c && c !== ':')
+      .join(' ')
+      .trim();
+    const fullRowText = r.map(cellText).filter(Boolean).join(' ').trim();
+
+    if (k === 'generated' || k.startsWith('generated')) {
+      generatedAt = restCells || fullRowText.replace(/^generated\s*:?\s*/i, '');
       continue;
     }
-    if (k === 'period') {
-      periodText = v;
+    if (k === 'period' || k === 'periode' || k.startsWith('period')) {
+      periodText =
+        restCells || fullRowText.replace(/^periode?\s*:?\s*/i, '').trim();
       continue;
+    }
+    if (fullRowText) {
+      nonGeneratedHeaderLines.push(fullRowText);
     }
     if (
       !branchName &&
       cellText(r[0]) &&
       !/^profit\s*loss/i.test(cellText(r[0])) &&
-      !/^(generated|period|show zero|mode|report file)/i.test(cellText(r[0]))
+      !/^(generated|period|periode|show zero|mode|report file)/i.test(
+        cellText(r[0])
+      )
     ) {
       branchName = cellText(r[0])
         .replace(/\b(wizzmie|outlet|toko)\b/gi, '')
@@ -302,22 +449,34 @@ export function parseProfitLossRows(rows: unknown[][]): PnlMonthReport {
       .trim();
   }
 
-  // Note: Profit Loss Consolidation files may not contain a Period row or accurate date info;
-  // parse period if present as an initial hint, otherwise default to current month (user will confirm/pick in the pop-up)
-  const pm = periodText.match(
-    /(\d{1,2})-(\d{1,2})-(\d{4})\s*-\s*(\d{1,2})-(\d{1,2})-(\d{4})/
-  );
-  const pad = (s: string) => s.padStart(2, '0');
+  // Extract date range directly from the Excel file (Period row -> header lines -> fileName -> generatedAt)
+  let detectedPeriod = parsePeriodDatesFromText(periodText);
+  if (!detectedPeriod) {
+    for (const line of nonGeneratedHeaderLines) {
+      detectedPeriod = parsePeriodDatesFromText(line);
+      if (detectedPeriod) break;
+    }
+  }
+  if (!detectedPeriod && fileName) {
+    detectedPeriod = parsePeriodDatesFromText(fileName);
+  }
+  if (!detectedPeriod && generatedAt) {
+    detectedPeriod = parsePeriodDatesFromText(generatedAt);
+  }
+
   const now = new Date();
   const fallbackYear = String(now.getFullYear());
   const fallbackMonth = String(now.getMonth() + 1).padStart(2, '0');
   const fallbackDay = String(now.getDate()).padStart(2, '0');
-  const periodStart = pm
-    ? `${pm[3]}-${pad(pm[2])}-${pad(pm[1])}`
+
+  const rawStart = detectedPeriod
+    ? detectedPeriod.start
     : `${fallbackYear}-${fallbackMonth}-01`;
-  const periodEnd = pm
-    ? `${pm[6]}-${pad(pm[5])}-${pad(pm[4])}`
+  const rawEnd = detectedPeriod
+    ? detectedPeriod.end
     : `${fallbackYear}-${fallbackMonth}-${fallbackDay}`;
+  const periodStart = rawStart <= rawEnd ? rawStart : rawEnd;
+  const periodEnd = rawStart <= rawEnd ? rawEnd : rawStart;
   const monthKey = periodStart.slice(0, 7);
   const id = buildPnlReportId(periodStart, periodEnd);
 
@@ -402,6 +561,7 @@ export function parseProfitLossRows(rows: unknown[][]): PnlMonthReport {
     periodEnd,
     generatedAt,
     branchName,
+    fileName,
     netSales,
     totalSales,
     totalDiscount,
@@ -415,7 +575,10 @@ export function parseProfitLossRows(rows: unknown[][]): PnlMonthReport {
   };
 }
 
-export function parseProfitLossBuffer(buffer: ArrayBuffer): PnlMonthReport {
+export function parseProfitLossBuffer(
+  buffer: ArrayBuffer,
+  fileName?: string
+): PnlMonthReport {
   const wb = XLSX.read(buffer, { type: 'array' });
   if (!wb.SheetNames.length) throw new Error('File Excel kosong');
   const ws = wb.Sheets[wb.SheetNames[0]];
@@ -424,7 +587,7 @@ export function parseProfitLossBuffer(buffer: ArrayBuffer): PnlMonthReport {
     defval: null,
     raw: true,
   });
-  return parseProfitLossRows(rows);
+  return parseProfitLossRows(rows, fileName);
 }
 
 function isValidPnlRow(r: unknown): r is PnlRow {
@@ -469,13 +632,8 @@ export function sanitizePnlDataset(raw: unknown): PnlDataset {
         ? rep.periodEnd
         : `${rawMonthKey}-28`;
     const monthKey = periodStart.slice(0, 7);
-    const reportId =
-      typeof rep.id === 'string' && rep.id.trim() !== ''
-        ? rep.id
-        : buildPnlReportId(periodStart, periodEnd);
-
-    out[reportId] = {
-      id: reportId,
+    const candidate: PnlMonthReport = {
+      id: monthKey,
       monthKey,
       periodStart,
       periodEnd,
@@ -501,6 +659,32 @@ export function sanitizePnlDataset(raw: unknown): PnlDataset {
       updatedAt:
         typeof rep.updatedAt === 'string' ? rep.updatedAt : new Date().toISOString(),
     };
+
+    const existing = out[monthKey];
+    if (!existing) {
+      out[monthKey] = candidate;
+    } else {
+      const mergedStart =
+        existing.periodStart <= candidate.periodStart
+          ? existing.periodStart
+          : candidate.periodStart;
+      const mergedEnd =
+        existing.periodEnd >= candidate.periodEnd
+          ? existing.periodEnd
+          : candidate.periodEnd;
+      const takeCandidate =
+        candidate.periodEnd > existing.periodEnd ||
+        (candidate.periodEnd === existing.periodEnd &&
+          candidate.updatedAt >= existing.updatedAt);
+      const winner = takeCandidate ? candidate : existing;
+      out[monthKey] = {
+        ...winner,
+        id: monthKey,
+        monthKey,
+        periodStart: mergedStart,
+        periodEnd: mergedEnd,
+      };
+    }
   }
   return out;
 }

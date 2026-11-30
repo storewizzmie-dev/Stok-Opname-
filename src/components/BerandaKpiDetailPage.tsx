@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
-  CalendarDays,
   CalendarRange,
   Check,
   ChevronDown,
@@ -287,7 +286,7 @@ export function BerandaKpiDetailPage({
                   ? 'Kumpulan Stok Lebih'
                   : pageType === 'pas'
                   ? 'Kumpulan Stok Pas'
-                  : 'Hasil Gabungan'}
+                  : 'TOTAL'}
               </span>
             </div>
 
@@ -303,44 +302,40 @@ export function BerandaKpiDetailPage({
             </button>
           </div>
 
-          {/* Row 2: Big Real Number + Count on Left, Period & Ubah Tanggal on Right */}
+          {/* Row 2: Big Real Number + Count on Left (for neg/pos/pas), Period & Ubah Tanggal on Right */}
           <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
-              <div
-                className={`text-lg sm:text-2xl font-black font-mono tabular-nums leading-tight break-words ${
-                  pageType === 'neg'
-                    ? 'text-rose-600 dark:text-rose-400'
+            {pageType !== 'net' ? (
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+                <div
+                  className={`text-lg sm:text-2xl font-black font-mono tabular-nums leading-tight break-words ${
+                    pageType === 'neg'
+                      ? 'text-red-700 dark:text-red-500'
+                      : pageType === 'pos'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-purple-600 dark:text-purple-400'
+                  }`}
+                >
+                  {pageType === 'neg'
+                    ? `−${formatRupiah(Math.abs(summary.totalNeg))}`
                     : pageType === 'pos'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : pageType === 'pas'
-                    ? 'text-purple-600 dark:text-purple-400'
-                    : summary.netTotal < -0.5
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {pageType === 'neg'
-                  ? `−${formatRupiah(Math.abs(summary.totalNeg))}`
-                  : pageType === 'pos'
-                  ? `+${formatRupiah(Math.abs(summary.totalPos))}`
-                  : pageType === 'pas'
-                  ? `${exactRowAccPct}% (${summary.pasProductCount} Barang Pas)`
-                  : `${sign(summary.netTotal)}${formatRupiah(
-                      Math.abs(summary.netTotal)
-                    )}`}
-              </div>
+                    ? `+${formatRupiah(Math.abs(summary.totalPos))}`
+                    : `${exactRowAccPct}% (${summary.pasProductCount} Barang Pas)`}
+                </div>
 
-              <span className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {itemsForPage.length} barang{' '}
-                {pageType === 'neg'
-                  ? 'minus'
-                  : pageType === 'pos'
-                  ? 'lebih'
-                  : pageType === 'pas'
-                  ? 'pas'
-                  : ''}
-              </span>
-            </div>
+                <span className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {itemsForPage.length} barang{' '}
+                  {pageType === 'neg'
+                    ? 'minus'
+                    : pageType === 'pos'
+                    ? 'lebih'
+                    : 'pas'}
+                </span>
+              </div>
+            ) : (
+              <div className="text-xs sm:text-sm font-bold text-slate-600 dark:text-[#96ACC0]">
+                Ringkasan Selisih Stok Lebih &amp; Stok Minus
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-1.5">
               {pageType === 'pas' && (
@@ -380,137 +375,182 @@ export function BerandaKpiDetailPage({
               </button>
             </div>
           </div>
+        </div>
 
-          {/* Compact Formula Strip when viewing Hasil Gabungan */}
-          {pageType === 'net' && (
-            <div className="mt-2.5 pt-2 border-t border-pink-200/70 dark:border-pink-900/40 grid grid-cols-1 sm:grid-cols-3 gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs font-mono tabular-nums">
-              <div className="rounded-xl bg-white/90 dark:bg-[#130E0B] px-2.5 py-1.5 border border-emerald-200 dark:border-emerald-900/50 flex sm:block items-center justify-between gap-2">
-                <div className="text-[10px] font-sans font-bold uppercase text-slate-500">
-                  1. Stok Lebih
+        {/* Sticky Filter & Search Toolbar (Hanya untuk Stok Minus, Stok Lebih, dan Stok Pas) */}
+        {pageType !== 'net' && (
+          <div className="bg-slate-50/90 dark:bg-[#130E0B]/95 border-t border-slate-200/80 dark:border-[#2E2722] px-3 py-2.5 sm:px-4 sm:py-3 space-y-2">
+            <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
+              {/* Search Box: Full width on HP (col-span-2), 6 cols on Laptop */}
+              <div className="col-span-2 lg:col-span-6 relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari nama barang, kode, atau bagian..."
+                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500"
+                />
+              </div>
+
+              {/* Semua Bagian: Left col on HP (col-span-1), 3 cols on Laptop */}
+              <div className="col-span-1 lg:col-span-3">
+                <select
+                  aria-label="Filter bagian"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
+                >
+                  <option value="ALL">
+                    Semua Bagian ({itemsForPage.length})
+                  </option>
+                  {availableCategories.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Minus Terbesar: Right col on HP (col-span-1), 3 cols on Laptop */}
+              <div className="col-span-1 lg:col-span-3">
+                <select
+                  aria-label="Urutkan"
+                  value={sortOrder}
+                  onChange={(e) =>
+                    setSortOrder(e.target.value as 'largest' | 'name')
+                  }
+                  className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
+                >
+                  <option value="largest">
+                    {pageType === 'neg'
+                      ? 'Minus Terbesar'
+                      : pageType === 'pos'
+                      ? 'Lebih Terbesar'
+                      : pageType === 'pas'
+                      ? 'Hari Pas Terbanyak'
+                      : 'Selisih Terbesar'}
+                  </option>
+                  <option value="name">Nama Barang (A–Z)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Slim Live Total Verification Line */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
+              <span>
+                Menampilkan <strong>{filteredItems.length}</strong> dari{' '}
+                <strong>{itemsForPage.length} barang</strong>
+              </span>
+              <span className="font-mono font-bold tabular-nums">
+                Total Daftar Ini:{' '}
+                <strong
+                  className={
+                    pageType === 'neg'
+                      ? 'text-red-700 dark:text-red-500'
+                      : pageType === 'pos'
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : pageType === 'pas'
+                      ? 'text-purple-600 dark:text-purple-400'
+                      : filteredTotalVal < -0.5
+                      ? 'text-red-700 dark:text-red-500'
+                      : 'text-emerald-600 dark:text-emerald-400'
+                  }
+                >
+                  {pageType === 'pas'
+                    ? 'Pas Rp 0'
+                    : `${sign(filteredTotalVal)}${formatRupiah(
+                        Math.abs(filteredTotalVal)
+                      )}`}
+                </strong>
+              </span>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Isi Halaman: Untuk TOTAL (pageType === 'net') hanya menampilkan Total Angka Lebih, Minus, dan TOTAL tanpa daftar barang */}
+      {pageType === 'net' ? (
+        <div className="rounded-[22px] bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] p-4 sm:p-6 shadow-xs space-y-4">
+          {/* Baris Atas: Stok Lebih & Stok Minus */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+            {/* Kartu Stok Lebih */}
+            <div className="rounded-2xl border border-emerald-200/90 dark:border-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-950/15 p-4 sm:p-5 flex items-stretch gap-3">
+              <span
+                aria-hidden="true"
+                className="w-1.5 sm:w-2 rounded-full bg-emerald-500 shrink-0 my-0.5"
+              />
+              <div className="min-w-0 flex-1 flex flex-col justify-between gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-600 dark:text-[#96ACC0]">
+                    Stok Lebih
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-500/15 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <ArrowUp className="w-3 h-3 shrink-0" />
+                    {summary.posProductCount} barang lebih
+                  </span>
                 </div>
-                <div className="font-black text-emerald-600 dark:text-emerald-400">
+                <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-emerald-600 dark:text-emerald-400 leading-tight break-words">
                   +{formatRupiah(Math.abs(summary.totalPos))}
                 </div>
               </div>
-              <div className="rounded-xl bg-white/90 dark:bg-[#130E0B] px-2.5 py-1.5 border border-rose-200 dark:border-rose-900/50 flex sm:block items-center justify-between gap-2">
-                <div className="text-[10px] font-sans font-bold uppercase text-slate-500">
-                  2. Stok Minus
+            </div>
+
+            {/* Kartu Stok Minus */}
+            <div className="rounded-2xl border border-red-200/90 dark:border-red-500/25 bg-red-50/40 dark:bg-red-950/15 p-4 sm:p-5 flex items-stretch gap-3">
+              <span
+                aria-hidden="true"
+                className="w-1.5 sm:w-2 rounded-full bg-red-700 dark:bg-red-500 shrink-0 my-0.5"
+              />
+              <div className="min-w-0 flex-1 flex flex-col justify-between gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-600 dark:text-[#96ACC0]">
+                    Stok Minus
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100/80 dark:bg-red-500/15 text-[11px] font-bold text-red-700 dark:text-red-400">
+                    <ArrowDown className="w-3 h-3 shrink-0" />
+                    {summary.negProductCount} barang minus
+                  </span>
                 </div>
-                <div className="font-black text-rose-600 dark:text-rose-400">
+                <div className="text-xl sm:text-2xl font-black font-mono tabular-nums text-red-700 dark:text-red-500 leading-tight break-words">
                   −{formatRupiah(Math.abs(summary.totalNeg))}
                 </div>
               </div>
-              <div className="rounded-xl bg-white/90 dark:bg-[#130E0B] px-2.5 py-1.5 border border-pink-300 dark:border-pink-500/40 flex sm:block items-center justify-between gap-2">
-                <div className="text-[10px] font-sans font-bold uppercase text-slate-500">
-                  3. Hasil Gabungan
-                </div>
-                <div
-                  className={`font-black ${
-                    summary.netTotal < -0.5
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-emerald-600 dark:text-emerald-400'
-                  }`}
-                >
-                  {sign(summary.netTotal)}
-                  {formatRupiah(Math.abs(summary.netTotal))}
+            </div>
+          </div>
+
+          {/* Kotak Bawah: TOTAL */}
+          <div className="rounded-2xl border border-slate-200 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
+              <div className="flex items-stretch gap-3 min-w-0">
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 sm:w-2 rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
+                />
+                <div className="min-w-0">
+                  <div className="text-base sm:text-lg font-extrabold uppercase tracking-wider text-slate-900 dark:text-white leading-tight">
+                    TOTAL
+                  </div>
+                  <div className="mt-0.5 text-xs sm:text-sm font-semibold text-slate-500 dark:text-[#96ACC0]">
+                    Stok Lebih dikurangi Stok Minus
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
 
-        {/* Sticky Filter & Search Toolbar (Kolom Pencarian, Semua Bagian, Minus Terbesar) */}
-        <div className="bg-slate-50/90 dark:bg-[#130E0B]/95 border-t border-slate-200/80 dark:border-[#2E2722] px-3 py-2.5 sm:px-4 sm:py-3 space-y-2">
-          <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
-            {/* Search Box: Full width on HP (col-span-2), 6 cols on Laptop */}
-            <div className="col-span-2 lg:col-span-6 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari nama barang, kode, atau bagian..."
-                className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500"
-              />
-            </div>
-
-            {/* Semua Bagian: Left col on HP (col-span-1), 3 cols on Laptop */}
-            <div className="col-span-1 lg:col-span-3">
-              <select
-                aria-label="Filter bagian"
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
-              >
-                <option value="ALL">
-                  Semua Bagian ({itemsForPage.length})
-                </option>
-                {availableCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Minus Terbesar: Right col on HP (col-span-1), 3 cols on Laptop */}
-            <div className="col-span-1 lg:col-span-3">
-              <select
-                aria-label="Urutkan"
-                value={sortOrder}
-                onChange={(e) =>
-                  setSortOrder(e.target.value as 'largest' | 'name')
-                }
-                className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
-              >
-                <option value="largest">
-                  {pageType === 'neg'
-                    ? 'Minus Terbesar'
-                    : pageType === 'pos'
-                    ? 'Lebih Terbesar'
-                    : pageType === 'pas'
-                    ? 'Hari Pas Terbanyak'
-                    : 'Selisih Terbesar'}
-                </option>
-                <option value="name">Nama Barang (A–Z)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Slim Live Total Verification Line */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
-            <span>
-              Menampilkan <strong>{filteredItems.length}</strong> dari{' '}
-              <strong>{itemsForPage.length} barang</strong>
-            </span>
-            <span className="font-mono font-bold tabular-nums">
-              Total Daftar Ini:{' '}
-              <strong
-                className={
-                  pageType === 'neg'
-                    ? 'text-rose-600 dark:text-rose-400'
-                    : pageType === 'pos'
-                    ? 'text-emerald-600 dark:text-emerald-400'
-                    : pageType === 'pas'
-                    ? 'text-purple-600 dark:text-purple-400'
-                    : filteredTotalVal < -0.5
-                    ? 'text-rose-600 dark:text-rose-400'
+              <div
+                className={`text-2xl sm:text-3xl font-black font-mono tabular-nums leading-tight break-words sm:text-right ${
+                  summary.netTotal < -0.5
+                    ? 'text-red-700 dark:text-red-500'
                     : 'text-emerald-600 dark:text-emerald-400'
-                }
+                }`}
               >
-                {pageType === 'pas'
-                  ? 'Pas Rp 0'
-                  : `${sign(filteredTotalVal)}${formatRupiah(
-                      Math.abs(filteredTotalVal)
-                    )}`}
-              </strong>
-            </span>
+                {sign(summary.netTotal)}
+                {formatRupiah(Math.abs(summary.netTotal))}
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-
-      {/* Product List */}
-      {filteredItems.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200 dark:border-[#352E28] p-8 text-center text-sm text-slate-500 dark:text-slate-400">
           Tidak ada barang yang cocok dengan pencarian atau filter ini.
         </div>
@@ -657,9 +697,8 @@ export function BerandaKpiDetailPage({
                             [s.name]: !prev[s.name],
                           }))
                         }
-                        className="inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-purple-400/80 dark:border-[#A469AC] bg-gradient-to-r from-[#2D1D35] via-[#3D2547] to-[#2D1D35] hover:brightness-110 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs"
+                        className="inline-flex items-center gap-1.5 bg-transparent border-0 p-0 text-slate-800 dark:text-slate-100 hover:text-pink-600 dark:hover:text-pink-400 text-xs sm:text-sm font-bold transition-colors cursor-pointer"
                       >
-                        <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
                         <span>
                           Lihat tanggal{' '}
                           {pageType === 'neg'
@@ -672,9 +711,9 @@ export function BerandaKpiDetailPage({
                           ( {item.entries.length} hari )
                         </span>
                         {isExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+                          <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                         ) : (
-                          <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+                          <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                         )}
                       </button>
 

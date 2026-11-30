@@ -447,7 +447,7 @@ export default function App() {
         const reportType = detectExcelReportType(buffer);
 
         if (reportType === 'pnl') {
-          const parsedPnl = parseProfitLossBuffer(buffer);
+          const parsedPnl = parseProfitLossBuffer(buffer, file.name);
           parsedPnlItems.push({
             report: parsedPnl,
             fileName: file.name,
@@ -530,10 +530,73 @@ export default function App() {
       }
 
       if (parsedPnlItems.length > 0) {
-        setPendingPnlBatchTotal(parsedPnlItems.length);
-        setPendingPnlQueue(parsedPnlItems);
+        const nextPnlData: PnlDataset = { ...pnlData };
+        const savedLabels: string[] = [];
+        let lastSavedId = '';
+
+        for (const item of parsedPnlItems) {
+          const s =
+            item.report.periodStart <= item.report.periodEnd
+              ? item.report.periodStart
+              : item.report.periodEnd;
+          const e =
+            item.report.periodStart <= item.report.periodEnd
+              ? item.report.periodEnd
+              : item.report.periodStart;
+          const monthKey = s.slice(0, 7);
+
+          const existingInMonth = Object.values(nextPnlData).filter(
+            (r) => r && r.monthKey === monthKey
+          );
+
+          let effectiveStart = s;
+          let effectiveEnd = e;
+          if (existingInMonth.length > 0 && s === e) {
+            const earliestStart = existingInMonth.reduce(
+              (min, r) => (r.periodStart < min ? r.periodStart : min),
+              s
+            );
+            const latestEnd = existingInMonth.reduce(
+              (max, r) => (r.periodEnd > max ? r.periodEnd : max),
+              e
+            );
+            effectiveStart = earliestStart;
+            effectiveEnd = latestEnd;
+          }
+
+          const finalizedReport = applyPnlManualPeriod(
+            item.report,
+            effectiveStart,
+            effectiveEnd,
+            item.fileName
+          );
+
+          for (const [k, v] of Object.entries(nextPnlData)) {
+            if (v && v.monthKey === finalizedReport.monthKey) {
+              delete nextPnlData[k];
+            }
+          }
+          nextPnlData[finalizedReport.id] = finalizedReport;
+          clearPnlAiCache(finalizedReport.monthKey);
+          lastSavedId = finalizedReport.id;
+          savedLabels.push(
+            `${formatPnlPeriodRange(finalizedReport)} (Net Sales ${formatSignedRupiah(
+              finalizedReport.netSales
+            )})`
+          );
+        }
+
+        setPnlData(nextPnlData);
+        persistPnlData(nextPnlData);
+        if (lastSavedId) {
+          setSelectedPnlMonth(lastSavedId);
+        }
+        setPendingPnlBatchTotal(0);
+        setPendingPnlQueue([]);
         setStatus({
-          text: `File "${parsedPnlItems[0].fileName}" berhasil dibaca. Silakan pilih tanggal dan bulan periode pada pop-up.`,
+          text: `Profit Loss Consolidation berhasil disimpan otomatis berdasarkan tanggal di dalam file: ${savedLabels.join(
+            ', '
+          )}.`,
         });
       } else if (hasStockFiles) {
         const updateSummaryText =
@@ -560,16 +623,47 @@ export default function App() {
     const currentItem = pendingPnlQueue[0];
     if (!currentItem) return;
 
+    const s = periodStart <= periodEnd ? periodStart : periodEnd;
+    const e = periodStart <= periodEnd ? periodEnd : periodStart;
+    const monthKey = s.slice(0, 7);
+
+    const existingInMonth = Object.values(pnlData).filter(
+      (r) => r && r.monthKey === monthKey
+    );
+
+    let effectiveStart = s;
+    let effectiveEnd = e;
+    if (existingInMonth.length > 0 && s === e) {
+      const earliestStart = existingInMonth.reduce(
+        (min, r) => (r.periodStart < min ? r.periodStart : min),
+        s
+      );
+      const latestEnd = existingInMonth.reduce(
+        (max, r) => (r.periodEnd > max ? r.periodEnd : max),
+        e
+      );
+      effectiveStart = earliestStart;
+      effectiveEnd = latestEnd;
+    }
+
     const finalizedReport = applyPnlManualPeriod(
       currentItem.report,
-      periodStart,
-      periodEnd,
+      effectiveStart,
+      effectiveEnd,
       currentItem.fileName
     );
+
+    const cleanedPnlData: PnlDataset = {};
+    for (const [k, v] of Object.entries(pnlData)) {
+      if (v && v.monthKey !== finalizedReport.monthKey) {
+        cleanedPnlData[k] = v;
+      }
+    }
     const nextPnlData: PnlDataset = {
-      ...pnlData,
+      ...cleanedPnlData,
       [finalizedReport.id]: finalizedReport,
     };
+
     clearPnlAiCache(finalizedReport.monthKey);
     setPnlData(nextPnlData);
     persistPnlData(nextPnlData);
@@ -592,7 +686,7 @@ export default function App() {
       setStatus({
         text: `Profit Loss Consolidation periode ${periodLabel} (Net Sales ${formatSignedRupiah(
           finalizedReport.netSales
-        )}) berhasil disimpan tanpa menimpa periode lain dan sudah masuk ke Menu Laba Rugi.`,
+        )}) berhasil diperbarui di Menu Laba Rugi.`,
       });
     }
   };
