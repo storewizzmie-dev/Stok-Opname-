@@ -903,6 +903,7 @@ export default function App() {
 
       <div className="md:pl-[17.5rem]">
       {/* ===== Command bar ===== */}
+      {!(activeTab === 'beranda' && (activeBerandaKpiPage || activeKeperluanPageId)) && (
       <header className="wz-topbar">
         <div className="flex items-center gap-3 min-w-0">
           <span className="md:hidden"><span className="wz-logo">S</span></span>
@@ -925,8 +926,9 @@ export default function App() {
           </AnimatePresence>
         </div>
       </header>
+      )}
 
-      <main className="wz-main max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+      <main className="wz-main max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
         {status && (
           <div
             role="status"
@@ -955,6 +957,11 @@ export default function App() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            transformTemplate={(_, generated) =>
+              generated === 'none' || generated.includes('0px')
+                ? 'none'
+                : generated
+            }
             className="space-y-5"
           >
         {/* PAGE 1: BERANDA (Removed from navigation as requested by user) */}
@@ -2149,14 +2156,14 @@ export default function App() {
                                     <TrendingDown />
                                   </div>
                                   <div className="v2-kpi-label">
-                                    Kekurangan Stok
+                                    Stok Minus
                                   </div>
                                 </div>
                                 <div className="v2-kpi-value">
                                   −{formatRupiah(Math.abs(summary.totalNeg), false)}
                                 </div>
                                 <div className="v2-kpi-sub">
-                                  {negOnlyProducts.length} barang minus · buka halaman
+                                  {negOnlyProducts.length} barang minus
                                 </div>
                               </button>
                               <button
@@ -2169,14 +2176,14 @@ export default function App() {
                                     <TrendingUp />
                                   </div>
                                   <div className="v2-kpi-label">
-                                    Kelebihan Stok
+                                    Stok Lebih
                                   </div>
                                 </div>
                                 <div className="v2-kpi-value">
                                   +{formatRupiah(Math.abs(summary.totalPos), false)}
                                 </div>
                                 <div className="v2-kpi-sub">
-                                  {posOnlyProducts.length} barang lebih · buka halaman
+                                  {posOnlyProducts.length} barang lebih
                                 </div>
                               </button>
                               <button
@@ -2197,7 +2204,7 @@ export default function App() {
                                   {formatRupiah(Math.abs(summary.netTotal), false)}
                                 </div>
                                 <div className="v2-kpi-sub">
-                                  minus + lebih · buka halaman
+                                  stok lebih + minus
                                 </div>
                               </button>
                               <button
@@ -2215,7 +2222,7 @@ export default function App() {
                                 </div>
                                 <div className="v2-kpi-value">{accExact}%</div>
                                 <div className="v2-kpi-sub">
-                                  {summary.pasProductCount} barang pas · buka halaman
+                                  {summary.pasProductCount} barang pas
                                 </div>
                               </button>
                             </div>
