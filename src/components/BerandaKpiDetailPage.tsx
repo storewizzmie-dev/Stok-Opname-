@@ -8,8 +8,7 @@ import {
   CalendarRange,
   Check,
   ChevronDown,
-  ChevronUp,
-  ExternalLink,
+  ChevronRight,
   Scale,
   Search,
 } from 'lucide-react';
@@ -20,6 +19,7 @@ import {
   SummaryResult,
   ViewScope,
   convertRowWithMeta,
+  formatCompactContainerDiff,
   formatDateFullId,
   formatDateId,
   formatDateRangeFullLabel,
@@ -515,180 +515,174 @@ export function BerandaKpiDetailPage({
           Tidak ada barang yang cocok dengan pencarian atau filter ini.
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filteredItems.map((item, idx) => {
+        <div className="space-y-3">
+          {filteredItems.map((item) => {
             const s = item.stat;
             const isExpanded = Boolean(expandedProducts[s.name]);
             const sysLabel = formatQtyMap(item.sysByUnit, s.name);
             const opLabel = formatQtyMap(item.opByUnit, s.name);
+            const diffEntries = Object.entries(item.diffByUnit).filter(
+              ([, val]) => Math.abs(val) > 1e-9
+            );
             const diffQtyLabel =
-              pageType === 'pas'
+              pageType === 'pas' || !diffEntries.length
                 ? 'Pas 0'
-                : formatQtyMap(item.diffByUnit, s.name, true);
+                : diffEntries
+                    .map(([unit, val]) => {
+                      const absStr = `${formatQty(val)} ${unit}`;
+                      const compactEquiv = formatCompactContainerDiff(
+                        val,
+                        unit,
+                        s.name
+                      ).replace(/^[-+]\s*/, '');
+                      const isNeg = val < -1e-9;
+                      const wordPrefix = isNeg ? 'Minus -' : 'Lebih +';
+                      const parenSign = isNeg ? '- ' : '+ ';
+                      return compactEquiv
+                        ? `${wordPrefix}${absStr} (${parenSign}${compactEquiv} )`
+                        : `${wordPrefix}${absStr}`;
+                    })
+                    .join(', ');
+            const priceSign =
+              item.displayVal < -0.5 ? '-' : item.displayVal > 0.5 ? '+' : '';
             const priceLabel =
               pageType === 'pas'
                 ? 'Pas Rp 0'
-                : `${sign(item.displayVal)}${formatRupiah(
-                    Math.abs(item.displayVal)
-                  )}`;
+                : `${priceSign}${formatRupiah(Math.abs(item.displayVal))}`;
 
             return (
               <div
                 key={s.name}
-                className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200 dark:border-[#352E28] overflow-hidden shadow-2xs"
+                className="rounded-[22px] bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] overflow-hidden shadow-xs"
               >
-                <div className="p-3.5 sm:p-4 space-y-3">
-                  {/* Top Row: Rank + Name on Left, Minusan/Selisih Barang (Kuantitas) on Right */}
-                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                    <div className="flex items-start gap-2.5 min-w-0 flex-1">
-                      <span className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 font-mono font-extrabold text-[11px] sm:text-xs flex items-center justify-center shrink-0 mt-0.5 tabular-nums">
-                        {idx + 1}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <div className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white leading-snug break-words">
-                          {s.name}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                          {s.code && (
-                            <span className="font-mono font-bold text-pink-600 dark:text-pink-400">
-                              {s.code}
-                            </span>
-                          )}
-                          <span>Bagian: {s.category}</span>
-                        </div>
-                      </div>
-                    </div>
+                <div className="p-4 sm:p-5 space-y-2.5">
+                  {/* Line 1: Nama Barang | Kode | Pill Bagian */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                    <span className="font-extrabold text-base sm:text-xl text-slate-900 dark:text-white leading-snug break-words">
+                      {s.name}
+                    </span>
 
-                    {/* Top Right (or full visible badge on mobile): Minusan / Selisih Barang */}
-                    <div className="pl-8 sm:pl-0 sm:text-right font-mono tabular-nums">
-                      <div
-                        className={`text-xs sm:text-base font-black break-words ${
-                          pageType === 'neg'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : pageType === 'pos'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : pageType === 'pas'
-                            ? 'text-purple-600 dark:text-purple-400'
-                            : item.displayVal < -0.5
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : item.displayVal > 0.5
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        {diffQtyLabel}
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {item.entries.length} tanggal{' '}
-                        {pageType === 'neg'
-                          ? 'minus'
-                          : pageType === 'pos'
-                          ? 'lebih'
-                          : pageType === 'pas'
-                          ? 'pas'
-                          : 'tercatat'}
-                      </div>
-                    </div>
+                    {s.code && (
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="h-4 sm:h-5 w-[1.5px] bg-slate-300 dark:bg-white/40 shrink-0"
+                        />
+                        <span className="font-extrabold text-base sm:text-xl text-slate-900 dark:text-white leading-snug">
+                          {s.code}
+                        </span>
+                      </>
+                    )}
+
+                    <span
+                      aria-hidden="true"
+                      className="h-4 sm:h-5 w-[1.5px] bg-slate-300 dark:bg-white/40 shrink-0"
+                    />
+                    <span className="inline-flex items-center px-3 py-1 rounded-xl border border-slate-300 dark:border-white/20 bg-slate-100/80 dark:bg-white/[0.04] text-xs sm:text-sm font-semibold text-slate-600 dark:text-[#AFC2D4]">
+                      Bagian: {s.category}
+                    </span>
                   </div>
 
-                  {/* Bottom Metrics Grid: Sistem ESB, Hitungan Gudang, dan Minusan Harga di Bawah (Zero Truncation on Mobile) */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-3 py-2 min-w-0">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
-                        Sistem ESB
-                      </div>
-                      <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums break-words">
-                        {sysLabel}
-                      </div>
-                    </div>
-
-                    <div className="rounded-xl bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] px-3 py-2 min-w-0">
-                      <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold">
-                        Hitungan Gudang
-                      </div>
-                      <div className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums break-words">
-                        {opLabel}
-                      </div>
-                    </div>
-
-                    {/* Minusan Harga di Bawah (Full width on mobile so never cut off, 3rd col on desktop) */}
-                    <div
-                      className={`col-span-2 sm:col-span-1 rounded-xl border px-3 py-2 min-w-0 flex sm:block items-center justify-between gap-2 ${
-                        pageType === 'neg'
-                          ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-200 dark:border-rose-900/50'
-                          : pageType === 'pos'
-                          ? 'bg-emerald-50/70 dark:bg-emerald-950/25 border-emerald-200 dark:border-emerald-900/50'
-                          : pageType === 'pas'
-                          ? 'bg-purple-50/70 dark:bg-purple-950/25 border-purple-200 dark:border-purple-900/50'
-                          : 'bg-pink-50/70 dark:bg-pink-950/25 border-pink-200 dark:border-pink-900/50'
-                      }`}
-                    >
-                      <div className="text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-300 font-bold">
-                        {pageType === 'neg'
-                          ? 'Minusan Harga'
-                          : pageType === 'pos'
-                          ? 'Kelebihan Harga'
-                          : pageType === 'pas'
-                          ? 'Status Harga'
-                          : 'Selisih Harga'}
-                      </div>
-                      <div
-                        className={`font-mono font-black text-sm sm:text-base sm:mt-0.5 tabular-nums break-words ${
-                          pageType === 'neg'
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : pageType === 'pos'
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : pageType === 'pas'
-                            ? 'text-purple-600 dark:text-purple-400'
-                            : item.displayVal < -0.5
-                            ? 'text-rose-600 dark:text-rose-400'
-                            : 'text-emerald-600 dark:text-emerald-400'
-                        }`}
-                      >
-                        {priceLabel}
-                      </div>
-                    </div>
+                  {/* Line 2: Big Diff Quantity Headline (e.g. Minus -1.833,32 KG (- 101,85 Pack )) */}
+                  <div
+                    className={`text-lg sm:text-2xl font-extrabold tracking-tight leading-snug break-words ${
+                      pageType === 'neg'
+                        ? 'text-pink-600 dark:text-[#EB5E91]'
+                        : pageType === 'pos'
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : pageType === 'pas'
+                        ? 'text-purple-600 dark:text-purple-400'
+                        : item.displayVal < -0.5
+                        ? 'text-pink-600 dark:text-[#EB5E91]'
+                        : item.displayVal > 0.5
+                        ? 'text-emerald-600 dark:text-emerald-400'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {diffQtyLabel}
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedProducts((prev) => ({
-                          ...prev,
-                          [s.name]: !prev[s.name],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-pink-50 dark:bg-white/5 dark:hover:bg-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-                    >
-                      <CalendarDays className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
-                      <span>
-                        Lihat Tanggal{' '}
-                        {pageType === 'neg'
-                          ? 'Minus'
-                          : pageType === 'pos'
-                          ? 'Lebih'
-                          : pageType === 'pas'
-                          ? 'Pas'
-                          : ''}{' '}
-                        ({item.entries.length} hari)
-                      </span>
-                      {isExpanded ? (
-                        <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-                      ) : (
-                        <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                      )}
-                    </button>
+                  {/* Line 3: Inner Framed Box (SISTEM ESB | HITUNGAN GUDANG + Divider + Lihat tanggal pill & MINUSAN HARGA) */}
+                  <div className="rounded-2xl border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.02] p-3.5 sm:p-4">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-6 items-start">
+                      <div className="min-w-0">
+                        <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
+                          SISTEM ESB
+                        </div>
+                        <div className="mt-1 text-xs sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug break-words">
+                          {sysLabel}
+                        </div>
+                      </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onOpenProductInCekBarang(s.name)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-pink-600 dark:text-pink-400 hover:bg-pink-50 dark:hover:bg-pink-500/10 transition-colors cursor-pointer"
-                    >
-                      <span>Buka di Cek Barang</span>
-                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-                    </button>
+                      <div className="min-w-0 border-l border-slate-300 dark:border-white/20 pl-3.5 sm:pl-6">
+                        <div className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
+                          HITUNGAN GUDANG
+                        </div>
+                        <div className="mt-1 text-xs sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug break-words">
+                          {opLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="my-3 border-t border-slate-200 dark:border-white/15" />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedProducts((prev) => ({
+                            ...prev,
+                            [s.name]: !prev[s.name],
+                          }))
+                        }
+                        className="inline-flex items-center gap-2 px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-full border border-purple-400/80 dark:border-[#A469AC] bg-gradient-to-r from-[#2D1D35] via-[#3D2547] to-[#2D1D35] hover:brightness-110 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer shadow-xs"
+                      >
+                        <CalendarDays className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+                        <span>
+                          Lihat tanggal{' '}
+                          {pageType === 'neg'
+                            ? 'minus'
+                            : pageType === 'pos'
+                            ? 'lebih'
+                            : pageType === 'pas'
+                            ? 'pas'
+                            : ''}{' '}
+                          ( {item.entries.length} hari )
+                        </span>
+                        {isExpanded ? (
+                          <ChevronDown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white shrink-0" />
+                        )}
+                      </button>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-6 flex-1 min-w-[180px]">
+                        <span className="text-[11px] sm:text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
+                          {pageType === 'neg'
+                            ? 'MINUSAN HARGA'
+                            : pageType === 'pos'
+                            ? 'KELEBIHAN HARGA'
+                            : pageType === 'pas'
+                            ? 'STATUS HARGA'
+                            : 'SELISIH HARGA'}
+                        </span>
+                        <span
+                          className={`text-sm sm:text-xl font-extrabold tabular-nums break-words ${
+                            pageType === 'neg'
+                              ? 'text-pink-600 dark:text-[#EB5E91]'
+                              : pageType === 'pos'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : pageType === 'pas'
+                              ? 'text-purple-600 dark:text-purple-400'
+                              : item.displayVal < -0.5
+                              ? 'text-pink-600 dark:text-[#EB5E91]'
+                              : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {priceLabel}
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
