@@ -303,6 +303,7 @@ export default function App() {
       ? 'labarugi'
       : 'pengaturan'
   );
+  const [navResetTick, setNavResetTick] = useState(0);
   const [viewScope, setViewScope] = useState<ViewScope>('range');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [selectedPnlMonth, setSelectedPnlMonth] = useState<string>('');
@@ -971,9 +972,14 @@ export default function App() {
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const n = Number(e.key);
       if (n >= 1 && n <= 6 && !e.metaKey && !e.ctrlKey) {
+        const targetTab = order[n - 1];
         setActiveKeperluanPageId(null);
         setActiveBerandaKpiPage(null);
-        setActiveTab(order[n - 1]);
+        if (targetTab === 'harian' || targetTab === 'barang') {
+          setNavResetTick((prev) => prev + 1);
+          setViewScope(targetTab === 'harian' ? 'month' : 'range');
+        }
+        setActiveTab(targetTab);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -1017,6 +1023,10 @@ export default function App() {
                 onClick={() => {
                   setActiveKeperluanPageId(null);
                   setActiveBerandaKpiPage(null);
+                  if (item.id === 'harian' || item.id === 'barang') {
+                    setNavResetTick((prev) => prev + 1);
+                    setViewScope(item.id === 'harian' ? 'month' : 'range');
+                  }
                   setActiveTab(item.id);
                 }}
                 className={`wz-side-item ${isActive ? 'is-active' : ''}`}
@@ -2775,6 +2785,7 @@ export default function App() {
                 onSelectMonth={(m) => handleSelectMonth(m)}
                 onOpenRangePicker={() => setIsRangePickerOpen(true)}
                 onOpenInfo={(k) => setActiveInfoKey(k)}
+                resetKey={navResetTick}
               />
             )}
           </div>
@@ -2806,6 +2817,7 @@ export default function App() {
                 onOpenInfo={(k) => setActiveInfoKey(k)}
                 selected={effectiveSelectedProduct}
                 onSelect={(n) => setSelectedProduct(n)}
+                resetKey={navResetTick}
               />
             )}
           </div>
@@ -2909,6 +2921,10 @@ export default function App() {
                 onClick={() => {
                   setActiveKeperluanPageId(null);
                   setActiveBerandaKpiPage(null);
+                  if (item.id === 'harian' || item.id === 'barang') {
+                    setNavResetTick((prev) => prev + 1);
+                    setViewScope(item.id === 'harian' ? 'month' : 'range');
+                  }
                   setActiveTab(item.id);
                 }}
                 className={`wz-dock-item ${isActive ? 'is-active' : ''}`}

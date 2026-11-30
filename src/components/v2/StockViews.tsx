@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import {
-  ArrowDownRight, ArrowUpRight, CalendarRange, ChevronDown, ChevronRight, ClipboardList, FileSpreadsheet,
-  Info, Layers, MapPin, PackageSearch, Search, SlidersHorizontal, Tag,
+  ArrowDownRight, ArrowUpRight, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList, FileSpreadsheet,
+  Info, MapPin, PackageSearch, Search, SlidersHorizontal,
 } from 'lucide-react';
 import {
   buildSelisihFormulaBreakdown, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
@@ -67,6 +67,7 @@ export interface StockViewProps {
   onSelectMonth: (m: string) => void;
   onOpenRangePicker: () => void;
   onOpenInfo?: (k: 'harian' | 'cekBarang') => void;
+  resetKey?: number;
 }
 
 function periodLabel(p: StockViewProps) {
@@ -127,30 +128,102 @@ function Field({ label, children, mono }: { label: string; children: ReactNode; 
 }
 
 /* ---------- Date tape (period selector) ---------- */
-function DateTape(p: StockViewProps & { maxNeg: number }) {
+function DateTape(p: StockViewProps & { maxNeg: number; monthPickerOnly?: boolean }) {
   const s = p.summary;
   const ref = useRef<HTMLDivElement>(null);
+  const [monthOpen, setMonthOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     const el = ref.current?.querySelector<HTMLElement>('.is-on');
     el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }, [p.activeDay, p.viewScope]);
+
+  useEffect(() => {
+    if (!monthOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setMonthOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [monthOpen]);
+
   const inRange = new Set(s.activeDates);
+  const monthOptions = p.allMonths.length > 0 ? p.allMonths : [p.activeMonth];
+
   return (
     <div className="s3-tape-wrap">
       <div className="s3-tape-top">
-        <button type="button" className="s3-period" onClick={p.onOpenRangePicker}>
-          <CalendarRange className="w-4 h-4" />
-          <span className="truncate">{periodLabel(p)}</span>
-          <ChevronDown className="w-3.5 h-3.5 opacity-60" />
-        </button>
-        {p.allMonths.length > 1 && (
-          <select className="s3-select" value={p.activeMonth} onChange={(e) => p.onSelectMonth(e.target.value)} aria-label="Pilih bulan">
-            {p.allMonths.map((m) => <option key={m} value={m}>{formatMonthId(m)}</option>)}
-          </select>
+        {p.monthPickerOnly ? (
+          <div className="relative flex-1 min-w-0" ref={dropdownRef}>
+            <button
+              type="button"
+              className="s3-period w-full"
+              onClick={() => setMonthOpen((prev) => !prev)}
+              aria-label="Pilih bulan"
+            >
+              <CalendarRange className="w-4 h-4 shrink-0" />
+              <span className="truncate flex-1 text-left">{formatMonthId(p.activeMonth)}</span>
+              <ChevronDown className={`w-3.5 h-3.5 opacity-60 shrink-0 transition-transform ${monthOpen ? 'rotate-180' : ''}`} />
+            </button>
+            <AnimatePresence>
+              {monthOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[var(--s3-line)] bg-[var(--s3-card)] shadow-xl py-1.5 max-h-64 overflow-y-auto"
+                >
+                  {monthOptions.map((m) => {
+                    const active = m === p.activeMonth;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => {
+                          p.onSelectMonth(m);
+                          p.onSetScope('month');
+                          setMonthOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-left text-sm font-semibold transition-colors ${
+                          active
+                            ? 'bg-pink-500/10 text-pink-600 dark:text-pink-400'
+                            : 'text-[var(--s3-fg)] hover:bg-[var(--s3-sunk)]'
+                        }`}
+                      >
+                        <span className="truncate">{formatMonthId(m)}</span>
+                        {active && <Check className="w-4 h-4 shrink-0" />}
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+        ) : (
+          <>
+            <button type="button" className="s3-period" onClick={p.onOpenRangePicker}>
+              <CalendarRange className="w-4 h-4" />
+              <span className="truncate">{periodLabel(p)}</span>
+              <ChevronDown className="w-3.5 h-3.5 opacity-60" />
+            </button>
+            {p.allMonths.length > 1 && (
+              <select className="s3-select" value={p.activeMonth} onChange={(e) => p.onSelectMonth(e.target.value)} aria-label="Pilih bulan">
+                {p.allMonths.map((m) => <option key={m} value={m}>{formatMonthId(m)}</option>)}
+              </select>
+            )}
+          </>
         )}
       </div>
       <div className="s3-tape" ref={ref}>
-        <button type="button" className={`s3-tape-all ${p.viewScope !== 'day' ? 'is-on' : ''}`} onClick={() => p.onSetScope('range')}>
+        <button
+          type="button"
+          className={`s3-tape-all ${p.viewScope !== 'day' ? 'is-on' : ''}`}
+          onClick={() => p.onSetScope(p.monthPickerOnly ? 'month' : 'range')}
+        >
           <b>Semua</b><small>{s.activeDates.length || s.allMonthDates.length} hari</small>
         </button>
         {s.allMonthDates.map((d) => {
@@ -331,10 +404,10 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
 interface Item { key: string; name: string; code: string; cat: string; sub: string; unit: string; purposes: string[];
   sys: number | null; fis: number | null; qtyText: string; packText: string; val: number; info: string; so: string; rec?: Rec }
 
-function ItemLine({ it, i, onOpen }: { it: Item; i: number; onOpen: () => void }) {
+function ItemLine({ it, i, onOpen, swapValAndQty }: { it: Item; i: number; onOpen?: () => void; swapValAndQty?: boolean }) {
   return (
     <motion.li layout="position" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(i, 14) * 0.025, ease }}>
-      <button type="button" className="s3-item" onClick={onOpen}>
+      <button type="button" className={`s3-item ${!onOpen ? '!cursor-default' : ''}`} onClick={onOpen}>
         <span className={`s3-line-edge s3-bg-${tone(it.val)}`} />
         <span className="s3-item-main">
           <b>{it.name}</b>
@@ -350,8 +423,17 @@ function ItemLine({ it, i, onOpen }: { it: Item; i: number; onOpen: () => void }
           )}
         </span>
         <span className="s3-item-val">
-          <b className={`s3-t-${tone(it.val)}`}>{rp(it.val)}</b>
-          <small className={`s3-t-${tone(it.val)}`}>{it.qtyText}</small>
+          {swapValAndQty ? (
+            <>
+              <b className={`s3-t-${tone(it.val)}`}>{it.qtyText}</b>
+              <small className={`s3-t-${tone(it.val)}`}>{rp(it.val)}</small>
+            </>
+          ) : (
+            <>
+              <b className={`s3-t-${tone(it.val)}`}>{rp(it.val)}</b>
+              <small className={`s3-t-${tone(it.val)}`}>{it.qtyText}</small>
+            </>
+          )}
           {it.packText && <small className="s3-pack">{it.packText}</small>}
         </span>
       </button>
@@ -443,6 +525,8 @@ function isAllowedInHarian(productName: string): boolean {
 }
 
 export function HarianV2(p: StockViewProps) {
+  const isDay = p.viewScope === 'day';
+  const harianScope: ViewScope = isDay ? 'day' : 'month';
   const harianData = useMemo(() => {
     const out: StockDataset = {};
     for (const [date, rows] of Object.entries(p.data)) {
@@ -451,24 +535,23 @@ export function HarianV2(p: StockViewProps) {
     return out;
   }, [p.data]);
   const s = useMemo(
-    () => computeSummary(harianData, p.activeMonth, p.viewScope, p.activeDay, p.activeRange),
-    [harianData, p.activeMonth, p.viewScope, p.activeDay, p.activeRange]
+    () => computeSummary(harianData, p.activeMonth, harianScope, p.activeDay, p.activeRange),
+    [harianData, p.activeMonth, harianScope, p.activeDay, p.activeRange]
   );
-  const isDay = p.viewScope === 'day';
   const dates = useMemo(() => (isDay ? [p.activeDay] : s.activeDates), [isDay, p.activeDay, s.activeDates]);
   const recs = useRecords(harianData, dates);
   const allRecs = useRecords(harianData, s.allMonthDates);
   const maxNeg = Math.max(1, ...s.dailyStats.map((d) => Math.abs(d.negVal)));
 
-  const [filter, setFilter] = useState<Filt>('diff');
+  const [filter, setFilter] = useState<Filt>('all');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('minus');
-  const [purpose, setPurpose] = useState('');
   const [session, setSession] = useState('');
   const [limit, setLimit] = useState(60);
   const [openRec, setOpenRec] = useState<Rec | null>(null);
   const [openProd, setOpenProd] = useState<string>('');
-  useEffect(() => { setSession(''); setLimit(60); }, [p.activeDay, p.viewScope]);
+  useEffect(() => { setSession(''); setLimit(60); setOpenRec(null); setOpenProd(''); }, [p.activeDay, p.viewScope]);
+  useEffect(() => { setFilter('all'); }, [p.resetKey]);
 
   const sessions = useMemo(() => {
     const m = new Map<string, { so: string; info: string; status: string; count: number; diff: number; val: number }>();
@@ -479,17 +562,6 @@ export function HarianV2(p: StockViewProps) {
       m.set(k, e);
     }
     return [...m.entries()].map(([k, v]) => ({ k, ...v })).sort((a, b) => a.val - b.val);
-  }, [recs]);
-
-  const purposes = useMemo(() => {
-    const m = new Map<string, { n: number; neg: number; pos: number }>();
-    for (const r of recs) {
-      const k = r.raw[12] || 'Tanpa keperluan';
-      const e = m.get(k) ?? { n: 0, neg: 0, pos: 0 };
-      e.n++; if (r.row[6] < 0) e.neg += r.row[6]; else e.pos += r.row[6];
-      m.set(k, e);
-    }
-    return [...m.entries()].sort((a, b) => a[1].neg - b[1].neg);
   }, [recs]);
 
   const items: Item[] = useMemo(() => {
@@ -512,21 +584,24 @@ export function HarianV2(p: StockViewProps) {
   }, [isDay, recs, session, s.productMap]);
 
   const counts = useMemo(() => {
-    const base = items.filter((i) => !purpose || i.purposes.includes(purpose));
-    return { diff: base.filter((i) => passF('diff', i.val)).length, neg: base.filter((i) => passF('neg', i.val)).length,
-      pos: base.filter((i) => passF('pos', i.val)).length, pas: base.filter((i) => passF('pas', i.val)).length, all: base.length };
-  }, [items, purpose]);
+    return {
+      diff: items.filter((i) => passF('diff', i.val)).length,
+      neg: items.filter((i) => passF('neg', i.val)).length,
+      pos: items.filter((i) => passF('pos', i.val)).length,
+      pas: items.filter((i) => passF('pas', i.val)).length,
+      all: items.length,
+    };
+  }, [items]);
 
   const shown = items
-    .filter((i) => !purpose || i.purposes.includes(purpose))
     .filter((i) => passF(filter, i.val))
     .filter((i) => !q || `${i.name} ${i.code} ${i.cat} ${i.sub}`.toLowerCase().includes(q.toLowerCase()))
     .sort(sorter(sort));
 
-  const catMax = Math.max(1, ...s.categoryStats.map((c) => Math.abs(c.negVal)));
   const prodStat = openProd ? s.productMap[openProd] : undefined;
-  const dataKey = `${p.activeMonth}-${p.viewScope}-${isDay ? p.activeDay : `${p.activeRange.start}_${p.activeRange.end}`}`;
-  const listKey = `${dataKey}-${filter}-${purpose}-${session}-${sort}`;
+  const harianLabel = isDay ? formatDateId(p.activeDay) : formatMonthId(p.activeMonth);
+  const dataKey = `${p.activeMonth}-${harianScope}-${isDay ? p.activeDay : 'month'}`;
+  const listKey = `${dataKey}-${filter}-${session}-${sort}`;
 
   return (
     <motion.div
@@ -535,7 +610,7 @@ export function HarianV2(p: StockViewProps) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.32, ease }}
     >
-      <DateTape {...p} summary={s} data={harianData} maxNeg={maxNeg} />
+      <DateTape {...p} summary={s} data={harianData} maxNeg={maxNeg} monthPickerOnly />
 
       <div className="s3-cols">
         <div className="s3-col-side">
@@ -547,25 +622,11 @@ export function HarianV2(p: StockViewProps) {
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.24, ease }}
             >
-              <SummaryTicket s={s} label={periodLabel(p)} extra={p.onOpenInfo && (
+              <SummaryTicket s={s} label={harianLabel} extra={p.onOpenInfo && (
                 <button type="button" className="s3-link" onClick={() => p.onOpenInfo?.('harian')}><Info className="w-3.5 h-3.5" /> Cara membaca halaman ini</button>
               )} />
             </motion.div>
           </AnimatePresence>
-
-          {!isDay && s.dailyStats.length > 1 && (
-            <Section title="Arus selisih harian" hint="ketuk batang untuk buka hari">
-              <div className="s3-flow">
-                {s.dailyStats.map((d, i) => (
-                  <button key={d.date} type="button" onClick={() => { p.onSelectDay(d.date); p.onSetScope('day'); }} title={`${formatDateId(d.date)} · ${rp(d.negVal + d.posVal)}`}>
-                    <span className="up"><motion.i initial={{ height: 0 }} animate={{ height: `${(d.posVal / maxNeg) * 100}%` }} transition={{ duration: 0.6, delay: i * 0.025, ease }} /></span>
-                    <span className="dn"><motion.i initial={{ height: 0 }} animate={{ height: `${(Math.abs(d.negVal) / maxNeg) * 100}%` }} transition={{ duration: 0.6, delay: i * 0.025, ease }} /></span>
-                    <small>{dayNum(d.date)}</small>
-                  </button>
-                ))}
-              </div>
-            </Section>
-          )}
 
           {isDay && sessions.length > 0 && (
             <Section title={<><FileSpreadsheet className="w-4 h-4" /> Sesi opname</>} hint={`${sessions.length} nomor SO`}>
@@ -585,30 +646,6 @@ export function HarianV2(p: StockViewProps) {
               </ul>
             </Section>
           )}
-
-          <Section title={<><Tag className="w-4 h-4" /> Keperluan</>} hint="ketuk untuk menyaring" collapsible>
-            <div className="s3-purposes">
-              {purposes.map(([k, v]) => (
-                <button key={k} type="button" className={`s3-purpose ${purpose === k ? 'is-on' : ''}`} onClick={() => setPurpose(purpose === k ? '' : k)}>
-                  <span className="truncate">{k}</span>
-                  <small>{v.n} baris</small>
-                  <b className="s3-t-neg">{rp(v.neg)}</b>
-                </button>
-              ))}
-            </div>
-          </Section>
-
-          <Section title={<><Layers className="w-4 h-4" /> Kategori</>} hint={`${s.categoryStats.length} kategori`} collapsible defaultOpen={false}>
-            <div className="s3-cats">
-              {s.categoryStats.map((c, i) => (
-                <div key={c.category} className="s3-cat">
-                  <div className="flex justify-between gap-2"><span className="truncate">{c.category || 'Lainnya'}</span><b className={`s3-t-${tone(c.netVal)}`}>{rp(c.netVal)}</b></div>
-                  <div className="s3-track"><motion.i initial={{ width: 0 }} animate={{ width: `${(Math.abs(c.negVal) / catMax) * 100}%` }} transition={{ duration: 0.6, delay: i * 0.04, ease }} /></div>
-                  <small>{c.diffItems} dari {c.totalItems} barang selisih</small>
-                </div>
-              ))}
-            </div>
-          </Section>
         </div>
 
         <div className="s3-col-main">
@@ -621,12 +658,11 @@ export function HarianV2(p: StockViewProps) {
               <span className="s3-hint">{shown.length} tampil</span>
             </header>
             <Seg id="harian-f" value={filter} onChange={setFilter} full
-              options={[['diff', 'Selisih', counts.diff], ['neg', 'Minus', counts.neg], ['pos', 'Lebih', counts.pos], ['pas', 'Pas', counts.pas], ['all', 'Semua', counts.all]] as const} />
+              options={[['neg', 'Minus', counts.neg], ['pos', 'Lebih', counts.pos], ['pas', 'Pas', counts.pas], ['all', 'Semua', counts.all]] as const} />
             <ItemToolbar q={q} setQ={setQ} sort={sort} setSort={setSort} placeholder="Cari nama, kode, kategori…" />
-            {(purpose || session) && (
+            {session && (
               <div className="s3-active-filters">
-                {purpose && <button type="button" onClick={() => setPurpose('')}>Keperluan: {purpose} ✕</button>}
-                {session && <button type="button" onClick={() => setSession('')}>SO: {session.split('|')[0] || 'Tanpa nomor'} ✕</button>}
+                <button type="button" onClick={() => setSession('')}>SO: {session.split('|')[0] || 'Tanpa nomor'} ✕</button>
               </div>
             )}
             <AnimatePresence mode="wait" initial={false}>
@@ -639,7 +675,13 @@ export function HarianV2(p: StockViewProps) {
               >
                 <ul className="s3-items">
                   {shown.slice(0, limit).map((it, i) => (
-                    <ItemLine key={it.key} it={it} i={i} onOpen={() => (it.rec ? setOpenRec(it.rec) : setOpenProd(it.name))} />
+                    <ItemLine
+                      key={it.key}
+                      it={it}
+                      i={i}
+                      swapValAndQty
+                      onOpen={isDay && it.rec ? () => setOpenRec(it.rec!) : undefined}
+                    />
                   ))}
                 </ul>
                 {!shown.length && <div className="s3-empty">Tidak ada barang untuk saringan ini.</div>}
@@ -675,13 +717,14 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   const recs = useRecords(p.data, s.activeDates);
   const maxNeg = Math.max(1, ...s.dailyStats.map((d) => Math.abs(d.negVal)));
   const [q, setQ] = useState('');
-  const [f, setF] = useState<Filt>('neg');
+  const [f, setF] = useState<Filt>('all');
   const [sort, setSort] = useState<Sort>('minus');
   const [cat, setCat] = useState('');
   const [limit, setLimit] = useState(60);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openRec, setOpenRec] = useState<Rec | null>(null);
   const [desktop, setDesktop] = useState(false);
+  useEffect(() => { setF('all'); }, [p.resetKey]);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
     const on = () => setDesktop(mq.matches); on();
