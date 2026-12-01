@@ -2121,17 +2121,22 @@ export function computeSummary(
   const netTotal = totalNeg + totalPos;
 
   const products = Object.values(productMap);
-  const negProductCount = products.filter((p) => p.netVal < -0.5).length;
-  const posProductCount = products.filter((p) => p.netVal > 0.5).length;
+  const isProdNeg = (p: ProductStat) =>
+    p.netVal < -0.5 || Object.values(p.qtyByUnit).some((q) => q < -1e-9);
+  const isProdPos = (p: ProductStat) =>
+    !isProdNeg(p) &&
+    (p.netVal > 0.5 || Object.values(p.qtyByUnit).some((q) => q > 1e-9));
+  const negProductCount = products.filter(isProdNeg).length;
+  const posProductCount = products.filter(isProdPos).length;
   const pasProductCount = products.filter(
-    (p) => Math.abs(p.netVal) <= 0.5
+    (p) => !isProdNeg(p) && !isProdPos(p)
   ).length;
   const topDeficits = products
-    .filter((p) => p.netVal < -0.5)
+    .filter(isProdNeg)
     .sort((a, b) => a.netVal - b.netVal)
     .slice(0, 10);
   const topSurpluses = products
-    .filter((p) => p.netVal > 0.5)
+    .filter(isProdPos)
     .sort((a, b) => b.netVal - a.netVal)
     .slice(0, 10);
 

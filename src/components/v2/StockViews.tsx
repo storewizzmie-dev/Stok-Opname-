@@ -15,7 +15,7 @@ import { Sheet } from './Sheet';
 const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
 const rp = (v: number) => `${sign(v)}${formatCompactRupiah(Math.abs(v))}`;
 const rpFull = (v: number) => `${sign(v)}${formatRupiah(Math.abs(v))}`;
-const tone = (v: number) => (v < -0.5 ? 'neg' : v > 0.5 ? 'pos' : 'zero');
+const tone = (v: number, q = 0) => (v < -0.5 || q < -1e-9 ? 'neg' : v > 0.5 || q > 1e-9 ? 'pos' : 'zero');
 const dayNum = (d: string) => Number(d.slice(8));
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const dow = (d: string) => DOW[new Date(`${d}T00:00:00`).getDay()] ?? '';
@@ -84,9 +84,9 @@ function Seg<T extends string>({ id, value, options, onChange, full }: {
     <LayoutGroup id={id}>
       <div className={`s3-seg ${full ? 'w-full' : ''}`}>
         {options.map(([k, l, n]) => (
-          <button key={k} type="button" onClick={() => onChange(k)} className={`${full ? 'flex-1' : ''} ${value === k ? 'is-on' : ''}`}>
+          <button key={k} type="button" onClick={() => onChange(k)} className={`${full ? 'flex-1' : ''} ${value === k ? 'is-on' : ''} ${k === 'neg' ? 's3-t-neg' : ''}`}>
             {value === k && <motion.span layoutId="pill" className="s3-seg-pill" transition={{ type: 'spring', damping: 30, stiffness: 400 }} />}
-            <span className="relative">{l}{n !== undefined && <em>{n}</em>}</span>
+            <span className={`relative ${k === 'neg' ? 's3-t-neg' : ''}`}>{l}{n !== undefined && <em className={k === 'neg' ? 's3-t-neg' : ''}>{n}</em>}</span>
           </button>
         ))}
       </div>
@@ -240,7 +240,7 @@ function SummaryTicket({ s, label, extra }: { s: SummaryResult; label: string; e
         <motion.i className="s3-bg-pos" initial={{ width: 0 }} animate={{ width: `${100 - negPct}%` }} transition={{ duration: 0.8, ease }} />
       </div>
       <div className="s3-split-legend">
-        <span><ArrowDownRight className="w-3.5 h-3.5 s3-t-neg" /> Minus <b className="s3-t-neg">{rp(s.totalNeg)}</b> <small>{s.negProductCount} barang</small></span>
+        <span className="s3-t-neg"><ArrowDownRight className="w-3.5 h-3.5 s3-t-neg" /> Minus <b className="s3-t-neg">{rp(s.totalNeg)}</b> <small className="s3-t-neg">{s.negProductCount} barang</small></span>
         <span className="text-right"><ArrowUpRight className="w-3.5 h-3.5 s3-t-pos" /> Lebih <b className="s3-t-pos">{rp(s.totalPos)}</b> <small>{s.posProductCount} barang</small></span>
       </div>
       <div className="s3-perf" />
@@ -263,17 +263,18 @@ function RecordDetail({ rec }: { rec: Rec }) {
   const pack = formatCompactContainerDiff(r[4], r[1], r[0]);
   const pct = r[2] ? Math.min(100, (r[3] / Math.max(r[2], r[3], 1)) * 100) : 0;
   const pctSys = r[2] ? Math.min(100, (r[2] / Math.max(r[2], r[3], 1)) * 100) : 0;
+  const recTone = tone(r[6], r[4]);
   return (
     <div className="space-y-4">
-      <div className={`s3-detail-hero s3-edge-${tone(r[6])}`}>
+      <div className={`s3-detail-hero s3-edge-${recTone}`}>
         <div className="s3-eyebrow">Nilai selisih</div>
-        <div className={`s3-big-sm s3-t-${tone(r[6])}`}>{rpFull(r[6])}</div>
-        <div className="s3-sub">{formatSignedQty(r[4])} {r[1]}{pack ? ` · ${pack}` : ''} × {formatRupiah(r[5], false)}/{r[1]}</div>
+        <div className={`s3-big-sm s3-t-${recTone}`}>{recTone === 'neg' && Math.abs(r[6]) <= 0.5 ? '−Rp 0' : rpFull(r[6])}</div>
+        <div className={`s3-sub ${recTone === 'neg' ? 's3-t-neg font-semibold' : recTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>{formatSignedQty(r[4])} {r[1]}{pack ? ` · ${pack}` : ''} × {formatRupiah(r[5], false)}/{r[1]}</div>
       </div>
 
       <div className="s3-compare">
         <div><span>Sistem</span><b>{formatQty(r[2])} <small>{r[1]}</small></b><i><motion.em initial={{ width: 0 }} animate={{ width: `${pctSys}%` }} transition={{ duration: 0.6, ease }} /></i></div>
-        <div><span>Fisik</span><b>{formatQty(r[3])} <small>{r[1]}</small></b><i><motion.em className={`s3-bg-${tone(r[4])}`} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6, delay: 0.1, ease }} /></i></div>
+        <div><span>Fisik</span><b>{formatQty(r[3])} <small>{r[1]}</small></b><i><motion.em className={`s3-bg-${recTone}`} initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.6, delay: 0.1, ease }} /></i></div>
       </div>
 
       {(f.conversionSteps.length > 0 || f.wasConvertedFromFile) && (
@@ -302,7 +303,7 @@ function RecordDetail({ rec }: { rec: Rec }) {
         <Field label="Keperluan">{raw[12]}</Field>
         <Field label="Satuan Excel">{raw[1]}</Field>
         <Field label="Nilai per unit">{formatRupiah(raw[5], false)}</Field>
-        <Field label="Selisih Excel">{formatSignedQty(raw[4])} {raw[1]}</Field>
+        <Field label="Selisih Excel"><span className={raw[4] < -1e-9 ? 's3-t-neg font-bold' : raw[4] > 1e-9 ? 's3-t-pos font-bold' : ''}>{formatSignedQty(raw[4])} {raw[1]}</span></Field>
         <Field label="Cabang">{raw[9]}</Field>
         <Field label="Lokasi">{raw[11]}</Field>
       </dl>
@@ -316,15 +317,17 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
   const mine = useMemo(() => recs.filter((r) => r.row[0] === ps.name), [recs, ps.name]);
   const max = Math.max(1, ...mine.map((r) => Math.abs(r.row[6])));
   const net = useCountUp(ps.netVal);
+  const totalQty = Object.values(ps.qtyByUnit).reduce((a, b) => a + b, 0);
+  const prodTone = tone(ps.netVal, totalQty);
   return (
     <div className="space-y-4">
-      <div className={`s3-detail-hero s3-edge-${tone(ps.netVal)}`}>
+      <div className={`s3-detail-hero s3-edge-${prodTone}`}>
         <div className="s3-eyebrow">Akumulasi selisih</div>
-        <div className={`s3-big-sm s3-t-${tone(ps.netVal)}`}>{rpFull(net)}</div>
-        <div className="s3-sub">{formatQtyMap(ps.qtyByUnit, ps.name, true) || '0'}</div>
+        <div className={`s3-big-sm s3-t-${prodTone}`}>{prodTone === 'neg' && Math.abs(ps.netVal) <= 0.5 ? '−Rp 0' : rpFull(net)}</div>
+        <div className={`s3-sub ${prodTone === 'neg' ? 's3-t-neg font-semibold' : prodTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>{formatQtyMap(ps.qtyByUnit, ps.name, true) || '0'}</div>
       </div>
       <div className="s3-tri">
-        <div><b className="s3-t-neg">{ps.negDays}</b><span>hari minus</span><small>{rp(ps.negVal)}</small></div>
+        <div><b className="s3-t-neg">{ps.negDays}</b><span className="s3-t-neg">hari minus</span><small className="s3-t-neg">{rp(ps.negVal)}</small></div>
         <div><b className="s3-t-pos">{ps.posDays}</b><span>hari lebih</span><small>{rp(ps.posVal)}</small></div>
         <div><b>{ps.pasDays}</b><span>hari pas</span><small>dari {ps.totalDays}</small></div>
       </div>
@@ -354,22 +357,25 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
       <div>
         <div className="s3-eyebrow mb-2">Catatan per tanggal · ketuk untuk rincian</div>
         <ul className="s3-ledger">
-          {mine.slice().reverse().map((r, i) => (
-            <motion.li key={r.date + i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 12) * 0.03 }}>
-              <button type="button" className="s3-line" onClick={() => onOpenRec(r)}>
-                <span className={`s3-line-edge s3-bg-${tone(r.row[6])}`} />
-                <span className="s3-line-date"><b>{dayNum(r.date)}</b><small>{dow(r.date)}</small></span>
-                <span className="s3-line-main">
-                  <b className="s3-mono text-xs">{r.raw[10] || 'Tanpa nomor'}</b>
-                  <small>Sistem {formatQty(r.row[2])} → Fisik {formatQty(r.row[3])} {r.row[1]}</small>
-                </span>
-                <span className="s3-line-val">
-                  <b className={`s3-t-${tone(r.row[6])}`}>{rp(r.row[6])}</b>
-                  <small className={`s3-t-${tone(r.row[4])}`}>{formatSignedQty(r.row[4])} {r.row[1]}</small>
-                </span>
-              </button>
-            </motion.li>
-          ))}
+          {mine.slice().reverse().map((r, i) => {
+            const rTone = tone(r.row[6], r.row[4]);
+            return (
+              <motion.li key={r.date + i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 12) * 0.03 }}>
+                <button type="button" className="s3-line" onClick={() => onOpenRec(r)}>
+                  <span className={`s3-line-edge s3-bg-${rTone}`} />
+                  <span className="s3-line-date"><b>{dayNum(r.date)}</b><small>{dow(r.date)}</small></span>
+                  <span className="s3-line-main">
+                    <b className="s3-mono text-xs">{r.raw[10] || 'Tanpa nomor'}</b>
+                    <small>Sistem {formatQty(r.row[2])} → Fisik {formatQty(r.row[3])} {r.row[1]}</small>
+                  </span>
+                  <span className="s3-line-val">
+                    <b className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 0.5 ? '−Rp 0' : rp(r.row[6])}</b>
+                    <small className={`s3-t-${rTone}`}>{formatSignedQty(r.row[4])} {r.row[1]}</small>
+                  </span>
+                </button>
+              </motion.li>
+            );
+          })}
         </ul>
       </div>
     </div>
@@ -378,13 +384,15 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
 
 /* ---------- Ledger list item ---------- */
 interface Item { key: string; name: string; code: string; cat: string; sub: string; unit: string; purposes: string[];
-  sys: number | null; fis: number | null; qtyText: string; packText: string; val: number; info: string; so: string; rec?: Rec }
+  sys: number | null; fis: number | null; qty: number; qtyText: string; packText: string; negDays?: number; posDays?: number; val: number; info: string; so: string; rec?: Rec }
 
 function ItemLine({ it, i, onOpen, swapValAndQty }: { it: Item; i: number; onOpen?: () => void; swapValAndQty?: boolean }) {
+  const t = tone(it.val, it.qty);
+  const valText = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rp(it.val);
   return (
     <motion.li layout="position" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(i, 14) * 0.025, ease }}>
       <button type="button" className={`s3-item ${!onOpen ? '!cursor-default' : ''}`} onClick={onOpen}>
-        <span className={`s3-line-edge s3-bg-${tone(it.val)}`} />
+        <span className={`s3-line-edge s3-bg-${t}`} />
         <span className="s3-item-main">
           <b>{it.name}</b>
           <small>
@@ -401,16 +409,28 @@ function ItemLine({ it, i, onOpen, swapValAndQty }: { it: Item; i: number; onOpe
         <span className="s3-item-val">
           {swapValAndQty ? (
             <>
-              <b className={`s3-t-${tone(it.val)}`}>{it.qtyText}</b>
-              <small className={`s3-t-${tone(it.val)}`}>{rp(it.val)}</small>
+              <b className={`s3-t-${t}`}>{it.qtyText}</b>
+              <small className={`s3-t-${t}`}>{valText}</small>
             </>
           ) : (
             <>
-              <b className={`s3-t-${tone(it.val)}`}>{rp(it.val)}</b>
-              <small className={`s3-t-${tone(it.val)}`}>{it.qtyText}</small>
+              <b className={`s3-t-${t}`}>{valText}</b>
+              <small className={`s3-t-${t}`}>{it.qtyText}</small>
             </>
           )}
-          {it.packText && <small className="s3-pack">{it.packText}</small>}
+          {it.negDays !== undefined && it.posDays !== undefined ? (
+            <small className="s3-pack">
+              <span className={it.negDays > 0 || t === 'neg' ? 's3-t-neg font-semibold' : ''}>{it.negDays}× minus</span>
+              {' · '}
+              <span className={it.posDays > 0 ? 's3-t-pos font-semibold' : ''}>{it.posDays}× lebih</span>
+            </small>
+          ) : (
+            it.packText && (
+              <small className={`s3-pack ${t === 'neg' ? 's3-t-neg font-semibold' : t === 'pos' ? 's3-t-pos font-semibold' : ''}`}>
+                {it.packText}
+              </small>
+            )
+          )}
         </span>
       </button>
     </motion.li>
@@ -419,8 +439,11 @@ function ItemLine({ it, i, onOpen, swapValAndQty }: { it: Item; i: number; onOpe
 
 type Filt = 'diff' | 'neg' | 'pos' | 'pas' | 'all';
 type Sort = 'minus' | 'plus' | 'abs' | 'name';
-const passF = (f: Filt, v: number) => (f === 'neg' ? v < -0.5 : f === 'pos' ? v > 0.5 : f === 'pas' ? Math.abs(v) <= 0.5 : f === 'diff' ? Math.abs(v) > 0.5 : true);
-const sorter = (s: Sort) => (a: Item, b: Item) => (s === 'minus' ? a.val - b.val : s === 'plus' ? b.val - a.val : s === 'abs' ? Math.abs(b.val) - Math.abs(a.val) : a.name.localeCompare(b.name));
+const passF = (f: Filt, v: number, q = 0) => {
+  const t = tone(v, q);
+  return f === 'neg' ? t === 'neg' : f === 'pos' ? t === 'pos' : f === 'pas' ? t === 'zero' : f === 'diff' ? t !== 'zero' : true;
+};
+const sorter = (s: Sort) => (a: Item, b: Item) => (s === 'minus' ? (a.val - b.val || a.qty - b.qty) : s === 'plus' ? (b.val - a.val || b.qty - a.qty) : s === 'abs' ? (Math.abs(b.val) - Math.abs(a.val) || Math.abs(b.qty) - Math.abs(a.qty)) : a.name.localeCompare(b.name));
 
 function ItemToolbar({ q, setQ, sort, setSort, placeholder }: { q: string; setQ: (v: string) => void; sort: Sort; setSort: (s: Sort) => void; placeholder: string }) {
   return (
@@ -533,7 +556,7 @@ export function HarianV2(p: StockViewProps) {
       return recs
         .map((r, i) => ({
           key: `${r.row[0]}-${i}`, name: r.row[0], code: r.raw[13] ?? '', cat: r.raw[8] ?? '', sub: r.raw[14] ?? '', unit: r.row[1],
-          purposes: r.raw[12] ? [r.raw[12]] : [], sys: r.row[2], fis: r.row[3], qtyText: `${formatSignedQty(r.row[4])} ${r.row[1]}`,
+          purposes: r.raw[12] ? [r.raw[12]] : [], sys: r.row[2], fis: r.row[3], qty: r.row[4], qtyText: `${formatSignedQty(r.row[4])} ${r.row[1]}`,
           packText: formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]), val: r.row[6], info: r.raw[7] ?? '', so: r.raw[10] ?? '', rec: r,
         }));
     }
@@ -564,6 +587,7 @@ export function HarianV2(p: StockViewProps) {
           purposes: ps.purposes,
           sys: agg ? agg.sys : null,
           fis: agg ? agg.fis : null,
+          qty: diffQty,
           qtyText: `${formatSignedQty(diffQty)} ${unit}`.trim(),
           packText: formatCompactContainerDiff(diffQty, unit, ps.name),
           val: ps.netVal,
@@ -575,16 +599,16 @@ export function HarianV2(p: StockViewProps) {
 
   const counts = useMemo(() => {
     return {
-      diff: items.filter((i) => passF('diff', i.val)).length,
-      neg: items.filter((i) => passF('neg', i.val)).length,
-      pos: items.filter((i) => passF('pos', i.val)).length,
-      pas: items.filter((i) => passF('pas', i.val)).length,
+      diff: items.filter((i) => passF('diff', i.val, i.qty)).length,
+      neg: items.filter((i) => passF('neg', i.val, i.qty)).length,
+      pos: items.filter((i) => passF('pos', i.val, i.qty)).length,
+      pas: items.filter((i) => passF('pas', i.val, i.qty)).length,
       all: items.length,
     };
   }, [items]);
 
   const shown = items
-    .filter((i) => passF(filter, i.val))
+    .filter((i) => passF(filter, i.val, i.qty))
     .filter((i) => !q || `${i.name} ${i.code} ${i.cat} ${i.sub}`.toLowerCase().includes(q.toLowerCase()))
     .sort(sorter(sort));
 
@@ -699,14 +723,22 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
 
   const all = Object.values(s.productMap);
   const cats = useMemo(() => [...new Set(all.map((x) => x.category || 'Lainnya'))].sort(), [all]);
-  const items: Item[] = useMemo(() => all.map((ps) => ({
-    key: ps.name, name: ps.name, code: ps.code, cat: ps.category, sub: ps.subcategory, unit: Object.keys(ps.qtyByUnit)[0] ?? '',
-    purposes: ps.purposes, sys: null, fis: null, qtyText: formatQtyMap(ps.qtyByUnit, ps.name, true) || '0',
-    packText: `${ps.negDays}× minus · ${ps.posDays}× lebih`, val: ps.netVal, info: '', so: '',
-  })), [all]);
+  const items: Item[] = useMemo(() => all.map((ps) => {
+    const totalQty = Object.values(ps.qtyByUnit).reduce((a, b) => a + b, 0);
+    return {
+      key: ps.name, name: ps.name, code: ps.code, cat: ps.category, sub: ps.subcategory, unit: Object.keys(ps.qtyByUnit)[0] ?? '',
+      purposes: ps.purposes, sys: null, fis: null, qty: totalQty, qtyText: formatQtyMap(ps.qtyByUnit, ps.name, true) || '0',
+      packText: `${ps.negDays}× minus · ${ps.posDays}× lebih`, negDays: ps.negDays, posDays: ps.posDays, val: ps.netVal, info: '', so: '',
+    };
+  }), [all]);
   const base = items.filter((i) => !cat || (i.cat || 'Lainnya') === cat);
-  const counts = { neg: base.filter((i) => passF('neg', i.val)).length, pos: base.filter((i) => passF('pos', i.val)).length, pas: base.filter((i) => passF('pas', i.val)).length, all: base.length };
-  const shown = base.filter((i) => passF(f, i.val))
+  const counts = {
+    neg: base.filter((i) => passF('neg', i.val, i.qty)).length,
+    pos: base.filter((i) => passF('pos', i.val, i.qty)).length,
+    pas: base.filter((i) => passF('pas', i.val, i.qty)).length,
+    all: base.length,
+  };
+  const shown = base.filter((i) => passF(f, i.val, i.qty))
     .filter((i) => !q || `${i.name} ${i.code} ${i.cat} ${i.sub}`.toLowerCase().includes(q.toLowerCase()))
     .sort(sorter(sort));
   const sel = s.productMap[p.selected] ?? (shown[0] ? s.productMap[shown[0].name] : undefined);
@@ -737,7 +769,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="s3-big">{all.length}<span className="s3-unit"> barang</span></div>
           </div>
           <dl className="s3-stats s3-stats-3">
-            <div><dt>Minus</dt><dd className="s3-t-neg">{s.negProductCount}</dd></div>
+            <div><dt className="s3-t-neg">Minus</dt><dd className="s3-t-neg">{s.negProductCount}</dd></div>
             <div><dt>Lebih</dt><dd className="s3-t-pos">{s.posProductCount}</dd></div>
             <div><dt>Pas</dt><dd>{s.pasProductCount}</dd></div>
           </dl>
