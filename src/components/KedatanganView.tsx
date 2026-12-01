@@ -44,6 +44,60 @@ export function makeKedatanganUid(): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 }
 
+const RESTORED_FULL_PRODUCT_NAMES: [RegExp, string][] = [
+  [/^Tong\s+Tji\s+Super$/i, 'Tong Tji Super Jasmine Tea'],
+  [/^Bungkus\s+Dimsum$/i, 'Bungkus Dimsum / Sushi'],
+  [/^Bungkus\s+Mie\s*\/?$/i, 'Bungkus Mie / Rice Bowl'],
+  [/^Bow!\s*650\s*ml$/i, 'Bowl 650ml'],
+  [/^Tas\s+Spunbond$/i, 'Tas Spunbond Besar'],
+];
+
+export function cleanProductDisplayName(rawName: string): string {
+  let s = String(rawName ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!s) return '';
+
+  // Fix cases where previous item's wrapped suffix leaked into the start (e.g. "/ Sushi Dry 122 - Bungkus Mie /")
+  // Always take the text to the right of the code + dash ("Amn 104 - ...", "Dry 200 - ...", "WIP 012 - ...")
+  const codeWithDashMatch = s.match(
+    /(?:^|\s)(?:[A-Za-z]{2,6}\s*\d{2,5}|[A-Za-z]{2,5}-\d{2,5})\s*[-–—:]\s*(.+)$/i
+  );
+  if (codeWithDashMatch && codeWithDashMatch[1].trim().length >= 2) {
+    s = codeWithDashMatch[1].trim();
+  } else {
+    // Also strip leading code prefix without dash if it matches standard ESB code like "Amn 104 " or "Dry 200 "
+    s = s
+      .replace(/^(?:[A-Za-z]{2,6}\s+\d{2,5})\s*[-–—:]?\s*/i, '')
+      .trim();
+  }
+
+  // Strip any remaining leading row number or stray leading slash
+  s = s
+    .replace(/^\d{1,2}\s+(?=[A-Za-z])/, '')
+    .replace(/^\/\s*/, '')
+    .trim();
+
+  // Fix common OCR character substitutions & restore wrapped tails that were cut off in earlier scans
+  s = s.replace(/\bBow!\b/g, 'Bowl');
+  for (const [pattern, full] of RESTORED_FULL_PRODUCT_NAMES) {
+    if (pattern.test(s)) {
+      s = full;
+      break;
+    }
+  }
+
+  return s || String(rawName ?? '').trim();
+}
+
+export function cleanSupplierDisplayName(rawSup: string): string {
+  return String(rawSup ?? '')
+    .replace(/\bP[O0]O?\s*\d{6,}[A-Z0-9/-]*\b/gi, '')
+    .replace(/T\)I/g, 'TJI')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function loadKedatanganData(): KedatanganItem[] {
   try {
     const raw = localStorage.getItem(KEDATANGAN_STORAGE_KEY);
@@ -56,14 +110,18 @@ export function loadKedatanganData(): KedatanganItem[] {
           x &&
           typeof x === 'object' &&
           typeof x.name === 'string' &&
-          typeof x.dt === 'string'
+          typeof x.dt === 'string' &&
+          // Remove orphaned wrapped-line fragments that have 0 qty or were split before
+          !/^(?:Rice\s+Bowl|Jasmine\s+Tea|\/?\s*Sushi)$/i.test(
+            cleanProductDisplayName(x.name)
+          )
       )
       .map((x) => ({
         id: typeof x.id === 'string' && x.id ? x.id : makeKedatanganUid(),
         po: typeof x.po === 'string' ? x.po : '',
-        sup: typeof x.sup === 'string' ? x.sup : '',
+        sup: cleanSupplierDisplayName(typeof x.sup === 'string' ? x.sup : ''),
         dt: x.dt,
-        name: x.name,
+        name: cleanProductDisplayName(x.name),
         qty:
           typeof x.qty === 'number' && Number.isFinite(x.qty)
             ? x.qty
@@ -333,7 +391,7 @@ export function parsePOFromOcrText(text: string): ParsedPoDraft {
         const cand = lines[idx] || '';
         if (!cand) continue;
         if (
-          /^(?:Purchase|Goods|P[O0]\d|\d{1,2}\/|Branch|Wizzmie|Required|Due|JI\.|Jl\.|Address|Currency|IDR|Padang|Barat|Rate|Company|079)/i.test(
+          /^(?:Purchase|Goods|P[O0]O?\d|\d{1,2}\/|Branch|Wizzmie|Required|Due|JI\.|Jl\.|Address|Currency|IDR|Padang|Barat|Rate|Company|079)/i.test(
             cand
           )
         ) {
@@ -348,20 +406,22 @@ export function parsePOFromOcrText(text: string): ParsedPoDraft {
   }
 
   if (supParts.length) {
-    out.sup = [...new Set(supParts)]
-      .join(' ')
-      .replace(/\(\s+/g, '(')
-      .replace(/\s+\)/g, ')')
-      .replace(/\s+/g, ' ')
-      .trim();
+    out.sup = cleanSupplierDisplayName(
+      [...new Set(supParts)]
+        .join(' ')
+        .replace(/\(\s+/g, '(')
+        .replace(/\s+\)/g, ')')
+    );
   } else {
     const mPt = t.match(
       /\b((?:PT|CV|UD|DEPOT|TOKO)\.?\s+[A-Z0-9][A-Z0-9 .,&()\-]{2,45})/i
     );
     if (mPt) {
-      out.sup = mPt[1]
-        .split(/\b(?:Purchase|Branch|Required|Delivery|Address|Date)\b/i)[0]
-        .trim();
+      out.sup = cleanSupplierDisplayName(
+        mPt[1]
+          .split(/\b(?:Purchase|Branch|Required|Delivery|Address|Date)\b/i)[0]
+          .trim()
+      );
     }
   }
 
@@ -427,13 +487,15 @@ export function parsePOFromOcrText(text: string): ParsedPoDraft {
       /^(?:\d{1,2}\s+)?([A-Za-z0-9][A-Za-z0-9\s\-/().,&+_]{2,65}?)\s+([A-Za-z]{2,14}@[A-Za-z0-9.,/%-]+|KG|KGS|PCS|PC|PES|PEG|PACK|PAK|LTR|BOX|DUS|ROLL|SAK|GR|ZAK|BTL|CTN|UNIT|GALON|JERIGEN|TABUNG|SLOP|BALL|KALENG|PAIL|DRUM|TUBE|CUP|TRAY)\s+([\d.,]+)(?:\s|$)/i
     );
     if (singleLineMatch) {
-      const rowName = singleLineMatch[1]
-        .replace(/^\d{1,2}\s+/, '')
-        .replace(/^(?:pon|mn)\s+(\d{2,4}\s*-)/i, 'Amn $1')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const rawMatchedName = singleLineMatch[1].trim();
+      // If currentNameParts had a trailing continuation from previous item vs prefix for this item
+      const combinedRaw =
+        currentNameParts.length > 0 &&
+        !/^(?:[A-Za-z]{2,6}\s*\d{2,5})\s*[-–—:]/i.test(rawMatchedName)
+          ? [...currentNameParts, rawMatchedName].join(' ')
+          : rawMatchedName;
       const item = {
-        name: rowName,
+        name: cleanProductDisplayName(combinedRaw),
         unit: normalizeUnitLabel(singleLineMatch[2]),
         qty: parseOcrNumber(singleLineMatch[3]),
         note: '',
@@ -459,12 +521,7 @@ export function parsePOFromOcrText(text: string): ParsedPoDraft {
       /^[\d.,]+$/.test(lines[i + 1])
     ) {
       const qtyVal = parseOcrNumber(lines[i + 1]);
-      const fullName = currentNameParts
-        .join(' ')
-        .replace(/^\d{1,2}\s+/, '')
-        .replace(/^(?:pon|mn)\s+(\d{2,4}\s*-)/i, 'Amn $1')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const fullName = cleanProductDisplayName(currentNameParts.join(' '));
       const item = {
         name: fullName,
         unit: normalizeUnitLabel(l),
@@ -498,12 +555,7 @@ export function parsePOFromOcrText(text: string): ParsedPoDraft {
       /^\d[\d.,]*$/.test(lines[i + 2])
     ) {
       const qtyVal = parseOcrNumber(lines[i + 1]);
-      const fullName = currentNameParts
-        .join(' ')
-        .replace(/^\d{1,2}\s+/, '')
-        .replace(/^(?:pon|mn)\s+(\d{2,4}\s*-)/i, 'Amn $1')
-        .replace(/\s+/g, ' ')
-        .trim();
+      const fullName = cleanProductDisplayName(currentNameParts.join(' '));
       const item = {
         name: fullName,
         unit: normalizeUnitLabel(l),
@@ -530,10 +582,49 @@ export function parsePOFromOcrText(text: string): ParsedPoDraft {
       continue;
     }
 
-    // Accumulate as part of Product Name (handles wrapped names like "Amn 104 - Tas Spunbond" + "Besar")
-    const cleanedPart = l.replace(/^\d{1,2}\s+(?=[A-Za-z]{2,})/, '').trim();
+    // Accumulate as part of Product Name
+    const cleanedPart = l
+      .replace(/^\d{1,2}\s+(?=[A-Za-z]{2,})/, '')
+      .replace(/^(?:pon|mn)\s+(\d{2,4}\s*-)/i, 'Amn $1')
+      .trim();
     if (cleanedPart) {
-      currentNameParts.push(cleanedPart);
+      const startsWithProductCode =
+        /^(?:[A-Za-z]{2,6}\s*\d{2,5}|[A-Za-z]{2,5}-\d{2,5})\s*[-–—:]/i.test(
+          cleanedPart
+        );
+      // In ESB PO tables, every new product row starts with a product code + dash (e.g. "Dry 200 - ...", "Amn 104 - ...").
+      // When a long product name wraps onto a 2nd line in the PDF table (e.g. "Jasmine Tea", "Besar", "/ Sushi", "Rice Bowl"),
+      // Tesseract often reads that 2nd line AFTER the row's Unit/Qty/Price/Total columns.
+      // So if we already have a `lastItem`, `currentNameParts` is empty, and `cleanedPart` does NOT start with a product code,
+      // check whether the next line is a new product code, NOTES, or end-of-table — if so, it's the wrapped tail of `lastItem.name`!
+      const nextLine = (lines[i + 1] || '').trim();
+      const nextIsCodeOrStopOrNotes =
+        !nextLine ||
+        /^NOTES?\b/i.test(nextLine) ||
+        STOP_TABLE_RE.test(nextLine) ||
+        /Grand\s*Total/i.test(nextLine) ||
+        /^(?:\d{1,2}\s+)?(?:[A-Za-z]{2,6}\s*\d{2,5}|[A-Za-z]{2,5}-\d{2,5})\s*[-–—:]/i.test(
+          nextLine
+        ) ||
+        (/^\d{1,2}$/.test(nextLine) &&
+          /^(?:[A-Za-z]{2,6}\s*\d{2,5}|[A-Za-z]{2,5}-\d{2,5})\s*[-–—:]/i.test(
+            (lines[i + 2] || '').trim()
+          ));
+
+      if (
+        lastItem &&
+        currentNameParts.length === 0 &&
+        !startsWithProductCode &&
+        (/^\/\s*[A-Za-z]/.test(cleanedPart) ||
+          /\/\s*$/.test(lastItem.name) ||
+          nextIsCodeOrStopOrNotes)
+      ) {
+        lastItem.name = cleanProductDisplayName(
+          `${lastItem.name} ${cleanedPart}`
+        );
+      } else {
+        currentNameParts.push(cleanedPart);
+      }
     }
     i++;
   }
@@ -1203,87 +1294,91 @@ export function KedatanganView({
 
                 {/* Items in this Date */}
                 <div className="divide-y divide-slate-200/80 dark:divide-white/10">
-                  {groupItems.map((x) => (
-                    <div
-                      key={x.id}
-                      className={`p-4 sm:px-5 flex items-start justify-between gap-3 transition-colors ${
-                        x.done
-                          ? 'bg-slate-50/60 dark:bg-white/[0.01]'
-                          : 'hover:bg-slate-50/40 dark:hover:bg-white/[0.02]'
-                      }`}
-                    >
-                      {/* Left: Checkbox + Nama Barang (atas) + Supplier (bawah) */}
-                      <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <input
-                          type="checkbox"
-                          checked={x.done}
-                          onChange={() => handleToggleDone(x.id)}
-                          className="mt-1 w-4 h-4 sm:w-5 sm:h-5 rounded accent-emerald-600 cursor-pointer shrink-0"
-                          title="Tandai sudah diterima"
-                        />
-                        <span
-                          aria-hidden="true"
-                          className="w-1.5 sm:w-2 self-stretch rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`font-extrabold text-sm sm:text-lg leading-snug break-words ${
+                  {groupItems.map((x) => {
+                    const displayName = cleanProductDisplayName(x.name);
+                    const displaySup = cleanSupplierDisplayName(x.sup);
+                    return (
+                      <div
+                        key={x.id}
+                        className={`p-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-4 transition-colors ${
+                          x.done
+                            ? 'bg-slate-50/60 dark:bg-white/[0.01]'
+                            : 'hover:bg-slate-50/40 dark:hover:bg-white/[0.02]'
+                        }`}
+                      >
+                        {/* Left: Checkbox + Nama Barang (atas) + Supplier (bawah) */}
+                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
+                          <input
+                            type="checkbox"
+                            checked={x.done}
+                            onChange={() => handleToggleDone(x.id)}
+                            className="mt-1 w-4 h-4 sm:w-5 sm:h-5 rounded accent-emerald-600 cursor-pointer shrink-0"
+                            title="Tandai sudah diterima"
+                          />
+                          <span
+                            aria-hidden="true"
+                            className="w-1.5 sm:w-2 self-stretch rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                              <span
+                                className={`font-extrabold text-[13.5px] sm:text-lg leading-snug break-words ${
+                                  x.done
+                                    ? 'line-through text-slate-400 dark:text-slate-500'
+                                    : 'text-slate-900 dark:text-white'
+                                }`}
+                              >
+                                {displayName}
+                              </span>
+                              {x.done && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-500/15 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  Diterima
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Info Supplier di bawah Nama Barang */}
+                            <div className="mt-1 flex items-start gap-1.5 text-[11.5px] sm:text-sm font-semibold text-slate-600 dark:text-[#96ACC0] leading-snug">
+                              <Truck className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0 mt-0.5" />
+                              <span className="break-words">
+                                Supplier: {displaySup || '-'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Right side: Qty + Unit + Note + Delete */}
+                        <div className="flex items-start gap-1.5 sm:gap-3 shrink-0 max-w-[44%] sm:max-w-[45%]">
+                          <div className="text-right min-w-0">
+                            <div
+                              className={`font-extrabold text-[13.5px] sm:text-lg font-mono tabular-nums whitespace-nowrap leading-snug ${
                                 x.done
                                   ? 'line-through text-slate-400 dark:text-slate-500'
-                                  : 'text-slate-900 dark:text-white'
+                                  : 'text-[#15803D] dark:text-[#22C55E]'
                               }`}
                             >
-                              {x.name}
-                            </span>
-                            {x.done && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-500/15 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
-                                <CheckCircle2 className="w-3 h-3" />
-                                Diterima
-                              </span>
+                              Qty {formatQtyNum(x.qty)} {x.unit}
+                            </div>
+                            {x.note && (
+                              <div className="mt-0.5 text-[11px] sm:text-xs font-bold text-slate-500 dark:text-[#96ACC0] leading-tight break-words">
+                                ({x.note})
+                              </div>
                             )}
                           </div>
 
-                          {/* Info Supplier di bawah Nama Barang */}
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm font-semibold text-slate-600 dark:text-[#96ACC0]">
-                            <span className="inline-flex items-center gap-1">
-                              <Truck className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
-                              <span>Supplier: {x.sup || '-'}</span>
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right side: Qty + Unit + Note + Delete */}
-                      <div className="flex items-start gap-2.5 sm:gap-3 shrink-0">
-                        <div className="text-right">
-                          <div
-                            className={`font-extrabold text-sm sm:text-lg font-mono tabular-nums ${
-                              x.done
-                                ? 'line-through text-slate-400 dark:text-slate-500'
-                                : 'text-[#15803D] dark:text-[#22C55E]'
-                            }`}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteItem(x.id)}
+                            className="p-1 sm:p-1.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer shrink-0"
+                            title="Hapus barang ini"
                           >
-                            Qty {formatQtyNum(x.qty)} {x.unit}
-                          </div>
-                          {x.note && (
-                            <div className="mt-0.5 text-xs font-bold text-slate-500 dark:text-[#96ACC0]">
-                              ({x.note})
-                            </div>
-                          )}
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteItem(x.id)}
-                          className="p-1.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                          title="Hapus barang ini"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );
