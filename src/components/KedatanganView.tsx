@@ -5,6 +5,8 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ImagePlus,
   Package,
   Pencil,
@@ -2043,6 +2045,310 @@ export function PengaturanPoImageUploader({
   );
 }
 
+const SHORT_DOW_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+const MONTHS_PICKER_ID = [
+  { num: '01', name: 'Januari', short: 'Jan' },
+  { num: '02', name: 'Februari', short: 'Feb' },
+  { num: '03', name: 'Maret', short: 'Mar' },
+  { num: '04', name: 'April', short: 'Apr' },
+  { num: '05', name: 'Mei', short: 'Mei' },
+  { num: '06', name: 'Juni', short: 'Jun' },
+  { num: '07', name: 'Juli', short: 'Jul' },
+  { num: '08', name: 'Agustus', short: 'Agu' },
+  { num: '09', name: 'September', short: 'Sep' },
+  { num: '10', name: 'Oktober', short: 'Okt' },
+  { num: '11', name: 'November', short: 'Nov' },
+  { num: '12', name: 'Desember', short: 'Des' },
+];
+
+function ArrivalDatePickerModal({
+  isOpen,
+  onClose,
+  selectedDate,
+  onSelectDate,
+  dateStatsMap,
+  initialFocusIso,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedDate: string;
+  onSelectDate: (isoDate: string) => void;
+  dateStatsMap: Map<string, { total: number; pending: number; done: number }>;
+  initialFocusIso: string;
+}) {
+  const [selectedYear, setSelectedYear] = useState<number>(() => {
+    const base =
+      selectedDate !== 'ALL' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+        ? selectedDate
+        : initialFocusIso;
+    return Number(base.slice(0, 4)) || new Date().getFullYear();
+  });
+
+  const [selectedMonthNum, setSelectedMonthNum] = useState<string>(() => {
+    const base =
+      selectedDate !== 'ALL' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+        ? selectedDate
+        : initialFocusIso;
+    return base.slice(5, 7) || String(new Date().getMonth() + 1).padStart(2, '0');
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const base =
+      selectedDate !== 'ALL' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
+        ? selectedDate
+        : initialFocusIso;
+    const yr = Number(base.slice(0, 4)) || new Date().getFullYear();
+    const mo =
+      base.slice(5, 7) || String(new Date().getMonth() + 1).padStart(2, '0');
+    setSelectedYear(yr);
+    setSelectedMonthNum(mo);
+  }, [isOpen, selectedDate, initialFocusIso]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
+  const activeMonthKey = `${selectedYear}-${selectedMonthNum}`;
+  const daysInMonth =
+    new Date(selectedYear, Number(selectedMonthNum), 0).getDate() || 30;
+  const activeMonthObj =
+    MONTHS_PICKER_ID.find((m) => m.num === selectedMonthNum) ||
+    MONTHS_PICKER_ID[0];
+
+  const allDatesWithData = Array.from(dateStatsMap.keys());
+  const datesInActiveMonth = allDatesWithData.filter((d) =>
+    d.startsWith(activeMonthKey)
+  );
+
+  const daysArray = Array.from({ length: daysInMonth }, (_, i) => {
+    const day = i + 1;
+    const iso = `${activeMonthKey}-${String(day).padStart(2, '0')}`;
+    const dowIdx = new Date(
+      selectedYear,
+      Number(selectedMonthNum) - 1,
+      day
+    ).getDay();
+    const info = dateStatsMap.get(iso);
+    return {
+      day,
+      iso,
+      dow: SHORT_DOW_ID[dowIdx],
+      isWeekend: dowIdx === 0 || dowIdx === 6,
+      info,
+    };
+  });
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Pilih Tanggal Kedatangan"
+      data-lenis-prevent
+      className="s3-modal fixed inset-0 z-50 flex items-end sm:items-center justify-center p-2 sm:p-4 bg-slate-950/70 backdrop-blur-md"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-[420px] max-h-[90vh] bg-white dark:bg-[#141018] border border-pink-200/80 dark:border-pink-500/25 rounded-3xl overflow-hidden shadow-[0_24px_60px_-15px_rgba(219,39,119,0.28)] flex flex-col"
+      >
+        {/* Top Header */}
+        <div className="px-4 py-3 bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-600 text-white flex items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+              <CalendarDays className="w-4 h-4 text-white" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm sm:text-base font-extrabold tracking-tight truncate">
+                  {selectedDate !== 'ALL'
+                    ? formatArrivalDateCompact(selectedDate).fullText
+                    : `${activeMonthObj.name} ${selectedYear}`}
+                </span>
+              </div>
+              <div className="text-[10px] text-pink-100 font-medium truncate">
+                {datesInActiveMonth.length > 0
+                  ? `${datesInActiveMonth.length} tanggal memiliki jadwal kedatangan di bulan ini`
+                  : 'Belum ada jadwal kedatangan di bulan ini'}
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup"
+            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white shrink-0 cursor-pointer transition-colors"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div
+          data-modal-scroll
+          className="p-3.5 space-y-3 overflow-y-auto overscroll-contain"
+        >
+          {/* Year + Month Horizontal Ribbon */}
+          <div className="flex items-center gap-1.5">
+            <div className="inline-flex items-center bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl px-1 py-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => setSelectedYear((y) => y - 1)}
+                className="p-0.5 rounded-lg hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+                aria-label="Tahun sebelumnya"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <span className="px-1.5 font-mono font-extrabold text-[11px] text-slate-800 dark:text-white">
+                {selectedYear}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedYear((y) => y + 1)}
+                className="p-0.5 rounded-lg hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+                aria-label="Tahun berikutnya"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex-1 flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5">
+              {MONTHS_PICKER_ID.map((m) => {
+                const isSelected = m.num === selectedMonthNum;
+                const mKeyCandidate = `${selectedYear}-${m.num}`;
+                const hasData = allDatesWithData.some((d) =>
+                  d.startsWith(mKeyCandidate)
+                );
+                return (
+                  <button
+                    key={m.num}
+                    type="button"
+                    onClick={() => setSelectedMonthNum(m.num)}
+                    className={`relative px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-xs'
+                        : hasData
+                        ? 'bg-pink-50 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-500/30'
+                        : 'bg-slate-100/80 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                    }`}
+                  >
+                    <span>{m.short}</span>
+                    {hasData && (
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isSelected ? 'bg-white' : 'bg-pink-500'
+                        }`}
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 6-Column Date Grid with Dot Indicator Underneath Date Number */}
+          <div className="grid grid-cols-6 gap-1.5 select-none">
+            {daysArray.map(({ day, iso, dow, isWeekend, info }) => {
+              const isSelected = selectedDate === iso;
+              const hasSavedData = Boolean(info && info.total > 0);
+              const hasPending = Boolean(info && info.pending > 0);
+
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => {
+                    onSelectDate(iso);
+                    onClose();
+                  }}
+                  className={`relative h-12 rounded-2xl flex flex-col items-center justify-center transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-gradient-to-br from-pink-500 via-fuchsia-500 to-purple-600 text-white border-pink-400 shadow-[0_6px_16px_-4px_rgba(236,72,153,0.65)] scale-[1.03] z-10'
+                      : hasSavedData
+                      ? 'bg-white dark:bg-white/[0.06] text-slate-900 dark:text-white border-pink-200/90 dark:border-pink-500/35 hover:border-pink-400'
+                      : 'bg-slate-50/70 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 border-slate-200/50 dark:border-white/5 hover:border-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`text-[8px] font-bold uppercase tracking-wider leading-none ${
+                      isSelected
+                        ? 'text-pink-100'
+                        : isWeekend
+                        ? 'text-rose-400 dark:text-rose-400/80'
+                        : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
+                    {dow}
+                  </span>
+                  <span className="text-xs sm:text-[13px] font-mono font-extrabold tabular-nums leading-tight mt-0.5">
+                    {day}
+                  </span>
+                  {/* Tanda titik di bawah angka tanggal jika ada data */}
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full mt-0.5 transition-opacity ${
+                      hasSavedData
+                        ? isSelected
+                          ? 'bg-white opacity-100'
+                          : hasPending
+                          ? 'bg-pink-500 dark:bg-pink-400 opacity-100'
+                          : 'bg-emerald-500 dark:bg-emerald-400 opacity-100'
+                        : 'opacity-0'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Bottom Legend & Actions */}
+          <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-pink-500 inline-block" />
+                <span>Belum diterima</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                <span>Sudah diterima</span>
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5 ml-auto">
+              {selectedDate !== 'ALL' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSelectDate('ALL');
+                    onClose();
+                  }}
+                  className="px-3 py-2 rounded-xl text-xs font-bold text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-500/10 hover:bg-pink-100 dark:hover:bg-pink-500/20 cursor-pointer"
+                >
+                  Semua Tanggal
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 type ArrivalQuickStatus = 'PENDING' | 'DONE';
 
 export function KedatanganView({
@@ -2060,10 +2366,14 @@ export function KedatanganView({
 
   const [statusFilter, setStatusFilter] =
     useState<ArrivalQuickStatus>('PENDING');
+  const [selectedDate, setSelectedDate] = useState<string>('ALL');
+  const [isDateModalOpen, setIsDateModalOpen] = useState<boolean>(false);
   const [search, setSearch] = useState<string>('');
 
   useEffect(() => {
     setStatusFilter('PENDING');
+    setSelectedDate('ALL');
+    setIsDateModalOpen(false);
   }, [resetKey]);
 
   const [isScanning, setIsScanning] = useState<boolean>(false);
@@ -2307,16 +2617,36 @@ export function KedatanganView({
       doneCount,
       todayTomorrowPending,
       overduePending,
+      dateStatsMap: dateStats,
       sortedDates,
       sortedSuppliers,
       upcomingPendingDate,
     };
   }, [items]);
 
+  const handlePickDateFromModal = (isoDate: string) => {
+    setSelectedDate(isoDate);
+    if (isoDate !== 'ALL') {
+      const info = stats.dateStatsMap.get(isoDate);
+      if (info) {
+        if (statusFilter === 'PENDING' && info.pending === 0 && info.done > 0) {
+          setStatusFilter('DONE');
+        } else if (
+          statusFilter === 'DONE' &&
+          info.done === 0 &&
+          info.pending > 0
+        ) {
+          setStatusFilter('PENDING');
+        }
+      }
+    }
+  };
+
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items
       .filter((x) => {
+        if (selectedDate !== 'ALL' && x.dt !== selectedDate) return false;
         if (statusFilter === 'PENDING' && x.done) return false;
         if (statusFilter === 'DONE' && !x.done) return false;
         if (!q) return true;
@@ -2337,7 +2667,7 @@ export function KedatanganView({
           cleanProductDisplayName(b.name)
         );
       });
-  }, [items, statusFilter, search]);
+  }, [items, selectedDate, statusFilter, search]);
 
   // Group by (Date + Supplier) so different suppliers on the same arrival date are never merged into one card
   const groupedByDate = useMemo(() => {
@@ -2471,7 +2801,8 @@ export function KedatanganView({
     onChangeItems(items.filter((x) => x.id !== id));
   };
 
-  const hasActiveFilter = search.trim().length > 0;
+  const hasActiveFilter =
+    selectedDate !== 'ALL' || search.trim().length > 0;
 
   return (
     <div className="space-y-3">
@@ -2669,10 +3000,10 @@ export function KedatanganView({
           </div>
         )}
 
-        {/* Status Filter (Belum Diterima / Sudah Diterima) + Search in One Compact Row */}
+        {/* Status Filter (Belum Diterima / Sudah Diterima) + Tombol Pop-up Tanggal + Search in One Compact Row */}
         {stats.total > 0 && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-white/5">
-            {/* Segmented status filter: only Belum Diterima and Sudah Diterima */}
+            {/* Left: Segmented status filter + Tombol Tanggal (Pop-up Kalender) */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
               {(
                 [
@@ -2699,6 +3030,36 @@ export function KedatanganView({
                   </button>
                 );
               })}
+
+              {/* Tombol Tanggal -> membuka Pop-up Kalender dengan tanda titik di bawah tanggal yang ada datanya */}
+              <div className="inline-flex items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsDateModalOpen(true)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border ${
+                    selectedDate !== 'ALL'
+                      ? 'rounded-l-lg bg-pink-600 text-white border-pink-600'
+                      : 'rounded-lg bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:border-pink-400'
+                  }`}
+                >
+                  <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+                  <span>
+                    {selectedDate !== 'ALL'
+                      ? `${formatArrivalDateCompact(selectedDate).dayNum} ${formatArrivalDateCompact(selectedDate).monthShort} ${selectedDate.slice(0, 4)}`
+                      : 'Pilih Tanggal'}
+                  </span>
+                </button>
+                {selectedDate !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate('ALL')}
+                    title="Tampilkan semua tanggal"
+                    className="px-2 py-1.5 rounded-r-lg bg-pink-700 hover:bg-pink-800 text-white border border-l-0 border-pink-600 text-xs font-bold cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Right: Search input */}
@@ -2718,6 +3079,7 @@ export function KedatanganView({
                 <button
                   type="button"
                   onClick={() => {
+                    setSelectedDate('ALL');
                     setSearch('');
                   }}
                   className="px-2 py-1.5 text-[11px] font-bold text-pink-600 dark:text-pink-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
@@ -2729,6 +3091,20 @@ export function KedatanganView({
           </div>
         )}
       </section>
+
+      {/* Pop-up Kalender Pilih Tanggal Kedatangan dengan tanda titik pada tanggal yang memiliki data */}
+      <ArrivalDatePickerModal
+        isOpen={isDateModalOpen}
+        onClose={() => setIsDateModalOpen(false)}
+        selectedDate={selectedDate}
+        onSelectDate={handlePickDateFromModal}
+        dateStatsMap={stats.dateStatsMap}
+        initialFocusIso={
+          stats.upcomingPendingDate?.dt ||
+          stats.sortedDates[stats.sortedDates.length - 1]?.dt ||
+          getTodayIso()
+        }
+      />
 
       {/* 2. Interactive 4-Column Review Table before saving OCR scan */}
       {reviewRows.length > 0 && (
@@ -2779,13 +3155,33 @@ export function KedatanganView({
       ) : groupedByDate.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-6 text-center space-y-2">
           <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
-            {search.trim().length > 0
+            {selectedDate !== 'ALL'
+              ? `Tidak ada jadwal kedatangan (${statusFilter === 'PENDING' ? 'Belum Diterima' : 'Sudah Diterima'}) pada tanggal ${formatArrivalDateCompact(selectedDate).fullText}`
+              : search.trim().length > 0
               ? 'Tidak ada jadwal kedatangan yang cocok dengan pencarian'
               : statusFilter === 'PENDING'
               ? 'Tidak ada barang yang belum diterima'
               : 'Belum ada barang yang sudah diterima'}
           </div>
-          {search.trim().length > 0 ? (
+          {selectedDate !== 'ALL' ? (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsDateModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pink-600 text-white text-xs font-bold cursor-pointer"
+              >
+                <CalendarDays className="w-3.5 h-3.5" />
+                <span>Pilih Tanggal Lain</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDate('ALL')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+              >
+                Tampilkan Semua Tanggal
+              </button>
+            </div>
+          ) : search.trim().length > 0 ? (
             <button
               type="button"
               onClick={() => setSearch('')}
