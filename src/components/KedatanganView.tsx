@@ -1,5 +1,4 @@
-// @ts-nocheck -- imported legacy code written for a looser tsconfig
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Tesseract from 'tesseract.js';
 import {
   AlertTriangle,
@@ -1348,7 +1347,7 @@ export async function runPoImageOcrBatch(
         // Method 1: High-res 3.4x soft grayscale preprocessing + PSM 11 with TSV bounding boxes
         const softDataUrl = await preprocessPoImageForOcr(asFile, 'soft_gray');
         await worker.setParameters({
-          tessedit_pageseg_mode: '11',
+          tessedit_pageseg_mode: '11' as any,
           preserve_interword_spaces: '1',
         });
         const res11 = await worker.recognize(
@@ -1398,7 +1397,7 @@ export async function runPoImageOcrBatch(
 
         if (bestDraft.items.length === 0) {
           await worker.setParameters({
-            tessedit_pageseg_mode: '6',
+            tessedit_pageseg_mode: '6' as any,
           });
           const res6 = await worker.recognize(
             softDataUrl,
