@@ -1595,40 +1595,40 @@ export function PoScanReviewTable({
   const anyInvalid = rows.some((r) => validateReviewRow(r).length > 0);
 
   return (
-    <div className="rounded-[22px] bg-white dark:bg-[#1A1417] border-2 border-purple-500/70 dark:border-purple-500/50 p-4 sm:p-5 shadow-md space-y-4 text-left">
+    <div className="rounded-xl bg-white dark:bg-[#171316] border border-pink-500/40 dark:border-pink-500/30 p-3.5 sm:p-4 shadow-sm space-y-3 text-left">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-            Hasil Scan Purchase Order ({rows.length} Barang)
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+            Periksa Hasil Scan PO ({rows.length} Barang)
           </h3>
-          <p className="text-xs text-slate-500 dark:text-[#96ACC0]">
-            Periksa atau edit Nama Barang, Supplier, Qty, dan Tanggal Kedatangan sebelum disimpan.
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Ketuk kolom di bawah jika ada teks yang ingin disesuaikan sebelum disimpan.
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleAddRow}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-[#3A2E35] bg-slate-50 dark:bg-white/5 text-xs font-extrabold text-slate-700 dark:text-slate-200 hover:border-purple-400 cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-pink-400 cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Tambah Baris</span>
         </button>
       </div>
 
-      {/* Simple 4-Column Editable Table: Nama Barang | Supplier | Qty | Tanggal Kedatangan */}
-      <div className="overflow-x-auto -mx-2 px-2">
-        <table className="w-full min-w-[580px] border-collapse text-left text-xs sm:text-sm">
+      {/* 4-Column Editable Table: Nama Barang | Supplier | Qty | Tanggal Kedatangan */}
+      <div className="overflow-x-auto -mx-1 px-1">
+        <table className="w-full min-w-[540px] border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-white/10 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
-              <th className="py-2.5 px-2 w-[34%]">Nama Barang</th>
-              <th className="py-2.5 px-2 w-[28%]">Supplier</th>
-              <th className="py-2.5 px-2 w-[18%]">Qty</th>
-              <th className="py-2.5 px-2 w-[16%]">Tanggal Kedatangan</th>
-              <th className="py-2.5 px-1 w-[4%] text-center"></th>
+            <tr className="border-b border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <th className="py-2 px-1.5 w-[35%]">Nama Barang</th>
+              <th className="py-2 px-1.5 w-[29%]">Supplier</th>
+              <th className="py-2 px-1.5 w-[17%]">Qty</th>
+              <th className="py-2 px-1.5 w-[15%]">Tanggal Kedatangan</th>
+              <th className="py-2 px-1 w-[4%] text-center"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-200/70 dark:divide-white/10">
+          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
             {rows.map((r) => {
               const rowWarnings = validateReviewRow(r);
               const needsAttention = r.lowConfidence || rowWarnings.length > 0;
@@ -1637,11 +1637,11 @@ export function PoScanReviewTable({
                   key={r.rowId}
                   className={
                     needsAttention
-                      ? 'bg-amber-50/70 dark:bg-amber-500/10'
+                      ? 'bg-amber-50/50 dark:bg-amber-500/5'
                       : 'hover:bg-slate-50/60 dark:hover:bg-white/[0.02]'
                   }
                 >
-                  <td className="py-2 px-1.5 align-top">
+                  <td className="py-1.5 px-1 align-top">
                     <input
                       type="text"
                       value={r.name}
@@ -1649,25 +1649,25 @@ export function PoScanReviewTable({
                         handleFieldChange(r.rowId, 'name', e.target.value)
                       }
                       placeholder="Nama barang..."
-                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-bold bg-white dark:bg-[#130E0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-semibold bg-white dark:bg-[#100D0F] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500 ${
                         !r.name.trim()
                           ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-[#37302A]'
+                          : 'border-slate-200 dark:border-white/10'
                       }`}
                     />
                     {needsAttention && (
-                      <div className="mt-1 flex items-center gap-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+                      <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
                         <AlertTriangle className="w-3 h-3 shrink-0" />
                         <span>
                           {rowWarnings.length > 0
-                            ? rowWarnings.join(' • ')
+                            ? rowWarnings.join(' · ')
                             : 'Periksa kembali hasil bacaan'}
                         </span>
                       </div>
                     )}
                   </td>
 
-                  <td className="py-2 px-1.5 align-top">
+                  <td className="py-1.5 px-1 align-top">
                     <input
                       type="text"
                       value={r.sup}
@@ -1675,15 +1675,15 @@ export function PoScanReviewTable({
                         handleFieldChange(r.rowId, 'sup', e.target.value)
                       }
                       placeholder="Nama supplier..."
-                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-semibold bg-white dark:bg-[#130E0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-medium bg-white dark:bg-[#100D0F] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500 ${
                         !r.sup.trim()
                           ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-[#37302A]'
+                          : 'border-slate-200 dark:border-white/10'
                       }`}
                     />
                   </td>
 
-                  <td className="py-2 px-1.5 align-top">
+                  <td className="py-1.5 px-1 align-top">
                     <input
                       type="text"
                       value={r.qtyText}
@@ -1691,38 +1691,48 @@ export function PoScanReviewTable({
                         handleFieldChange(r.rowId, 'qtyText', e.target.value)
                       }
                       placeholder="1.800 Pcs"
-                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-extrabold font-mono bg-white dark:bg-[#130E0B] text-[#15803D] dark:text-[#22C55E] focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-bold font-mono tabular-nums bg-white dark:bg-[#100D0F] text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-pink-500 ${
                         parseEditableQtyAndUnit(r.qtyText).qty <= 0
                           ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-[#37302A]'
+                          : 'border-slate-200 dark:border-white/10'
                       }`}
                     />
                   </td>
 
-                  <td className="py-2 px-1.5 align-top">
+                  <td className="py-1.5 px-1 align-top">
                     <input
-                      type="text"
-                      value={r.dtDisplay}
+                      type="date"
+                      value={parseDdMmYyyyToIso(r.dtDisplay) || ''}
+                      onClick={(e) => {
+                        try {
+                          (e.currentTarget as HTMLInputElement).showPicker?.();
+                        } catch {
+                          // ignore if browser blocks showPicker
+                        }
+                      }}
                       onChange={(e) =>
-                        handleFieldChange(r.rowId, 'dtDisplay', e.target.value)
+                        handleFieldChange(
+                          r.rowId,
+                          'dtDisplay',
+                          e.target.value ? isoToDdMmYyyy(e.target.value) : ''
+                        )
                       }
-                      placeholder="DD/MM/YYYY"
-                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs sm:text-sm font-bold font-mono bg-white dark:bg-[#130E0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500 ${
+                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-semibold font-mono tabular-nums bg-white dark:bg-[#100D0F] text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:ring-1 focus:ring-pink-500 ${
                         !parseDdMmYyyyToIso(r.dtDisplay)
                           ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-[#37302A]'
+                          : 'border-slate-200 dark:border-white/10'
                       }`}
                     />
                   </td>
 
-                  <td className="py-2 px-1 align-top text-center">
+                  <td className="py-1.5 px-0.5 align-top text-center">
                     <button
                       type="button"
                       onClick={() => handleDeleteRow(r.rowId)}
-                      className="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                      className="p-1.5 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
                       title="Hapus baris"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </td>
                 </tr>
@@ -1732,13 +1742,13 @@ export function PoScanReviewTable({
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-slate-200/80 dark:border-white/10">
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 dark:border-[#3A2E35] text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer whitespace-nowrap shrink-0"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
           <span>Batal</span>
         </button>
 
@@ -1746,36 +1756,74 @@ export function PoScanReviewTable({
           type="button"
           onClick={onConfirmSave}
           disabled={anyInvalid}
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 text-white text-xs sm:text-sm font-extrabold shadow-xs hover:brightness-110 disabled:opacity-50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
         >
-          <Check className="w-4 h-4" />
-          <span>Simpan ke Daftar Kedatangan ({rows.length})</span>
+          <Check className="w-3.5 h-3.5" />
+          <span>Simpan Jadwal ({rows.length})</span>
         </button>
       </div>
     </div>
   );
 }
 
-function formatArrivalDateFull(iso: string): string {
-  const parts = iso.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return iso;
-  const [y, m, d] = parts;
-  return new Date(y, m - 1, d).toLocaleDateString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
+const SHORT_MONTHS_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
 
-function getArrivalDayTag(iso: string): { label: string; className: string } {
+const SHORT_DAYS_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+function formatArrivalDateCompact(iso: string): {
+  weekday: string;
+  dayNum: string;
+  monthShort: string;
+  fullText: string;
+} {
   const parts = iso.split('-').map(Number);
   if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
     return {
-      label: iso,
-      className:
-        'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/20',
+      weekday: '',
+      dayNum: iso,
+      monthShort: '',
+      fullText: iso,
     };
+  }
+  const [y, m, d] = parts;
+  const dateObj = new Date(y, m - 1, d);
+  const weekday = SHORT_DAYS_ID[dateObj.getDay()] || '';
+  const monthShort = SHORT_MONTHS_ID[m - 1] || '';
+  const fullDay = dateObj.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return {
+    weekday,
+    dayNum: String(d).padStart(2, '0'),
+    monthShort,
+    fullText: fullDay,
+  };
+}
+
+function getArrivalRelativeDiff(iso: string): {
+  diff: number;
+  label: string;
+  tone: 'today' | 'tomorrow' | 'overdue' | 'upcoming';
+} {
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+    return { diff: 999, label: iso, tone: 'upcoming' };
   }
   const [y, m, d] = parts;
   const now = new Date();
@@ -1786,31 +1834,18 @@ function getArrivalDayTag(iso: string): { label: string; className: string } {
   );
 
   if (diff === 0) {
-    return {
-      label: 'Hari ini',
-      className:
-        'bg-emerald-100/90 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-500/35',
-    };
+    return { diff, label: 'Hari ini', tone: 'today' };
   }
   if (diff === 1) {
-    return {
-      label: 'Besok',
-      className:
-        'bg-amber-100/90 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-500/35',
-    };
+    return { diff, label: 'Besok', tone: 'tomorrow' };
   }
-  if (diff < 0) {
-    return {
-      label: `Lewat ${-diff} hari`,
-      className:
-        'bg-red-100/90 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/35',
-    };
+  if (diff === -1) {
+    return { diff, label: 'Kemarin', tone: 'overdue' };
   }
-  return {
-    label: `Dalam ${diff} hari`,
-    className:
-      'bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-white/20',
-  };
+  if (diff < -1) {
+    return { diff, label: `${-diff} hari lalu`, tone: 'overdue' };
+  }
+  return { diff, label: `${diff} hari lagi`, tone: 'upcoming' };
 }
 
 export function PengaturanPoImageUploader({
@@ -1937,7 +1972,7 @@ export function PengaturanPoImageUploader({
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto space-y-3.5">
+    <div className="w-full max-w-3xl mx-auto space-y-3">
       <input
         ref={imgInputRef}
         type="file"
@@ -1947,12 +1982,12 @@ export function PengaturanPoImageUploader({
         onChange={handleImageChange}
       />
 
-      <div className="flex flex-col items-center gap-3">
+      <div className="flex flex-col items-center gap-2.5">
         <button
           type="button"
           disabled={isScanning}
           onClick={() => imgInputRef.current?.click()}
-          className="inline-flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-full border border-purple-400/80 dark:border-purple-500/50 bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 hover:brightness-110 text-white text-sm font-extrabold shadow-sm cursor-pointer transition-all disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-60"
         >
           <ImagePlus className="w-4 h-4 shrink-0" />
           <span>
@@ -1965,16 +2000,16 @@ export function PengaturanPoImageUploader({
 
       {(isScanning || ocrStatus) && (
         <div
-          className={`rounded-2xl border p-3.5 space-y-2 text-center ${
+          className={`rounded-xl border p-3 space-y-2 text-center ${
             isError
               ? 'bg-red-50/90 dark:bg-red-950/30 border-red-200 dark:border-red-800/60'
-              : 'bg-white dark:bg-[#1A1417] border-slate-200 dark:border-[#3A2E35]'
+              : 'bg-white dark:bg-[#171316] border-slate-200 dark:border-white/10'
           }`}
         >
           {isScanning && (
-            <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
               <div
-                className="h-full bg-gradient-to-r from-pink-500 to-purple-600 transition-all duration-200"
+                className="h-full bg-pink-600 transition-all duration-200"
                 style={{ width: `${ocrProgress}%` }}
               />
             </div>
@@ -1982,7 +2017,7 @@ export function PengaturanPoImageUploader({
 
           {ocrStatus && (
             <div
-              className={`text-xs sm:text-sm font-bold ${
+              className={`text-xs font-semibold ${
                 isError
                   ? 'text-red-700 dark:text-red-300'
                   : 'text-slate-700 dark:text-slate-200'
@@ -2009,6 +2044,8 @@ export function PengaturanPoImageUploader({
   );
 }
 
+type ArrivalQuickStatus = 'ALL' | 'PENDING' | 'DONE';
+
 export function KedatanganView({
   items,
   onChangeItems,
@@ -2020,15 +2057,29 @@ export function KedatanganView({
 }) {
   const inlineImgInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [hideDone, setHideDone] = useState<boolean>(false);
+  const [statusFilter, setStatusFilter] = useState<ArrivalQuickStatus>('ALL');
   const [search, setSearch] = useState<string>('');
-  const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
 
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [ocrStatus, setOcrStatus] = useState<string>('');
   const [ocrProgress, setOcrProgress] = useState<number>(0);
   const [isError, setIsError] = useState<boolean>(false);
   const [reviewRows, setReviewRows] = useState<EditableReviewRow[]>([]);
+
+  // Quick manual add drawer
+  const [showQuickAdd, setShowQuickAdd] = useState<boolean>(false);
+  const [quickAddDraft, setQuickAddDraft] = useState<{
+    name: string;
+    sup: string;
+    qtyText: string;
+    dtDisplay: string;
+  }>(() => ({
+    name: '',
+    sup: '',
+    qtyText: '',
+    dtDisplay: isoToDdMmYyyy(getTodayIso()),
+  }));
+  const [quickAddError, setQuickAddError] = useState<string>('');
 
   const handleInlineImageChange = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -2089,7 +2140,7 @@ export function KedatanganView({
         setReviewRows(builtRows);
         setOcrProgress(100);
         setOcrStatus(
-          `Berhasil membaca ${builtRows.length} barang dari ${parsedDrafts.length} gambar PO. Silakan periksa tabel hasil scan di bawah sebelum disimpan.`
+          `Terbaca ${builtRows.length} barang dari ${parsedDrafts.length} PO. Periksa tabel di bawah lalu klik Simpan Jadwal.`
         );
       } else {
         setIsError(true);
@@ -2131,46 +2182,137 @@ export function KedatanganView({
     if (created.length > 0) {
       onChangeItems([...items, ...created]);
       setReviewRows([]);
-      setOcrStatus(
-        `Berhasil menyimpan ${created.length} barang ke Daftar Kedatangan.`
-      );
+      setOcrStatus(`Tersimpan ${created.length} barang ke jadwal kedatangan.`);
     }
   };
 
-  // Extract distinct months (YYYY-MM) from all arrival items
-  const availableMonths = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const item of items) {
-      if (typeof item.dt === 'string' && item.dt.length >= 7) {
-        const mk = item.dt.slice(0, 7);
-        counts.set(mk, (counts.get(mk) ?? 0) + 1);
-      }
-    }
-    return Array.from(counts.entries())
-      .sort(([m1], [m2]) => m1.localeCompare(m2))
-      .map(([monthKey, count]) => ({
-        monthKey,
-        label: formatMonthKeyLabel(monthKey),
-        count,
-      }));
-  }, [items]);
+  const handleSaveQuickAdd = () => {
+    const cleanName = cleanProductDisplayName(quickAddDraft.name);
+    const cleanSup = cleanSupplierDisplayName(quickAddDraft.sup);
+    const { qty, unit } = parseEditableQtyAndUnit(quickAddDraft.qtyText);
+    const dtIso = parseDdMmYyyyToIso(quickAddDraft.dtDisplay);
 
-  const effectiveSelectedMonth = useMemo(() => {
-    if (selectedMonth === 'ALL') return 'ALL';
-    return availableMonths.some((m) => m.monthKey === selectedMonth)
-      ? selectedMonth
-      : 'ALL';
-  }, [selectedMonth, availableMonths]);
+    if (!cleanName) {
+      setQuickAddError('Isi nama barang terlebih dahulu.');
+      return;
+    }
+    if (!qty || qty <= 0) {
+      setQuickAddError('Isi jumlah Qty (contoh: 1.500 Pcs).');
+      return;
+    }
+    if (!dtIso) {
+      setQuickAddError('Gunakan format tanggal DD/MM/YYYY (contoh: 08/12/2026).');
+      return;
+    }
+
+    const newItem: KedatanganItem = {
+      id: makeKedatanganUid(),
+      po: '',
+      sup: cleanSup || '-',
+      dt: dtIso,
+      name: cleanName,
+      qty,
+      unit,
+      note: '',
+      done: false,
+    };
+
+    onChangeItems([...items, newItem]);
+    setQuickAddDraft((prev) => ({
+      ...prev,
+      name: '',
+      qtyText: '',
+    }));
+    setQuickAddError('');
+    setShowQuickAdd(false);
+  };
+
+  // Summary counts & nearest arrival spotlight
+  const stats = useMemo(() => {
+    let pendingCount = 0;
+    let doneCount = 0;
+    let todayTomorrowPending = 0;
+    let overduePending = 0;
+    const dateStats = new Map<
+      string,
+      { total: number; pending: number; done: number; suppliers: Set<string> }
+    >();
+    const supplierCounts = new Map<string, { total: number; pending: number }>();
+
+    for (const item of items) {
+      const supName = cleanSupplierDisplayName(item.sup) || 'Tanpa Supplier';
+      const rel = getArrivalRelativeDiff(item.dt);
+
+      if (item.done) {
+        doneCount++;
+      } else {
+        pendingCount++;
+        if (rel.diff === 0 || rel.diff === 1) todayTomorrowPending++;
+        if (rel.diff < 0) overduePending++;
+      }
+
+      const dEntry = dateStats.get(item.dt) ?? {
+        total: 0,
+        pending: 0,
+        done: 0,
+        suppliers: new Set<string>(),
+      };
+      dEntry.total++;
+      if (item.done) dEntry.done++;
+      else dEntry.pending++;
+      if (supName !== 'Tanpa Supplier') dEntry.suppliers.add(supName);
+      dateStats.set(item.dt, dEntry);
+
+      const sEntry = supplierCounts.get(supName) ?? { total: 0, pending: 0 };
+      sEntry.total++;
+      if (!item.done) sEntry.pending++;
+      supplierCounts.set(supName, sEntry);
+    }
+
+    const sortedDates = Array.from(dateStats.entries())
+      .sort(([d1], [d2]) => d1.localeCompare(d2))
+      .map(([dt, info]) => ({
+        dt,
+        total: info.total,
+        pending: info.pending,
+        done: info.done,
+        supplierCount: info.suppliers.size,
+        compact: formatArrivalDateCompact(dt),
+        rel: getArrivalRelativeDiff(dt),
+      }));
+
+    const sortedSuppliers = Array.from(supplierCounts.entries())
+      .sort((a, b) => b[1].pending - a[1].pending || b[1].total - a[1].total)
+      .map(([name, info]) => ({
+        name,
+        total: info.total,
+        pending: info.pending,
+      }));
+
+    // Find next active date with pending items (prefer today or upcoming, otherwise earliest pending)
+    const upcomingPendingDate =
+      sortedDates.find((d) => d.pending > 0 && d.rel.diff >= 0) ||
+      sortedDates.find((d) => d.pending > 0) ||
+      null;
+
+    return {
+      total: items.length,
+      pendingCount,
+      doneCount,
+      todayTomorrowPending,
+      overduePending,
+      sortedDates,
+      sortedSuppliers,
+      upcomingPendingDate,
+    };
+  }, [items]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items
       .filter((x) => {
-        if (effectiveSelectedMonth === 'ALL') return true;
-        return x.dt.slice(0, 7) === effectiveSelectedMonth;
-      })
-      .filter((x) => !(hideDone && x.done))
-      .filter((x) => {
+        if (statusFilter === 'PENDING' && x.done) return false;
+        if (statusFilter === 'DONE' && !x.done) return false;
         if (!q) return true;
         return (
           cleanProductDisplayName(x.name).toLowerCase().includes(q) ||
@@ -2179,9 +2321,19 @@ export function KedatanganView({
           isoToDdMmYyyy(x.dt).toLowerCase().includes(q)
         );
       })
-      .sort((a, b) => a.dt.localeCompare(b.dt));
-  }, [items, effectiveSelectedMonth, hideDone, search]);
+      .sort((a, b) => {
+        if (a.dt !== b.dt) return a.dt.localeCompare(b.dt);
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        const supA = cleanSupplierDisplayName(a.sup);
+        const supB = cleanSupplierDisplayName(b.sup);
+        if (supA !== supB) return supA.localeCompare(supB);
+        return cleanProductDisplayName(a.name).localeCompare(
+          cleanProductDisplayName(b.name)
+        );
+      });
+  }, [items, statusFilter, search]);
 
+  // Group by Date, and inside each Date calculate supplier summary so user sees immediately who is delivering what
   const groupedByDate = useMemo(() => {
     const map = new Map<string, KedatanganItem[]>();
     for (const item of filteredItems) {
@@ -2189,7 +2341,27 @@ export function KedatanganView({
       list.push(item);
       map.set(item.dt, list);
     }
-    return Array.from(map.entries()).sort(([d1], [d2]) => d1.localeCompare(d2));
+    return Array.from(map.entries())
+      .sort(([d1], [d2]) => d1.localeCompare(d2))
+      .map(([dt, groupItems]) => {
+        const suppliers = Array.from(
+          new Set(
+            groupItems
+              .map((g) => cleanSupplierDisplayName(g.sup))
+              .filter(Boolean)
+          )
+        );
+        const doneInGroup = groupItems.filter((g) => g.done).length;
+        return {
+          dt,
+          groupItems,
+          suppliers,
+          doneInGroup,
+          pendingInGroup: groupItems.length - doneInGroup,
+          compact: formatArrivalDateCompact(dt),
+          rel: getArrivalRelativeDiff(dt),
+        };
+      });
   }, [filteredItems]);
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -2237,7 +2409,7 @@ export function KedatanganView({
       return;
     }
     if (!dtIso) {
-      setEditError('Format Tanggal Kedatangan gunakan DD/MM/YYYY (contoh: 08/12/2026).');
+      setEditError('Format tanggal gunakan DD/MM/YYYY (contoh: 08/12/2026).');
       return;
     }
 
@@ -2283,8 +2455,11 @@ export function KedatanganView({
     onChangeItems(items.filter((x) => x.id !== id));
   };
 
+  const hasActiveFilter =
+    statusFilter !== 'ALL' || search.trim().length > 0;
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <input
         ref={inlineImgInputRef}
         type="file"
@@ -2294,127 +2469,256 @@ export function KedatanganView({
         onChange={handleInlineImageChange}
       />
 
-      {/* Top Header, Scan PO Button, Month Filter & Search Card */}
-      <div className="rounded-[22px] bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] p-4 sm:p-5 shadow-xs space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-stretch gap-2.5 min-w-0">
-            <span
-              aria-hidden="true"
-              className="w-1.5 sm:w-2 rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
-            />
-            <h2 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white leading-tight">
-              Daftar Kedatangan Barang
-            </h2>
+      {/* 1. Compact Command & Summary Strip */}
+      <section className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-3.5 sm:p-4 shadow-xs space-y-3">
+        {/* Top Row: Title + Quick Summary Metrics + Primary Actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
+                Jadwal Kedatangan Barang
+              </h2>
+              {stats.total > 0 && (
+                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                  · {stats.pendingCount} menunggu · {stats.doneCount} diterima
+                </span>
+              )}
+            </div>
+            {stats.upcomingPendingDate ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                Jadwal terdekat:{' '}
+                <strong className="text-slate-800 dark:text-slate-200">
+                  {stats.upcomingPendingDate.compact.fullText} (
+                  {stats.upcomingPendingDate.rel.label})
+                </strong>{' '}
+                · {stats.upcomingPendingDate.pending} barang belum diterima
+              </p>
+            ) : stats.total > 0 ? (
+              <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">
+                Semua jadwal kedatangan ({stats.total} barang) sudah diterima.
+              </p>
+            ) : (
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Scan foto Purchase Order (PO) atau catat jadwal barang datang.
+              </p>
+            )}
           </div>
 
-          <button
-            type="button"
-            disabled={isScanning}
-            onClick={() => inlineImgInputRef.current?.click()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 hover:brightness-110 text-white text-xs sm:text-sm font-extrabold shadow-xs cursor-pointer transition-all disabled:opacity-60"
-          >
-            <ImagePlus className="w-4 h-4 shrink-0" />
-            <span>
-              {isScanning ? 'Sedang Membaca PO...' : 'Scan Gambar PO'}
-            </span>
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowQuickAdd((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                showQuickAdd
+                  ? 'border-pink-500 bg-pink-50 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300'
+                  : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:border-pink-400'
+              }`}
+            >
+              <Plus className="w-3.5 h-3.5 shrink-0" />
+              <span>Input Manual</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isScanning}
+              onClick={() => inlineImgInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
+            >
+              <ImagePlus className="w-3.5 h-3.5 shrink-0" />
+              <span>{isScanning ? 'Membaca PO...' : 'Scan Foto PO'}</span>
+            </button>
+          </div>
         </div>
 
+        {/* OCR Progress / Status Banner */}
         {(isScanning || ocrStatus) && (
           <div
-            className={`rounded-xl border p-3 space-y-2 ${
+            className={`rounded-xl border px-3 py-2.5 space-y-1.5 ${
               isError
                 ? 'bg-red-50/90 dark:bg-red-950/30 border-red-200 dark:border-red-800/60'
-                : 'bg-slate-50 dark:bg-[#130E0B] border-slate-200 dark:border-[#37302A]'
+                : 'bg-slate-50 dark:bg-[#110E10] border-slate-200 dark:border-white/10'
             }`}
           >
             {isScanning && (
-              <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+              <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-pink-500 to-purple-600 transition-all duration-200"
+                  className="h-full bg-pink-600 transition-all duration-200"
                   style={{ width: `${ocrProgress}%` }}
                 />
               </div>
             )}
             {ocrStatus && (
-              <div
-                className={`text-xs sm:text-sm font-bold ${
-                  isError
-                    ? 'text-red-700 dark:text-red-300'
-                    : 'text-slate-700 dark:text-slate-200'
-                }`}
-              >
-                {ocrStatus}
+              <div className="flex items-center justify-between gap-2">
+                <span
+                  className={`text-xs font-semibold ${
+                    isError
+                      ? 'text-red-700 dark:text-red-300'
+                      : 'text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {ocrStatus}
+                </span>
+                {!isScanning && (
+                  <button
+                    type="button"
+                    onClick={() => setOcrStatus('')}
+                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* Filter Bulan (Month Filter Pills) */}
-        {availableMonths.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setSelectedMonth('ALL')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                effectiveSelectedMonth === 'ALL'
-                  ? 'wizzmie-pink-pill text-white shadow-xs'
-                  : 'border border-slate-200 dark:border-[#37302A] bg-slate-50 dark:bg-[#130E0B] text-slate-700 dark:text-slate-200 hover:border-pink-400'
-              }`}
-            >
-              <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-              <span>Semua Bulan ({items.length})</span>
-            </button>
-
-            {availableMonths.map((m) => {
-              const isActive = effectiveSelectedMonth === m.monthKey;
-              return (
-                <button
-                  key={m.monthKey}
-                  type="button"
-                  onClick={() => setSelectedMonth(m.monthKey)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
-                    isActive
-                      ? 'wizzmie-pink-pill text-white shadow-xs'
-                      : 'border border-slate-200 dark:border-[#37302A] bg-slate-50 dark:bg-[#130E0B] text-slate-700 dark:text-slate-200 hover:border-pink-400'
-                  }`}
-                >
-                  <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {m.label} ({m.count})
-                  </span>
-                </button>
-              );
-            })}
+        {/* Quick Manual Add Form (Collapsible, ultra-compact) */}
+        {showQuickAdd && (
+          <div className="rounded-xl bg-slate-50 dark:bg-[#110E10] border border-slate-200/80 dark:border-white/10 p-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                Tambah Jadwal Kedatangan Manual
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowQuickAdd(false);
+                  setQuickAddError('');
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <input
+                type="text"
+                value={quickAddDraft.name}
+                onChange={(e) =>
+                  setQuickAddDraft((p) => ({ ...p, name: e.target.value }))
+                }
+                placeholder="Nama Barang (cth: Bowl 650ml)"
+                className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
+              />
+              <input
+                type="text"
+                value={quickAddDraft.sup}
+                onChange={(e) =>
+                  setQuickAddDraft((p) => ({ ...p, sup: e.target.value }))
+                }
+                placeholder="Supplier (cth: GRAFIK KREATIV)"
+                className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
+              />
+              <input
+                type="text"
+                value={quickAddDraft.qtyText}
+                onChange={(e) =>
+                  setQuickAddDraft((p) => ({ ...p, qtyText: e.target.value }))
+                }
+                placeholder="Qty (cth: 1.500 Pcs)"
+                className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-pink-500"
+              />
+              <input
+                type="date"
+                value={parseDdMmYyyyToIso(quickAddDraft.dtDisplay) || ''}
+                onClick={(e) => {
+                  try {
+                    (e.currentTarget as HTMLInputElement).showPicker?.();
+                  } catch {
+                    // ignore if browser blocks showPicker
+                  }
+                }}
+                onChange={(e) =>
+                  setQuickAddDraft((p) => ({
+                    ...p,
+                    dtDisplay: e.target.value
+                      ? isoToDdMmYyyy(e.target.value)
+                      : '',
+                  }))
+                }
+                className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-semibold font-mono tabular-nums text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:ring-1 focus:ring-pink-500"
+              />
+              <button
+                type="button"
+                onClick={handleSaveQuickAdd}
+                className="sm:col-span-1 px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+              >
+                Simpan
+              </button>
+            </div>
+            {quickAddError && (
+              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                {quickAddError}
+              </p>
+            )}
           </div>
         )}
 
-        {/* Search & Hide Done Filter */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-slate-200/70 dark:border-white/10">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nama barang, supplier, atau tanggal kedatangan..."
-              className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#37302A] bg-slate-50 dark:bg-[#130E0B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500"
-            />
+        {/* Status Filter (Belum Diterima / Sudah Diterima) + Search in One Compact Row */}
+        {stats.total > 0 && (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-white/5">
+            {/* Segmented status filter: only Belum Diterima and Sudah Diterima */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+              {(
+                [
+                  ['PENDING', 'Belum Diterima', stats.pendingCount],
+                  ['DONE', 'Sudah Diterima', stats.doneCount],
+                ] as [ArrivalQuickStatus, string, number][]
+              ).map(([key, label, count]) => {
+                const on = statusFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() =>
+                      setStatusFilter((prev) => (prev === key ? 'ALL' : key))
+                    }
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                      on
+                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
+                        : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {label}{' '}
+                    <span className="opacity-70 font-mono tabular-nums ml-0.5">
+                      ({count})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Search input */}
+            <div className="flex items-center gap-2 flex-1 sm:max-w-xs">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari barang atau supplier..."
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#110E10] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
+                />
+              </div>
+
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setSearch('');
+                  }}
+                  className="px-2 py-1.5 text-[11px] font-bold text-pink-600 dark:text-pink-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
           </div>
+        )}
+      </section>
 
-          <label className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer select-none shrink-0">
-            <input
-              type="checkbox"
-              checked={hideDone}
-              onChange={(e) => setHideDone(e.target.checked)}
-              className="w-4 h-4 rounded accent-pink-600 cursor-pointer"
-            />
-            <span>Sembunyikan yang sudah diterima</span>
-          </label>
-        </div>
-      </div>
-
-      {/* Interactive 4-Column Review Table before saving */}
+      {/* 2. Interactive 4-Column Review Table before saving OCR scan */}
       {reviewRows.length > 0 && (
         <PoScanReviewTable
           rows={reviewRows}
@@ -2427,89 +2731,142 @@ export function KedatanganView({
         />
       )}
 
-      {/* Daftar Kedatangan Grouped by Arrival Date */}
-      {groupedByDate.length === 0 ? (
-        <div className="rounded-[22px] bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] p-8 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-pink-500/10 border border-pink-500/20 text-pink-600 dark:text-pink-400 flex items-center justify-center mx-auto">
-            <Package className="w-6 h-6" />
+      {/* 3. High-Density Arrival Schedule Manifest */}
+      {items.length === 0 ? (
+        <div className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-6 sm:p-8 text-center space-y-3">
+          <div className="w-10 h-10 rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 flex items-center justify-center mx-auto">
+            <Package className="w-5 h-5" />
           </div>
           <div className="space-y-1">
-            <div className="text-base font-extrabold text-slate-900 dark:text-white">
-              Belum Ada Data Barang Kedatangan
-            </div>
-            <p className="text-xs sm:text-sm text-slate-500 dark:text-[#96ACC0] max-w-md mx-auto">
-              Klik tombol <strong>Scan Gambar PO</strong> di atas atau upload melalui menu <strong>Pengaturan</strong>.
+            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+              Belum Ada Jadwal Kedatangan Barang
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              Upload atau scan foto dokumen Purchase Order (PO) untuk melihat kapan barang datang, dari supplier mana, dan berapa jumlahnya.
             </p>
           </div>
-          <div className="pt-1 flex flex-wrap items-center justify-center gap-2.5">
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               onClick={() => inlineImgInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 text-white text-xs sm:text-sm font-extrabold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
             >
               <ImagePlus className="w-3.5 h-3.5" />
-              <span>Scan Gambar PO Sekarang</span>
+              <span>Scan Foto PO Sekarang</span>
             </button>
             <button
               type="button"
-              onClick={onGoToPengaturan}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs sm:text-sm font-extrabold cursor-pointer"
+              onClick={() => setShowQuickAdd(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Buka Menu Pengaturan</span>
+              <Plus className="w-3.5 h-3.5" />
+              <span>Input Manual</span>
             </button>
           </div>
         </div>
+      ) : groupedByDate.length === 0 ? (
+        <div className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-6 text-center space-y-2">
+          <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
+            Tidak ada jadwal kedatangan yang cocok dengan filter
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('ALL');
+              setSearch('');
+            }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+          >
+            Tampilkan Semua Jadwal ({items.length})
+          </button>
+        </div>
       ) : (
-        <div className="space-y-4">
-          {groupedByDate.map(([dt, groupItems]) => {
-            const tag = getArrivalDayTag(dt);
+        <div className="space-y-3">
+          {groupedByDate.map((group) => {
+            const { dt, groupItems, suppliers, doneInGroup, compact, rel } =
+              group;
             const allInDateDone =
-              groupItems.length > 0 && groupItems.every((g) => g.done);
+              groupItems.length > 0 && doneInGroup === groupItems.length;
+
             return (
-              <div
+              <section
                 key={dt}
-                className="rounded-[22px] bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] overflow-hidden shadow-xs"
+                className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 overflow-hidden shadow-xs"
               >
-                {/* Date Group Header */}
-                <div className="px-4 py-3 sm:px-5 bg-slate-50/90 dark:bg-white/[0.03] border-b border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CalendarDays className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0" />
-                    <span className="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">
-                      Tanggal Kedatangan: {formatArrivalDateFull(dt)} ({isoToDdMmYyyy(dt)})
-                    </span>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${tag.className}`}
+                {/* Compact Date Section Header */}
+                <div className="px-3.5 py-2.5 sm:px-4 bg-slate-50/90 dark:bg-white/[0.03] border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {/* Calendar Badge */}
+                    <div
+                      className={`w-9 h-9 rounded-lg flex flex-col items-center justify-center leading-none shrink-0 border ${
+                        allInDateDone
+                          ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
+                          : rel.tone === 'today' || rel.tone === 'tomorrow'
+                          ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300'
+                          : rel.tone === 'overdue'
+                          ? 'bg-red-50 dark:bg-red-500/15 border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300'
+                          : 'bg-white dark:bg-[#110E10] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200'
+                      }`}
                     >
-                      {tag.label}
-                    </span>
+                      <span className="text-[9px] font-bold uppercase">
+                        {compact.monthShort}
+                      </span>
+                      <span className="text-xs font-black tabular-nums mt-0.5">
+                        {compact.dayNum}
+                      </span>
+                    </div>
+
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                          {compact.fullText}
+                        </h3>
+                        <span
+                          className={`text-[11px] font-bold ${
+                            allInDateDone
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : rel.tone === 'today' || rel.tone === 'tomorrow'
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : rel.tone === 'overdue'
+                              ? 'text-red-600 dark:text-red-400'
+                              : 'text-pink-600 dark:text-pink-400'
+                          }`}
+                        >
+                          · {allInDateDone ? 'Selesai Diterima' : rel.label}
+                        </span>
+                      </div>
+                      {suppliers.length > 0 && (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {suppliers.join(', ')}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Right side of Date Group Header: Checkbox + "Semua" + Jumlah barang */}
-                  <div className="flex items-center gap-3">
-                    <label className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-extrabold text-slate-800 dark:text-white cursor-pointer select-none">
-                      <input
-                        type="checkbox"
-                        checked={allInDateDone}
-                        onChange={(e) =>
-                          handleToggleDateGroupDone(
-                            groupItems,
-                            e.target.checked
-                          )
-                        }
-                        className="w-4 h-4 sm:w-5 sm:h-5 rounded accent-emerald-600 cursor-pointer shrink-0"
-                        title="Centang semua barang di tanggal ini"
-                      />
-                      <span>Semua</span>
-                    </label>
-                    <span className="text-xs font-bold text-slate-500 dark:text-[#96ACC0]">
-                      ({groupItems.length} barang)
+                  {/* Right: Check All + Counter */}
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
+                      {doneInGroup}/{groupItems.length} diterima
                     </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleToggleDateGroupDone(groupItems, !allInDateDone)
+                      }
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
+                        allInDateDone
+                          ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#110E10] text-slate-700 dark:text-slate-200 hover:border-emerald-400'
+                      }`}
+                    >
+                      <Check className="w-3 h-3" />
+                      <span>{allInDateDone ? 'Diterima Semua' : 'Terima Semua'}</span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Items in this Date — strictly displaying ONLY Nama Barang, Supplier, Qty + Unit (plus inline Edit & Delete) */}
-                <div className="divide-y divide-slate-200/80 dark:divide-white/10">
+                {/* High-Density Items Table/List */}
+                <div className="divide-y divide-slate-100 dark:divide-white/5">
                   {groupItems.map((x) => {
                     const displayName = cleanProductDisplayName(x.name);
                     const displaySup = cleanSupplierDisplayName(x.sup);
@@ -2520,25 +2877,11 @@ export function KedatanganView({
                       return (
                         <div
                           key={x.id}
-                          className="p-3.5 sm:px-5 sm:py-4 bg-purple-50/40 dark:bg-purple-950/20 space-y-3"
+                          className="p-3 sm:px-4 bg-pink-50/40 dark:bg-pink-950/15 space-y-2"
                         >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-extrabold uppercase tracking-wider text-purple-700 dark:text-purple-300">
-                              Edit Data Barang Kedatangan
-                            </span>
-                            <button
-                              type="button"
-                              onClick={handleCancelEditItem}
-                              className="p-1 rounded-lg text-slate-500 hover:bg-slate-200/60 dark:hover:bg-white/10 cursor-pointer"
-                              title="Tutup edit"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-
-                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                            <div>
-                              <label className="block text-[11px] font-extrabold text-slate-600 dark:text-[#96ACC0] mb-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                            <div className="sm:col-span-4">
+                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
                                 Nama Barang
                               </label>
                               <input
@@ -2550,13 +2893,13 @@ export function KedatanganView({
                                     name: e.target.value,
                                   }))
                                 }
-                                placeholder="Contoh: Tas Spunbond Besar"
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#130E0B] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                placeholder="Nama barang"
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
                               />
                             </div>
 
-                            <div>
-                              <label className="block text-[11px] font-extrabold text-slate-600 dark:text-[#96ACC0] mb-1">
+                            <div className="sm:col-span-3">
+                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
                                 Supplier
                               </label>
                               <input
@@ -2568,13 +2911,13 @@ export function KedatanganView({
                                     sup: e.target.value,
                                   }))
                                 }
-                                placeholder="Contoh: PT JACK SOLUSI NUTRINDO"
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#130E0B] text-xs sm:text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                placeholder="Supplier"
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
                               />
                             </div>
 
-                            <div>
-                              <label className="block text-[11px] font-extrabold text-slate-600 dark:text-[#96ACC0] mb-1">
+                            <div className="sm:col-span-2">
+                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
                                 Qty & Satuan
                               </label>
                               <input
@@ -2586,55 +2929,66 @@ export function KedatanganView({
                                     qtyText: e.target.value,
                                   }))
                                 }
-                                placeholder="Contoh: 1.800 Pcs"
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#130E0B] text-xs sm:text-sm font-extrabold font-mono text-[#15803D] dark:text-[#22C55E] focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                placeholder="1.800 Pcs"
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-pink-500"
                               />
                             </div>
 
-                            <div>
-                              <label className="block text-[11px] font-extrabold text-slate-600 dark:text-[#96ACC0] mb-1">
+                            <div className="sm:col-span-3">
+                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
                                 Tanggal Kedatangan
                               </label>
-                              <input
-                                type="text"
-                                value={editDraft.dtDisplay}
-                                onChange={(e) =>
-                                  setEditDraft((prev) => ({
-                                    ...prev,
-                                    dtDisplay: e.target.value,
-                                  }))
-                                }
-                                placeholder="DD/MM/YYYY"
-                                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#130E0B] text-xs sm:text-sm font-bold font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-                              />
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="date"
+                                  value={
+                                    parseDdMmYyyyToIso(editDraft.dtDisplay) || ''
+                                  }
+                                  onClick={(e) => {
+                                    try {
+                                      (
+                                        e.currentTarget as HTMLInputElement
+                                      ).showPicker?.();
+                                    } catch {
+                                      // ignore if browser blocks showPicker
+                                    }
+                                  }}
+                                  onChange={(e) =>
+                                    setEditDraft((prev) => ({
+                                      ...prev,
+                                      dtDisplay: e.target.value
+                                        ? isoToDdMmYyyy(e.target.value)
+                                        : '',
+                                    }))
+                                  }
+                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-semibold font-mono tabular-nums text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:ring-1 focus:ring-pink-500"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveEditItem(x.id)}
+                                  className="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer shrink-0"
+                                  title="Simpan"
+                                >
+                                  Simpan
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={handleCancelEditItem}
+                                  className="p-1.5 rounded-lg border border-slate-300 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer shrink-0"
+                                  title="Batal"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </div>
                           </div>
 
                           {editError && (
-                            <div className="flex items-center gap-1.5 text-xs font-bold text-red-600 dark:text-red-400">
-                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                            <div className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
                               <span>{editError}</span>
                             </div>
                           )}
-
-                          <div className="flex items-center justify-end gap-2 pt-1">
-                            <button
-                              type="button"
-                              onClick={handleCancelEditItem}
-                              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#1A1417] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                              <span>Batal</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleSaveEditItem(x.id)}
-                              className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 text-white text-xs font-extrabold shadow-xs hover:brightness-110 cursor-pointer"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Simpan Perubahan</span>
-                            </button>
-                          </div>
                         </div>
                       );
                     }
@@ -2642,29 +2996,34 @@ export function KedatanganView({
                     return (
                       <div
                         key={x.id}
-                        className={`p-3.5 sm:px-5 sm:py-4 flex items-start justify-between gap-2.5 sm:gap-4 transition-colors ${
+                        className={`px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-2.5 transition-colors ${
                           x.done
-                            ? 'bg-slate-50/60 dark:bg-white/[0.01]'
-                            : 'hover:bg-slate-50/40 dark:hover:bg-white/[0.02]'
+                            ? 'bg-slate-50/50 dark:bg-white/[0.01]'
+                            : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
                         }`}
                       >
-                        {/* Left: Checkbox + Nama Barang (atas) + Supplier (bawah) */}
-                        <div className="flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1">
-                          <input
-                            type="checkbox"
-                            checked={x.done}
-                            onChange={() => handleToggleDone(x.id)}
-                            className="mt-1 w-4 h-4 sm:w-5 sm:h-5 rounded accent-emerald-600 cursor-pointer shrink-0"
-                            title="Tandai sudah diterima"
-                          />
-                          <span
-                            aria-hidden="true"
-                            className="w-1.5 sm:w-2 self-stretch rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        {/* Left: Check button + Product Name + Inline Supplier */}
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleDone(x.id)}
+                            aria-label="Tandai diterima"
+                            className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+                              x.done
+                                ? 'bg-emerald-600 border-emerald-600 text-white'
+                                : 'border-slate-300 dark:border-white/25 bg-white dark:bg-[#110E10] hover:border-emerald-500'
+                            }`}
+                          >
+                            {x.done && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                          </button>
+
+                          <div
+                            onClick={() => handleToggleDone(x.id)}
+                            className="min-w-0 flex-1 cursor-pointer select-none"
+                          >
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                               <span
-                                className={`font-extrabold text-[13.5px] sm:text-lg leading-snug break-words ${
+                                className={`text-xs sm:text-sm font-bold leading-snug break-words ${
                                   x.done
                                     ? 'line-through text-slate-400 dark:text-slate-500'
                                     : 'text-slate-900 dark:text-white'
@@ -2672,61 +3031,50 @@ export function KedatanganView({
                               >
                                 {displayName}
                               </span>
-                              {x.done && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-500/15 text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300">
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  Diterima
+                              {displaySup && (
+                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+                                  · {displaySup}
                                 </span>
                               )}
-                            </div>
-
-                            {/* Info Supplier di bawah Nama Barang */}
-                            <div className="mt-1 flex items-start gap-1.5 text-[11.5px] sm:text-sm font-semibold text-slate-600 dark:text-[#96ACC0] leading-snug">
-                              <Truck className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0 mt-0.5" />
-                              <span className="break-words">
-                                Supplier: {displaySup || '-'}
-                              </span>
                             </div>
                           </div>
                         </div>
 
-                        {/* Right side: Qty + Unit + Edit + Delete */}
-                        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-                          <div className="text-right mr-1">
-                            <div
-                              className={`font-extrabold text-[13.5px] sm:text-lg font-mono tabular-nums whitespace-nowrap leading-snug ${
-                                x.done
-                                  ? 'line-through text-slate-400 dark:text-slate-500'
-                                  : 'text-[#15803D] dark:text-[#22C55E]'
-                              }`}
-                            >
-                              {formatQtyNum(x.qty)} {displayUnit}
-                            </div>
-                          </div>
+                        {/* Right: Qty + Edit + Delete */}
+                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                          <span
+                            className={`font-mono font-extrabold text-xs sm:text-sm tabular-nums whitespace-nowrap mr-1 ${
+                              x.done
+                                ? 'line-through text-slate-400 dark:text-slate-500'
+                                : 'text-emerald-700 dark:text-emerald-400'
+                            }`}
+                          >
+                            {formatQtyNum(x.qty)} {displayUnit}
+                          </span>
 
                           <button
                             type="button"
                             onClick={() => handleStartEditItem(x)}
-                            className="p-1.5 rounded-xl text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/30 cursor-pointer shrink-0"
-                            title="Edit barang ini"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
+                            title="Edit barang"
                           >
-                            <Pencil className="w-4 h-4" />
+                            <Pencil className="w-3.5 h-3.5" />
                           </button>
 
                           <button
                             type="button"
                             onClick={() => handleDeleteItem(x.id)}
-                            className="p-1.5 rounded-xl text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer shrink-0"
-                            title="Hapus barang ini"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
+                            title="Hapus barang"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
                     );
                   })}
                 </div>
-              </div>
+              </section>
             );
           })}
         </div>
@@ -2734,3 +3082,4 @@ export function KedatanganView({
     </div>
   );
 }
+
