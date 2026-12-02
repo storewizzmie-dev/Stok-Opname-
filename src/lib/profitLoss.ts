@@ -64,7 +64,24 @@ function normalizeDesc(s: string): string {
 function toNumber(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
   if (typeof v === 'string' && v.trim() !== '') {
-    const cleaned = v.trim().replace(/,/g, '');
+    let cleaned = v.trim().replace(/\s+/g, '');
+    const hasComma = cleaned.includes(',');
+    const hasDot = cleaned.includes('.');
+    if (hasComma && hasDot) {
+      if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+        cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+      } else {
+        cleaned = cleaned.replace(/,/g, '');
+      }
+    } else if (hasComma) {
+      if (/^-?\d{1,3}(,\d{3})+$/.test(cleaned)) {
+        cleaned = cleaned.replace(/,/g, '');
+      } else {
+        cleaned = cleaned.replace(/,/g, '.');
+      }
+    } else if (hasDot && /^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+      cleaned = cleaned.replace(/\./g, '');
+    }
     const n = Number(cleaned);
     if (Number.isFinite(n)) return n;
   }
@@ -80,9 +97,9 @@ export function formatPercentId(pct: number): string {
 }
 
 export function formatSignedRupiah(amount: number): string {
-  const rounded = Math.round(amount);
-  const formatted = formatRupiah(Math.abs(rounded));
-  if (rounded < 0) return `- ${formatted}`;
+  if (!Number.isFinite(amount)) return 'Rp 0';
+  const formatted = formatRupiah(Math.abs(amount));
+  if (amount < -1e-9) return `- ${formatted}`;
   return formatted;
 }
 
@@ -614,8 +631,20 @@ export function sanitizePnlDataset(raw: unknown): PnlDataset {
     ) {
       continue;
     }
-    const rows = rep.rows.filter(isValidPnlRow);
-    if (!rows.length) continue;
+    const validRows = rep.rows.filter(isValidPnlRow);
+    if (!validRows.length) continue;
+    const netSalesAnchor = validRows.find(
+      (r) => normalizeDesc(r.description) === 'net sales'
+    );
+    const exactNetSales =
+      netSalesAnchor && Number.isFinite(netSalesAnchor.value)
+        ? netSalesAnchor.value
+        : (rep.netSales as number);
+    const rows: PnlRow[] = validRows.map((r) => ({
+      ...r,
+      percentToNetSales:
+        Math.abs(exactNetSales) > 1e-9 ? (r.value / exactNetSales) * 100 : 0,
+    }));
 
     const rawMonthKey =
       typeof rep.monthKey === 'string' && /^\d{4}-\d{2}$/.test(rep.monthKey)
@@ -632,6 +661,16 @@ export function sanitizePnlDataset(raw: unknown): PnlDataset {
         ? rep.periodEnd
         : `${rawMonthKey}-28`;
     const monthKey = periodStart.slice(0, 7);
+    const findRowVal = (target: string, startsWith = false, fallback = 0): number => {
+      const t = normalizeDesc(target);
+      const found = rows.find((r) =>
+        startsWith
+          ? normalizeDesc(r.description).startsWith(t)
+          : normalizeDesc(r.description) === t
+      );
+      return found && Number.isFinite(found.value) ? found.value : fallback;
+    };
+
     const candidate: PnlMonthReport = {
       id: monthKey,
       monthKey,
@@ -646,15 +685,42 @@ export function sanitizePnlDataset(raw: unknown): PnlDataset {
               .trim()
           : '',
       fileName: typeof rep.fileName === 'string' ? rep.fileName : undefined,
-      netSales: rep.netSales,
-      totalSales: typeof rep.totalSales === 'number' ? rep.totalSales : rep.netSales,
-      totalDiscount: typeof rep.totalDiscount === 'number' ? rep.totalDiscount : 0,
-      totalCogs: typeof rep.totalCogs === 'number' ? rep.totalCogs : 0,
-      grossProfit: typeof rep.grossProfit === 'number' ? rep.grossProfit : 0,
-      totalOpex: typeof rep.totalOpex === 'number' ? rep.totalOpex : 0,
-      operationalProfit:
-        typeof rep.operationalProfit === 'number' ? rep.operationalProfit : 0,
-      netProfit: typeof rep.netProfit === 'number' ? rep.netProfit : 0,
+      netSales: exactNetSales,
+      totalSales: findRowVal(
+        'total sales',
+        false,
+        typeof rep.totalSales === 'number' ? rep.totalSales : exactNetSales
+      ),
+      totalDiscount: findRowVal(
+        'total discount',
+        false,
+        typeof rep.totalDiscount === 'number' ? rep.totalDiscount : 0
+      ),
+      totalCogs: findRowVal(
+        'total cost of goods sold',
+        false,
+        typeof rep.totalCogs === 'number' ? rep.totalCogs : 0
+      ),
+      grossProfit: findRowVal(
+        'gross profit',
+        false,
+        typeof rep.grossProfit === 'number' ? rep.grossProfit : 0
+      ),
+      totalOpex: findRowVal(
+        'total operational expense',
+        false,
+        typeof rep.totalOpex === 'number' ? rep.totalOpex : 0
+      ),
+      operationalProfit: findRowVal(
+        'operational profit',
+        true,
+        typeof rep.operationalProfit === 'number' ? rep.operationalProfit : 0
+      ),
+      netProfit: findRowVal(
+        'net profit',
+        true,
+        typeof rep.netProfit === 'number' ? rep.netProfit : 0
+      ),
       rows,
       updatedAt:
         typeof rep.updatedAt === 'string' ? rep.updatedAt : new Date().toISOString(),

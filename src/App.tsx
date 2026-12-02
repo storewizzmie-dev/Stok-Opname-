@@ -2548,7 +2548,7 @@ export default function App() {
                                 style={{ background: conicGradientStr }}
                               >
                                 <div className="w-21 h-21 sm:w-24 sm:h-24 rounded-full bg-white dark:bg-[#18130F] flex flex-col items-center justify-center text-center px-1.5 shadow-xs">
-                                  <span className="text-xs sm:text-sm font-black font-mono text-rose-600 dark:text-rose-400 tabular-nums leading-tight">
+                                  <span className="text-[10px] sm:text-xs font-black font-mono text-rose-600 dark:text-rose-400 tabular-nums leading-tight break-words">
                                     -{formatCompactRupiah(summary.totalNeg)}
                                   </span>
                                   <span className="text-[9px] font-semibold text-[#924D32] dark:text-[#BEB6AC] mt-0.5">

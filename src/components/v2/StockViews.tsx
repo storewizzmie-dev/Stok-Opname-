@@ -12,10 +12,10 @@ import {
 import { Sheet } from './Sheet';
 
 /* ---------- helpers ---------- */
-const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
+const sign = (v: number) => (v < -1e-9 ? '−' : v > 1e-9 ? '+' : '');
 const rp = (v: number) => `${sign(v)}${formatCompactRupiah(Math.abs(v))}`;
 const rpFull = (v: number) => `${sign(v)}${formatRupiah(Math.abs(v))}`;
-const tone = (v: number, q = 0) => (v < -0.5 || q < -1e-9 ? 'neg' : v > 0.5 || q > 1e-9 ? 'pos' : 'zero');
+const tone = (v: number, q = 0) => (v < -1e-9 || q < -1e-9 ? 'neg' : v > 1e-9 || q > 1e-9 ? 'pos' : 'zero');
 const dayNum = (d: string) => Number(d.slice(8));
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const dow = (d: string) => DOW[new Date(`${d}T00:00:00`).getDay()] ?? '';
@@ -29,13 +29,19 @@ function useCountUp(value: number, ms = 700) {
   useEffect(() => {
     const start = performance.now();
     const a = from.current;
+    const isWhole = Math.abs(value - Math.round(value)) < 1e-4 && Math.abs(a - Math.round(a)) < 1e-4;
     let raf = 0;
     const step = (t: number) => {
       const k = Math.min(1, (t - start) / ms);
+      if (k >= 1) {
+        setV(value);
+        from.current = value;
+        return;
+      }
       const e = 1 - Math.pow(1 - k, 3);
-      setV(a + (value - a) * e);
-      if (k < 1) raf = requestAnimationFrame(step);
-      else from.current = value;
+      const next = a + (value - a) * e;
+      setV(isWhole ? Math.round(next) : next);
+      raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
@@ -223,7 +229,9 @@ function DateTape(p: StockViewProps & { maxNeg: number; monthPickerOnly?: boolea
 /* ---------- Summary ticket ---------- */
 function SummaryTicket({ s, label, extra }: { s: SummaryResult; label: string; extra?: ReactNode }) {
   const net = useCountUp(s.netTotal);
-  const accuracy = s.totalRowsCount ? Math.round((s.totalPasRowsCount / s.totalRowsCount) * 100) : 0;
+  const accuracy = s.totalRowsCount
+    ? Number(((s.totalPasRowsCount / s.totalRowsCount) * 100).toFixed(2)).toLocaleString('id-ID')
+    : '0';
   const tot = Math.abs(s.totalNeg) + s.totalPos || 1;
   const negPct = (Math.abs(s.totalNeg) / tot) * 100;
   return (

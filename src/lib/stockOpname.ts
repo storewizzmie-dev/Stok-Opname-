@@ -1029,39 +1029,23 @@ export function formatDateRangeFullLabel(start: string, end: string): string {
 }
 
 export function formatShortRupiahTag(amount: number): string {
-  const abs = Math.abs(Math.round(amount));
-  if (abs >= 1_000_000) {
-    return `${(abs / 1_000_000).toLocaleString('id-ID', {
-      maximumFractionDigits: 1,
-    })} Jt`;
-  }
-  if (abs >= 1_000) {
-    return `${(abs / 1_000).toLocaleString('id-ID', {
-      maximumFractionDigits: 1,
-    })} Rb`;
-  }
+  const abs = Math.trunc(Math.abs(amount));
+  if (abs >= 1_000_000) return ' Jt';
+  if (abs >= 1_000) return ' Rb';
   return '';
 }
 
-export function formatRupiah(amount: number, _includeShort = true): string {
-  const absRounded = Math.abs(Math.round(amount));
-  const base = `Rp ${absRounded.toLocaleString('id-ID')}`;
-  if (absRounded >= 1_000_000) return `${base} Jt`;
-  if (absRounded >= 1_000) return `${base} Rb`;
-  return base;
+export function formatRupiah(amount: number, includeShort = true): string {
+  if (!Number.isFinite(amount)) return 'Rp 0';
+  const abs = Math.trunc(Math.abs(amount));
+  const base = `Rp ${abs.toLocaleString('id-ID', {
+    maximumFractionDigits: 0,
+  })}`;
+  return includeShort ? `${base}${formatShortRupiahTag(abs)}` : base;
 }
 
 export function formatCompactRupiah(amount: number): string {
-  const abs = Math.abs(Math.round(amount));
-  if (abs >= 1_000_000) {
-    return `${(abs / 1_000_000).toLocaleString('id-ID', {
-      maximumFractionDigits: 1,
-    })} Jt`;
-  }
-  if (abs >= 1_000) {
-    return `${Math.round(abs / 1_000).toLocaleString('id-ID')} Rb`;
-  }
-  return abs.toLocaleString('id-ID');
+  return formatRupiah(amount, true);
 }
 
 export function formatQty(qty: number): string {
@@ -1693,7 +1677,7 @@ export function getConvertedRows(rows: StockRow[]): StockRow[] {
 
 function parseCellNumber(val: unknown): number {
   if (typeof val === 'number' && Number.isFinite(val)) {
-    return Math.round(val * 1e4) / 1e4;
+    return val;
   }
   if (typeof val === 'string') {
     let cleaned = val.trim().replace(/\s+/g, '');
@@ -1718,7 +1702,7 @@ function parseCellNumber(val: unknown): number {
     }
     const parsed = Number(cleaned);
     if (Number.isFinite(parsed)) {
-      return Math.round(parsed * 1e4) / 1e4;
+      return parsed;
     }
   }
   return 0;
@@ -1832,7 +1816,7 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
       const opStock = cols.opname >= 0 ? parseCellNumber(row[cols.opname]) : 0;
       const diffQty = parseCellNumber(row[cols.diffQty]);
       const valUnit = cols.valUnit >= 0 ? parseCellNumber(row[cols.valUnit]) : 0;
-      const diffVal = Math.round(parseCellNumber(row[cols.diffVal]) * 100) / 100;
+      const diffVal = parseCellNumber(row[cols.diffVal]);
       const info = cols.info >= 0 ? String(row[cols.info] ?? '').trim() : '';
       const category =
         cols.category >= 0 ? String(row[cols.category] ?? '').trim() : '';
