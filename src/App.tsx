@@ -978,6 +978,8 @@ export default function App() {
         if (targetTab === 'harian' || targetTab === 'barang') {
           setNavResetTick((prev) => prev + 1);
           setViewScope(targetTab === 'harian' ? 'month' : 'range');
+        } else if (targetTab === 'kedatangan') {
+          setNavResetTick((prev) => prev + 1);
         }
         setActiveTab(targetTab);
       }
@@ -1026,6 +1028,8 @@ export default function App() {
                   if (item.id === 'harian' || item.id === 'barang') {
                     setNavResetTick((prev) => prev + 1);
                     setViewScope(item.id === 'harian' ? 'month' : 'range');
+                  } else if (item.id === 'kedatangan') {
+                    setNavResetTick((prev) => prev + 1);
                   }
                   setActiveTab(item.id);
                 }}
@@ -2872,6 +2876,7 @@ export default function App() {
           <KedatanganView
             items={kedatanganItems}
             onChangeItems={handleUpdateKedatanganItems}
+            resetKey={navResetTick}
             onGoToPengaturan={() => {
               setActiveTab('pengaturan');
               window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2924,6 +2929,8 @@ export default function App() {
                   if (item.id === 'harian' || item.id === 'barang') {
                     setNavResetTick((prev) => prev + 1);
                     setViewScope(item.id === 'harian' ? 'month' : 'range');
+                  } else if (item.id === 'kedatangan') {
+                    setNavResetTick((prev) => prev + 1);
                   }
                   setActiveTab(item.id);
                 }}

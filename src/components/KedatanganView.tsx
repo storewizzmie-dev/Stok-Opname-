@@ -2044,21 +2044,28 @@ export function PengaturanPoImageUploader({
   );
 }
 
-type ArrivalQuickStatus = 'ALL' | 'PENDING' | 'DONE';
+type ArrivalQuickStatus = 'PENDING' | 'DONE';
 
 export function KedatanganView({
   items,
   onChangeItems,
   onGoToPengaturan,
+  resetKey,
 }: {
   items: KedatanganItem[];
   onChangeItems: (next: KedatanganItem[]) => void;
   onGoToPengaturan: () => void;
+  resetKey?: number;
 }) {
   const inlineImgInputRef = useRef<HTMLInputElement | null>(null);
 
-  const [statusFilter, setStatusFilter] = useState<ArrivalQuickStatus>('ALL');
+  const [statusFilter, setStatusFilter] =
+    useState<ArrivalQuickStatus>('PENDING');
   const [search, setSearch] = useState<string>('');
+
+  useEffect(() => {
+    setStatusFilter('PENDING');
+  }, [resetKey]);
 
   const [isScanning, setIsScanning] = useState<boolean>(false);
   const [ocrStatus, setOcrStatus] = useState<string>('');
@@ -2333,29 +2340,39 @@ export function KedatanganView({
       });
   }, [items, statusFilter, search]);
 
-  // Group by Date, and inside each Date calculate supplier summary so user sees immediately who is delivering what
+  // Group by (Date + Supplier) so different suppliers on the same arrival date are never merged into one card
   const groupedByDate = useMemo(() => {
-    const map = new Map<string, KedatanganItem[]>();
+    const map = new Map<
+      string,
+      { dt: string; supplier: string; groupItems: KedatanganItem[] }
+    >();
     for (const item of filteredItems) {
-      const list = map.get(item.dt) ?? [];
-      list.push(item);
-      map.set(item.dt, list);
+      const supDisplay = cleanSupplierDisplayName(item.sup) || 'Tanpa Supplier';
+      const supKey = supDisplay.toUpperCase();
+      const key = `${item.dt}__${supKey}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.groupItems.push(item);
+      } else {
+        map.set(key, {
+          dt: item.dt,
+          supplier: supDisplay,
+          groupItems: [item],
+        });
+      }
     }
     return Array.from(map.entries())
-      .sort(([d1], [d2]) => d1.localeCompare(d2))
-      .map(([dt, groupItems]) => {
-        const suppliers = Array.from(
-          new Set(
-            groupItems
-              .map((g) => cleanSupplierDisplayName(g.sup))
-              .filter(Boolean)
-          )
-        );
+      .sort(([, a], [, b]) => {
+        if (a.dt !== b.dt) return a.dt.localeCompare(b.dt);
+        return a.supplier.localeCompare(b.supplier);
+      })
+      .map(([groupKey, { dt, supplier, groupItems }]) => {
         const doneInGroup = groupItems.filter((g) => g.done).length;
         return {
+          groupKey,
           dt,
+          supplier,
           groupItems,
-          suppliers,
           doneInGroup,
           pendingInGroup: groupItems.length - doneInGroup,
           compact: formatArrivalDateCompact(dt),
@@ -2455,8 +2472,7 @@ export function KedatanganView({
     onChangeItems(items.filter((x) => x.id !== id));
   };
 
-  const hasActiveFilter =
-    statusFilter !== 'ALL' || search.trim().length > 0;
+  const hasActiveFilter = search.trim().length > 0;
 
   return (
     <div className="space-y-3">
@@ -2670,9 +2686,7 @@ export function KedatanganView({
                   <button
                     key={key}
                     type="button"
-                    onClick={() =>
-                      setStatusFilter((prev) => (prev === key ? 'ALL' : key))
-                    }
+                    onClick={() => setStatusFilter(key)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                       on
                         ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
@@ -2705,7 +2719,6 @@ export function KedatanganView({
                 <button
                   type="button"
                   onClick={() => {
-                    setStatusFilter('ALL');
                     setSearch('');
                   }}
                   className="px-2 py-1.5 text-[11px] font-bold text-pink-600 dark:text-pink-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
@@ -2767,33 +2780,58 @@ export function KedatanganView({
       ) : groupedByDate.length === 0 ? (
         <div className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-6 text-center space-y-2">
           <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
-            Tidak ada jadwal kedatangan yang cocok dengan filter
+            {search.trim().length > 0
+              ? 'Tidak ada jadwal kedatangan yang cocok dengan pencarian'
+              : statusFilter === 'PENDING'
+              ? 'Tidak ada barang yang belum diterima'
+              : 'Belum ada barang yang sudah diterima'}
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setStatusFilter('ALL');
-              setSearch('');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-          >
-            Tampilkan Semua Jadwal ({items.length})
-          </button>
+          {search.trim().length > 0 ? (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+            >
+              Reset Pencarian
+            </button>
+          ) : statusFilter === 'PENDING' && stats.doneCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setStatusFilter('DONE')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+            >
+              Lihat Sudah Diterima ({stats.doneCount})
+            </button>
+          ) : statusFilter === 'DONE' && stats.pendingCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => setStatusFilter('PENDING')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+            >
+              Lihat Belum Diterima ({stats.pendingCount})
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className="space-y-3">
           {groupedByDate.map((group) => {
-            const { dt, groupItems, suppliers, doneInGroup, compact, rel } =
-              group;
+            const {
+              groupKey,
+              groupItems,
+              supplier,
+              doneInGroup,
+              compact,
+              rel,
+            } = group;
             const allInDateDone =
               groupItems.length > 0 && doneInGroup === groupItems.length;
 
             return (
               <section
-                key={dt}
+                key={groupKey}
                 className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 overflow-hidden shadow-xs"
               >
-                {/* Compact Date Section Header */}
+                {/* Compact Date + Single Supplier Section Header */}
                 <div className="px-3.5 py-2.5 sm:px-4 bg-slate-50/90 dark:bg-white/[0.03] border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     {/* Calendar Badge */}
@@ -2819,7 +2857,7 @@ export function KedatanganView({
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                          {compact.fullText}
+                          {supplier}
                         </h3>
                         <span
                           className={`text-[11px] font-bold ${
@@ -2835,11 +2873,9 @@ export function KedatanganView({
                           · {allInDateDone ? 'Selesai Diterima' : rel.label}
                         </span>
                       </div>
-                      {suppliers.length > 0 && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {suppliers.join(', ')}
-                        </div>
-                      )}
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        {compact.fullText}
+                      </div>
                     </div>
                   </div>
 
@@ -2869,7 +2905,6 @@ export function KedatanganView({
                 <div className="divide-y divide-slate-100 dark:divide-white/5">
                   {groupItems.map((x) => {
                     const displayName = cleanProductDisplayName(x.name);
-                    const displaySup = cleanSupplierDisplayName(x.sup);
                     const displayUnit = formatUnitDisplay(x.unit);
                     const isEditing = editingItemId === x.id;
 
@@ -3021,22 +3056,15 @@ export function KedatanganView({
                             onClick={() => handleToggleDone(x.id)}
                             className="min-w-0 flex-1 cursor-pointer select-none"
                           >
-                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                              <span
-                                className={`text-xs sm:text-sm font-bold leading-snug break-words ${
-                                  x.done
-                                    ? 'line-through text-slate-400 dark:text-slate-500'
-                                    : 'text-slate-900 dark:text-white'
-                                }`}
-                              >
-                                {displayName}
-                              </span>
-                              {displaySup && (
-                                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
-                                  · {displaySup}
-                                </span>
-                              )}
-                            </div>
+                            <span
+                              className={`text-xs sm:text-sm font-bold leading-snug break-words ${
+                                x.done
+                                  ? 'line-through text-slate-400 dark:text-slate-500'
+                                  : 'text-slate-900 dark:text-white'
+                              }`}
+                            >
+                              {displayName}
+                            </span>
                           </div>
                         </div>
 
