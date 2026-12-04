@@ -367,6 +367,7 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
         <ul className="s3-ledger">
           {mine.slice().reverse().map((r, i) => {
             const rTone = tone(r.row[6], r.row[4]);
+            const rPack = formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]);
             return (
               <motion.li key={r.date + i} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 12) * 0.03 }}>
                 <button type="button" className="s3-line" onClick={() => onOpenRec(r)}>
@@ -377,8 +378,13 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
                     <small>Sistem {formatQty(r.row[2])} → Fisik {formatQty(r.row[3])} {r.row[1]}</small>
                   </span>
                   <span className="s3-line-val">
-                    <b className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 0.5 ? '−Rp 0' : rp(r.row[6])}</b>
-                    <small className={`s3-t-${rTone}`}>{formatSignedQty(r.row[4])} {r.row[1]}</small>
+                    <b className={`s3-t-${rTone}`}>{formatSignedQty(r.row[4])} {r.row[1]}</b>
+                    <small className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 0.5 ? '−Rp 0' : rp(r.row[6])}</small>
+                    {rPack && (
+                      <small className={`s3-pack ${rTone === 'neg' ? 's3-t-neg font-semibold' : rTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>
+                        {rPack}
+                      </small>
+                    )}
                   </span>
                 </button>
               </motion.li>
@@ -731,14 +737,41 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
 
   const all = Object.values(s.productMap);
   const cats = useMemo(() => [...new Set(all.map((x) => x.category || 'Lainnya'))].sort(), [all]);
-  const items: Item[] = useMemo(() => all.map((ps) => {
-    const totalQty = Object.values(ps.qtyByUnit).reduce((a, b) => a + b, 0);
-    return {
-      key: ps.name, name: ps.name, code: ps.code, cat: ps.category, sub: ps.subcategory, unit: Object.keys(ps.qtyByUnit)[0] ?? '',
-      purposes: ps.purposes, sys: null, fis: null, qty: totalQty, qtyText: formatQtyMap(ps.qtyByUnit, ps.name, true) || '0',
-      packText: `${ps.negDays}× minus · ${ps.posDays}× lebih`, negDays: ps.negDays, posDays: ps.posDays, val: ps.netVal, info: '', so: '',
-    };
-  }), [all]);
+  const items: Item[] = useMemo(() => {
+    const aggMap = new Map<string, { sys: number; fis: number; diffQty: number; unit: string }>();
+    for (const r of recs) {
+      const name = r.row[0];
+      const cur = aggMap.get(name) ?? { sys: 0, fis: 0, diffQty: 0, unit: r.row[1] };
+      cur.sys += r.row[2];
+      cur.fis += r.row[3];
+      cur.diffQty += r.row[4];
+      if (!cur.unit && r.row[1]) cur.unit = r.row[1];
+      aggMap.set(name, cur);
+    }
+    return all.map((ps) => {
+      const fallbackUnit = Object.keys(ps.qtyByUnit)[0] ?? '';
+      const agg = aggMap.get(ps.name);
+      const unit = agg?.unit || fallbackUnit;
+      const diffQty = agg ? agg.diffQty : (ps.qtyByUnit[unit] ?? 0);
+      return {
+        key: ps.name,
+        name: ps.name,
+        code: ps.code,
+        cat: ps.category,
+        sub: ps.subcategory,
+        unit,
+        purposes: ps.purposes,
+        sys: agg ? agg.sys : null,
+        fis: agg ? agg.fis : null,
+        qty: diffQty,
+        qtyText: `${formatSignedQty(diffQty)} ${unit}`.trim(),
+        packText: formatCompactContainerDiff(diffQty, unit, ps.name),
+        val: ps.netVal,
+        info: '',
+        so: '',
+      };
+    });
+  }, [all, recs]);
   const base = items.filter((i) => !cat || (i.cat || 'Lainnya') === cat);
   const counts = {
     neg: base.filter((i) => passF('neg', i.val, i.qty)).length,
@@ -807,7 +840,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
               <ul className="s3-items">
                 {shown.slice(0, limit).map((it, i) => (
                   <div key={it.key} className={desktop && sel?.name === it.name ? 's3-item-on' : ''}>
-                    <ItemLine it={it} i={i} onOpen={() => open(it.name)} />
+                    <ItemLine it={it} i={i} swapValAndQty onOpen={() => open(it.name)} />
                   </div>
                 ))}
               </ul>
