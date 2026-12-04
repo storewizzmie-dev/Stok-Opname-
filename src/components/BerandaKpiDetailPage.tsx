@@ -241,7 +241,8 @@ export function BerandaKpiDetailPage({
   return (
     <div className="space-y-3.5">
       {/* Unified Sticky Top Header & Filter Controls (Stays fixed in position when scrolling on HP & Laptop) */}
-      <div className="sticky top-2 sm:top-3 z-30 rounded-2xl bg-white/95 dark:bg-[#18130F]/95 backdrop-blur-md border border-slate-200/90 dark:border-[#352E28] shadow-md overflow-hidden">
+      <div className="sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 bg-[#FFFDFB] dark:bg-[#120D0A]">
+      <div className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200/90 dark:border-[#352E28] shadow-md overflow-hidden">
         {/* Top Summary & Navigation Row */}
         <div
           className={`p-3 sm:px-4 sm:py-3.5 ${
@@ -467,6 +468,7 @@ export function BerandaKpiDetailPage({
             </div>
           </div>
         )}
+      </div>
       </div>
 
       {/* Isi Halaman: Untuk TOTAL (pageType === 'net') hanya menampilkan Total Angka Lebih, Minus, dan TOTAL tanpa daftar barang */}

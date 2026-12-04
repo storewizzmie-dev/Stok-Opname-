@@ -69,6 +69,12 @@ import {
   BerandaKpiPageType,
 } from './components/BerandaKpiDetailPage';
 import {
+  BagianDetailPage,
+  BerandaPnlDetailPage,
+  BerandaPnlMetricKey,
+  PrioritasDetailPage,
+} from './components/BerandaSubPages';
+import {
   KedatanganItem,
   KedatanganView,
   PengaturanPoImageUploader,
@@ -327,6 +333,23 @@ export default function App() {
     useState<KeperluanGroupId | null>(null);
   const [activeBerandaKpiPage, setActiveBerandaKpiPage] =
     useState<BerandaKpiPageType | null>(null);
+  const [activeBagianPageCategory, setActiveBagianPageCategory] =
+    useState<string | null>(null);
+  const [bagianPageMode, setBagianPageMode] = useState<'neg' | 'pos' | 'all'>(
+    'neg'
+  );
+  const [activePrioritasPageProduct, setActivePrioritasPageProduct] =
+    useState<string | null>(null);
+  const [activeBerandaPnlMetric, setActiveBerandaPnlMetric] =
+    useState<BerandaPnlMetricKey | null>(null);
+
+  const resetBerandaSubPages = () => {
+    setActiveKeperluanPageId(null);
+    setActiveBerandaKpiPage(null);
+    setActiveBagianPageCategory(null);
+    setActivePrioritasPageProduct(null);
+    setActiveBerandaPnlMetric(null);
+  };
   const [selectedCombinedMonths, setSelectedCombinedMonths] = useState<
     string[]
   >([]);
@@ -975,6 +998,9 @@ export default function App() {
         const targetTab = order[n - 1];
         setActiveKeperluanPageId(null);
         setActiveBerandaKpiPage(null);
+        setActiveBagianPageCategory(null);
+        setActivePrioritasPageProduct(null);
+        setActiveBerandaPnlMetric(null);
         if (targetTab === 'harian' || targetTab === 'barang') {
           setNavResetTick((prev) => prev + 1);
           setViewScope(targetTab === 'harian' ? 'month' : 'range');
@@ -988,9 +1014,17 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const hasActiveBerandaSubPage = Boolean(
+    activeBerandaKpiPage ||
+      activeKeperluanPageId ||
+      activeBagianPageCategory ||
+      activePrioritasPageProduct ||
+      activeBerandaPnlMetric
+  );
+
   return (
       <LenisGsapProvider
-      activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}`}
+      activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}-${activeBagianPageCategory ?? 'main'}-${activePrioritasPageProduct ?? 'main'}-${activeBerandaPnlMetric ?? 'main'}`}
     >
       <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-20 md:pb-10 transition-colors">
       {/* Unified Hidden File Input: Stock Opname & Profit Loss Consolidation */}
@@ -1023,8 +1057,7 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => {
-                  setActiveKeperluanPageId(null);
-                  setActiveBerandaKpiPage(null);
+                  resetBerandaSubPages();
                   if (item.id === 'harian' || item.id === 'barang') {
                     setNavResetTick((prev) => prev + 1);
                     setViewScope(item.id === 'harian' ? 'month' : 'range');
@@ -1052,7 +1085,7 @@ export default function App() {
 
       <div className="md:pl-[17.5rem]">
       {/* ===== Command bar ===== */}
-      {!(activeTab === 'beranda' && (activeBerandaKpiPage || activeKeperluanPageId)) && (
+      {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
       <header className="wz-topbar">
         <div className="flex items-center gap-3 min-w-0">
           <span className="md:hidden"><span className="wz-logo">S</span></span>
@@ -1961,7 +1994,26 @@ export default function App() {
 
             return (
               <div className="space-y-4">
-                {!summary ? (
+                {activeBerandaPnlMetric && berandaPnlReport ? (
+                  <BerandaPnlDetailPage
+                    report={berandaPnlReport}
+                    activeMetric={activeBerandaPnlMetric}
+                    onSelectMetric={(metric) => {
+                      setActiveBerandaPnlMetric(metric);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onBackToBeranda={() => {
+                      setActiveBerandaPnlMetric(null);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onOpenFullProfitLoss={(reportId) => {
+                      resetBerandaSubPages();
+                      if (reportId) setSelectedPnlMonth(reportId);
+                      setActiveTab('labarugi');
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                  />
+                ) : !summary ? (
                   <>
                     <EmptyStateCard
                       onUploadClick={() => {
@@ -1976,6 +2028,11 @@ export default function App() {
                       onOpenProfitLoss={(reportId) => {
                         if (reportId) setSelectedPnlMonth(reportId);
                         setActiveTab('labarugi');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onOpenMetricDetail={(metric) => {
+                        resetBerandaSubPages();
+                        setActiveBerandaPnlMetric(metric);
                         window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       onUploadClick={() => {
@@ -2044,6 +2101,69 @@ export default function App() {
                     activeMonth={activeMonth}
                     activeDay={activeDay}
                     activeMonthDates={activeMonthDates}
+                    viewScope={viewScope}
+                  />
+                ) : activeBagianPageCategory ? (
+                  <BagianDetailPage
+                    activeBagian={activeBagianPageCategory}
+                    mode={bagianPageMode}
+                    onChangeMode={setBagianPageMode}
+                    onSelectBagian={(cat) => {
+                      setActiveBagianPageCategory(cat);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onBackToBeranda={() => {
+                      setActiveBagianPageCategory(null);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onOpenProductInCekBarang={(name) => {
+                      resetBerandaSubPages();
+                      handlePickProduct(name);
+                    }}
+                    onOpenDayInHarian={(date) => {
+                      resetBerandaSubPages();
+                      handleOpenDayInHarian(date);
+                    }}
+                    onOpenRangePicker={() => setIsRangePickerOpen(true)}
+                    onChangeViewScope={(scope) => {
+                      setViewScope(scope);
+                      if (scope === 'day') setIsRangePickerOpen(false);
+                    }}
+                    summary={summary}
+                    data={data}
+                    activeMonth={activeMonth}
+                    activeDay={activeDay}
+                    viewScope={viewScope}
+                  />
+                ) : activePrioritasPageProduct ? (
+                  <PrioritasDetailPage
+                    selectedProductName={activePrioritasPageProduct}
+                    mode={rankMode}
+                    onChangeMode={setRankMode}
+                    onSelectProductName={(name) => {
+                      setActivePrioritasPageProduct(name);
+                    }}
+                    onBackToBeranda={() => {
+                      setActivePrioritasPageProduct(null);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onOpenProductInCekBarang={(name) => {
+                      resetBerandaSubPages();
+                      handlePickProduct(name);
+                    }}
+                    onOpenDayInHarian={(date) => {
+                      resetBerandaSubPages();
+                      handleOpenDayInHarian(date);
+                    }}
+                    onOpenRangePicker={() => setIsRangePickerOpen(true)}
+                    onChangeViewScope={(scope) => {
+                      setViewScope(scope);
+                      if (scope === 'day') setIsRangePickerOpen(false);
+                    }}
+                    summary={summary}
+                    data={data}
+                    activeMonth={activeMonth}
+                    activeDay={activeDay}
                     viewScope={viewScope}
                   />
                 ) : (
@@ -2248,7 +2368,7 @@ export default function App() {
                         const sign = (v: number) =>
                           v < -0.5 ? '−' : v > 0.5 ? '+' : '';
                         const openKpiPage = (page: BerandaKpiPageType) => {
-                          setActiveKeperluanPageId(null);
+                          resetBerandaSubPages();
                           setActiveBerandaKpiPage(page);
                           window.scrollTo({ top: 0, behavior: 'smooth' });
                         };
@@ -2259,8 +2379,11 @@ export default function App() {
                               <div className="relative flex items-center justify-between gap-3">
                                 <div className="min-w-0">
                                   <div className="flex items-center gap-2">
-                                    <div
-                                      className={`v2-hero-num ${
+                                    <button
+                                      type="button"
+                                      onClick={() => openKpiPage('net')}
+                                      title="Ketuk untuk buka halaman rincian selisih stok bersih"
+                                      className={`v2-hero-num text-left cursor-pointer hover:opacity-85 transition-opacity ${
                                         summary.netTotal < -0.5
                                           ? 'v2-t-neg'
                                           : 'v2-t-pos'
@@ -2271,21 +2394,28 @@ export default function App() {
                                         Math.abs(summary.netTotal),
                                         false
                                       )}
-                                    </div>
+                                    </button>
                                     <InfoButton
                                       guideKey="overview"
                                       onOpen={setActiveInfoKey}
                                     />
                                   </div>
-                                  <p className="v2-hero-sub truncate">
-                                    Selisih stok bersih ·{' '}
-                                    {viewScope === 'day'
-                                      ? formatDateId(activeDay)
-                                      : formatDateRangeFullLabel(
-                                          activeRange.start,
-                                          activeRange.end
-                                        )}
-                                  </p>
+                                  <button
+                                    type="button"
+                                    onClick={() => openKpiPage('net')}
+                                    className="v2-hero-sub truncate text-left hover:underline cursor-pointer flex items-center gap-1"
+                                  >
+                                    <span>
+                                      Selisih stok bersih ·{' '}
+                                      {viewScope === 'day'
+                                        ? formatDateId(activeDay)
+                                        : formatDateRangeFullLabel(
+                                            activeRange.start,
+                                            activeRange.end
+                                          )}
+                                    </span>
+                                    <ChevronRight className="w-3.5 h-3.5 shrink-0 inline" />
+                                  </button>
                                 </div>
                                 <div className="v2-controls shrink-0">
                                   <button
@@ -2392,9 +2522,22 @@ export default function App() {
                         <MotionSection className="rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-xs">
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B]">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  resetBerandaSubPages();
+                                  setActiveKeperluanPageId(
+                                    sortedKeperluanBuckets[0]?.id || 'food'
+                                  );
+                                  window.scrollTo({
+                                    top: 0,
+                                    behavior: 'smooth',
+                                  });
+                                }}
+                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] hover:underline cursor-pointer text-left"
+                              >
                                 RINCIAN PER KEPERLUAN
-                              </h2>
+                              </button>
                               <p className="text-[11px] text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
                                 Deteksi cepat sumber selisih: bahan makanan (waste/porsi) vs kemasan (salah input/hilang).
                               </p>
@@ -2455,6 +2598,7 @@ export default function App() {
                                   key={bucket.id}
                                   type="button"
                                   onClick={() => {
+                                    resetBerandaSubPages();
                                     setActiveKeperluanPageId(bucket.id);
                                     window.scrollTo({
                                       top: 0,
@@ -2521,12 +2665,26 @@ export default function App() {
                             })}
                           </div>
 
-                          <div className="pt-2 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between text-[11px] text-[#924D32] dark:text-[#BEB6AC]">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              resetBerandaSubPages();
+                              setActiveKeperluanPageId(
+                                sortedKeperluanBuckets[0]?.id || 'food'
+                              );
+                              window.scrollTo({
+                                top: 0,
+                                behavior: 'smooth',
+                              });
+                            }}
+                            className="w-full pt-2 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between text-[11px] text-[#924D32] dark:text-[#BEB6AC] hover:text-[#BE490C] dark:hover:text-amber-300 cursor-pointer"
+                          >
                             <span>Ketuk keperluan untuk buka halaman rinciannya</span>
-                            <span className="font-mono font-bold">
-                              4 Kelompok Keperluan
+                            <span className="font-mono font-bold inline-flex items-center gap-1">
+                              <span>4 Kelompok Keperluan</span>
+                              <ArrowRight className="w-3 h-3" />
                             </span>
-                          </div>
+                          </button>
                         </MotionSection>
                       </section>
 
@@ -2535,9 +2693,23 @@ export default function App() {
                         {/* Col 1 (5 cols): RINCIAN PER BAGIAN (Donut Ring Chart + Right Percentage Legend) */}
                         <MotionSection className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between shadow-xs">
                           <div className="flex items-center justify-between gap-2 mb-2">
-                            <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B]">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                resetBerandaSubPages();
+                                setBagianPageMode('neg');
+                                setActiveBagianPageCategory(
+                                  categorySlices[0]?.category || 'Dry Store'
+                                );
+                                window.scrollTo({
+                                  top: 0,
+                                  behavior: 'smooth',
+                                });
+                              }}
+                              className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] hover:underline cursor-pointer text-left"
+                            >
                               RINCIAN PER BAGIAN
-                            </h2>
+                            </button>
                             <InfoButton
                               guideKey="categories"
                               onOpen={setActiveInfoKey}
@@ -2547,8 +2719,21 @@ export default function App() {
                           <div className="my-auto py-2 grid grid-cols-12 gap-3 items-center">
                             {/* Left: Donut Chart with Center Total */}
                             <div className="col-span-6 flex items-center justify-center">
-                              <div
-                                className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center shadow-inner"
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  resetBerandaSubPages();
+                                  setBagianPageMode('neg');
+                                  setActiveBagianPageCategory(
+                                    categorySlices[0]?.category || 'Dry Store'
+                                  );
+                                  window.scrollTo({
+                                    top: 0,
+                                    behavior: 'smooth',
+                                  });
+                                }}
+                                title="Ketuk untuk buka halaman Rincian Per Bagian"
+                                className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center shadow-inner hover:scale-[1.03] transition-transform cursor-pointer"
                                 style={{ background: conicGradientStr }}
                               >
                                 <div className="w-21 h-21 sm:w-24 sm:h-24 rounded-full bg-white dark:bg-[#18130F] flex flex-col items-center justify-center text-center px-1.5 shadow-xs">
@@ -2559,7 +2744,7 @@ export default function App() {
                                     Total Kurang
                                   </span>
                                 </div>
-                              </div>
+                              </button>
                             </div>
 
                             {/* Right: Category Legend with Percentages */}
@@ -2569,47 +2754,77 @@ export default function App() {
                                   key={slice.category}
                                   type="button"
                                   onClick={() => {
-                                    setCategoryFilter(slice.category);
-                                    setActiveTab('harian');
+                                    resetBerandaSubPages();
+                                    setBagianPageMode('neg');
+                                    setActiveBagianPageCategory(slice.category);
                                     window.scrollTo({
                                       top: 0,
                                       behavior: 'smooth',
                                     });
                                   }}
-                                  className="w-full flex items-center justify-between gap-1.5 text-left text-xs hover:opacity-80 transition-opacity cursor-pointer"
+                                  className="w-full flex items-center justify-between gap-1.5 text-left text-xs hover:bg-[#FBF6F1] dark:hover:bg-[#26201B] px-1.5 py-1 -mx-1.5 rounded-lg transition-colors cursor-pointer group"
                                 >
                                   <span className="flex items-center gap-2 min-w-0">
                                     <span
                                       className="w-2.5 h-2.5 rounded-full shrink-0"
                                       style={{ backgroundColor: slice.color }}
                                     />
-                                    <span className="font-semibold text-[#451300] dark:text-slate-200 truncate">
+                                    <span className="font-semibold text-[#451300] group-hover:text-[#BE490C] dark:text-slate-200 dark:group-hover:text-amber-300 truncate">
                                       {slice.category}
                                     </span>
                                   </span>
-                                  <span className="font-mono font-bold text-[#814730] dark:text-[#BEB6AC] tabular-nums shrink-0">
-                                    {slice.pct}%
+                                  <span className="font-mono font-bold text-[#814730] dark:text-[#BEB6AC] tabular-nums shrink-0 flex items-center gap-0.5">
+                                    <span>{slice.pct}%</span>
+                                    <ChevronRight className="w-3 h-3 opacity-60 group-hover:translate-x-0.5 transition-transform" />
                                   </span>
                                 </button>
                               ))}
                             </div>
                           </div>
 
-                          <div className="pt-2 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between text-[11px] text-[#924D32] dark:text-[#BEB6AC]">
-                            <span>Ketuk bagian untuk filter harian</span>
-                            <span className="font-mono font-bold">
-                              {summary.categoryStats.length} Bagian
+                          <button
+                            type="button"
+                            onClick={() => {
+                              resetBerandaSubPages();
+                              setBagianPageMode('neg');
+                              setActiveBagianPageCategory(
+                                categorySlices[0]?.category || 'Dry Store'
+                              );
+                              window.scrollTo({
+                                top: 0,
+                                behavior: 'smooth',
+                              });
+                            }}
+                            className="w-full pt-2 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between text-[11px] text-[#924D32] dark:text-[#BEB6AC] hover:text-[#BE490C] dark:hover:text-amber-300 cursor-pointer"
+                          >
+                            <span>Ketuk bagian untuk buka halaman rinciannya</span>
+                            <span className="font-mono font-bold inline-flex items-center gap-1">
+                              <span>{summary.categoryStats.length} Bagian</span>
+                              <ArrowRight className="w-3 h-3" />
                             </span>
-                          </div>
+                          </button>
                         </MotionSection>
 
                         {/* Col 2 (7 cols): BARANG PRIORITAS DICEK (10 Horizontal Progress Bars + View All Link) */}
                         <MotionSection className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between shadow-xs">
                           <div className="flex items-center justify-between gap-2 mb-2.5">
                             <div className="min-w-0">
-                              <h2 className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] truncate">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  resetBerandaSubPages();
+                                  setActivePrioritasPageProduct(
+                                    rankedItems[0]?.name || '__ALL__'
+                                  );
+                                  window.scrollTo({
+                                    top: 0,
+                                    behavior: 'smooth',
+                                  });
+                                }}
+                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] truncate hover:underline cursor-pointer text-left block"
+                              >
                                 BARANG PRIORITAS DICEK (TOP 10)
-                              </h2>
+                              </button>
                               <p className="text-[11px] text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
                                 10 barang dengan nilai selisih Rupiah terbesar pada periode ini.
                               </p>
@@ -2666,17 +2881,25 @@ export default function App() {
                                   <button
                                     key={item.name}
                                     type="button"
-                                    onClick={() => handlePickProduct(item.name)}
-                                    className="w-full text-left hover:bg-[#FBF7F2] dark:hover:bg-[#26201B]/60 rounded-xl py-2.5 px-2 sm:px-3 transition-colors cursor-pointer space-y-1.5"
+                                    onClick={() => {
+                                      resetBerandaSubPages();
+                                      setActivePrioritasPageProduct(item.name);
+                                      window.scrollTo({
+                                        top: 0,
+                                        behavior: 'smooth',
+                                      });
+                                    }}
+                                    className="w-full text-left hover:bg-[#FBF7F2] dark:hover:bg-[#26201B]/60 rounded-xl py-2.5 px-2 sm:px-3 transition-colors cursor-pointer space-y-1.5 group"
                                   >
                                     <div className="flex items-center justify-between gap-2.5">
                                       <div className="flex items-center gap-2 min-w-0 flex-1">
                                         <span className="w-6 h-6 rounded-md bg-[#FEE7DE] dark:bg-amber-400/15 text-[#BE490C] dark:text-amber-300 font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums">
                                           {idx + 1}
                                         </span>
-                                        <span className="font-semibold text-xs sm:text-[13px] text-[#451300] dark:text-slate-100 truncate">
+                                        <span className="font-semibold text-xs sm:text-[13px] text-[#451300] group-hover:text-[#BE490C] dark:text-slate-100 dark:group-hover:text-amber-300 truncate">
                                           {item.name}
                                         </span>
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#BE490C] dark:text-amber-300 opacity-60 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                       </div>
 
                                       <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0 font-mono tabular-nums">
@@ -2719,12 +2942,15 @@ export default function App() {
 
                           <div className="pt-2 mt-1 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between">
                             <span className="text-[11px] text-[#924D32] dark:text-[#BEB6AC]">
-                              Ketuk barang untuk lihat riwayat tanggalnya
+                              Ketuk barang untuk buka halaman rinciannya
                             </span>
                             <button
                               type="button"
                               onClick={() => {
-                                setActiveTab('barang');
+                                resetBerandaSubPages();
+                                setActivePrioritasPageProduct(
+                                  rankedItems[0]?.name || '__ALL__'
+                                );
                                 window.scrollTo({
                                   top: 0,
                                   behavior: 'smooth',
@@ -2733,7 +2959,7 @@ export default function App() {
                               className="inline-flex items-center gap-1 text-xs font-extrabold text-[#BE490C] dark:text-[#ACE25B] hover:underline cursor-pointer"
                             >
                               <span>
-                                Lihat Semua Barang ({totalUniqueProducts})
+                                Lihat Halaman Rincian ({totalUniqueProducts})
                               </span>
                               <ArrowRight className="w-3.5 h-3.5" />
                             </button>
@@ -2751,6 +2977,11 @@ export default function App() {
                   onOpenProfitLoss={(reportId) => {
                     if (reportId) setSelectedPnlMonth(reportId);
                     setActiveTab('labarugi');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
+                  onOpenMetricDetail={(metric) => {
+                    resetBerandaSubPages();
+                    setActiveBerandaPnlMetric(metric);
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   onUploadClick={() => {
@@ -2924,8 +3155,7 @@ export default function App() {
                 type="button"
                 aria-label={item.label}
                 onClick={() => {
-                  setActiveKeperluanPageId(null);
-                  setActiveBerandaKpiPage(null);
+                  resetBerandaSubPages();
                   if (item.id === 'harian' || item.id === 'barang') {
                     setNavResetTick((prev) => prev + 1);
                     setViewScope(item.id === 'harian' ? 'month' : 'range');
@@ -3783,12 +4013,14 @@ function BerandaProfitLossCard({
   report,
   monthCount,
   onOpenProfitLoss,
+  onOpenMetricDetail,
   onUploadClick,
   onOpenInfo,
 }: {
   report: PnlMonthReport | null;
   monthCount: number;
   onOpenProfitLoss: (monthKey?: string) => void;
+  onOpenMetricDetail?: (metric: BerandaPnlMetricKey) => void;
   onUploadClick: () => void;
   onOpenInfo: (key: InfoGuideKey) => void;
 }) {
@@ -3831,36 +4063,48 @@ function BerandaProfitLossCard({
 
   const isLoss = report.netProfit < 0;
 
-  const metrics = [
+  const metrics: {
+    key: BerandaPnlMetricKey;
+    label: string;
+    sub: string;
+    value: string;
+    tone: string;
+    box: string;
+  }[] = [
     {
+      key: 'netSales',
       label: 'Net Sales',
       sub: 'Acuan 100,00%',
       value: formatSignedRupiah(report.netSales),
       tone: 'text-amber-700 dark:text-amber-300',
-      box: 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/25',
+      box: 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/25 hover:border-amber-400',
     },
     {
+      key: 'totalCogs',
       label: 'Total COGS',
       sub: `${formatPercentId(pct(report.totalCogs))} dari Net Sales`,
       value: formatSignedRupiah(report.totalCogs),
       tone: 'text-slate-900 dark:text-white',
-      box: 'bg-slate-50/90 dark:bg-[#1D1712] border-slate-200/80 dark:border-[#312A25]',
+      box: 'bg-slate-50/90 dark:bg-[#1D1712] border-slate-200/80 dark:border-[#312A25] hover:border-amber-400',
     },
     {
+      key: 'grossProfit',
       label: 'Gross Profit',
       sub: `${formatPercentId(pct(report.grossProfit))} dari Net Sales`,
       value: formatSignedRupiah(report.grossProfit),
       tone: 'text-sky-700 dark:text-sky-300',
-      box: 'bg-sky-50/70 dark:bg-sky-500/10 border-sky-200/80 dark:border-sky-500/25',
+      box: 'bg-sky-50/70 dark:bg-sky-500/10 border-sky-200/80 dark:border-sky-500/25 hover:border-sky-400',
     },
     {
+      key: 'totalOpex',
       label: 'Biaya Operasional',
       sub: `${formatPercentId(pct(report.totalOpex))} dari Net Sales`,
       value: formatSignedRupiah(report.totalOpex),
       tone: 'text-slate-900 dark:text-white',
-      box: 'bg-slate-50/90 dark:bg-[#1D1712] border-slate-200/80 dark:border-[#312A25]',
+      box: 'bg-slate-50/90 dark:bg-[#1D1712] border-slate-200/80 dark:border-[#312A25] hover:border-amber-400',
     },
     {
+      key: 'netProfit',
       label: isLoss ? 'Net Loss (Rugi Bersih)' : 'Net Profit (Laba Bersih)',
       sub: `${formatPercentId(pct(report.netProfit))} dari Net Sales`,
       value: formatSignedRupiah(report.netProfit),
@@ -3868,8 +4112,8 @@ function BerandaProfitLossCard({
         ? 'text-rose-600 dark:text-rose-400'
         : 'text-emerald-600 dark:text-emerald-400',
       box: isLoss
-        ? 'bg-rose-50/80 dark:bg-rose-500/10 border-rose-200/80 dark:border-rose-500/30 col-span-2 sm:col-span-1'
-        : 'bg-emerald-50/80 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30 col-span-2 sm:col-span-1',
+        ? 'bg-rose-50/80 dark:bg-rose-500/10 border-rose-200/80 dark:border-rose-500/30 hover:border-rose-400 col-span-2 sm:col-span-1'
+        : 'bg-emerald-50/80 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30 hover:border-emerald-400 col-span-2 sm:col-span-1',
     },
   ];
 
@@ -3882,13 +4126,21 @@ function BerandaProfitLossCard({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <h2 className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight truncate">
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenMetricDetail
+                    ? onOpenMetricDetail('netSales')
+                    : onOpenProfitLoss(report.id)
+                }
+                className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight truncate hover:underline cursor-pointer text-left"
+              >
                 <GsapWordTitle
                   text={`Ringkasan Menu Laba Rugi · ${formatMonthId(
                     report.monthKey
                   )}`}
                 />
-              </h2>
+              </button>
               <InfoButton guideKey="profitLoss" onOpen={onOpenInfo} />
             </div>
             <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
@@ -3910,14 +4162,20 @@ function BerandaProfitLossCard({
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        {metrics.map((m, idx) => (
-          <MotionCard
+        {metrics.map((m) => (
+          <button
             key={m.label}
-            delay={idx * 0.04}
-            className={`rounded-xl border p-3.5 sm:p-4 space-y-1.5 ${m.box}`}
+            type="button"
+            onClick={() =>
+              onOpenMetricDetail
+                ? onOpenMetricDetail(m.key)
+                : onOpenProfitLoss(report.id)
+            }
+            className={`text-left rounded-xl border p-3.5 sm:p-4 space-y-1.5 transition-all cursor-pointer group ${m.box}`}
           >
-            <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
-              {m.label}
+            <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+              <span className="truncate">{m.label}</span>
+              <ChevronRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </div>
             <div
               className={`text-sm sm:text-base font-black font-mono tabular-nums tracking-wide break-words leading-relaxed ${m.tone}`}
@@ -3927,12 +4185,12 @@ function BerandaProfitLossCard({
             <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums tracking-wide truncate">
               {m.sub}
             </div>
-          </MotionCard>
+          </button>
         ))}
       </div>
 
       <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-        Ketuk <strong>Buka Detail Laba Rugi</strong> untuk melihat seluruh baris Description ÷ Net Sales (%) beserta penjelasan sederhana langsung dari aplikasi.
+        Ketuk salah satu kotak ringkasan di atas untuk membuka halaman rincian posnya, atau ketuk <strong>Buka Detail Laba Rugi</strong>.
       </p>
     </MotionSection>
   );

@@ -356,42 +356,44 @@ export function KeperluanDetailPage({
   return (
     <div className="space-y-4">
       {/* STICKY TOP BAR: TOMBOL KEMBALI KE BERANDA + PERIODE */}
-      <div className="sticky top-[3.75rem] md:top-[3.25rem] z-30 rounded-2xl bg-white/95 dark:bg-[#18130F]/95 backdrop-blur-md border border-[#F8C8B6] dark:border-[#3E3731] p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
-        <button
-          type="button"
-          onClick={onBackToBeranda}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F9F5F0] hover:bg-[#FEE7DE] dark:bg-[#26201B] dark:hover:bg-[#342D27] border border-[#F8C8B6] dark:border-[#48413B] text-xs sm:text-sm font-extrabold text-[#A33D05] dark:text-amber-300 transition-all cursor-pointer shadow-2xs shrink-0"
-        >
-          <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-          <span>Kembali ke Beranda</span>
-        </button>
+      <div className="sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 bg-[#FFFDFB] dark:bg-[#120D0A]">
+        <div className="rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-2.5">
+          <button
+            type="button"
+            onClick={onBackToBeranda}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#F9F5F0] hover:bg-[#FEE7DE] dark:bg-[#26201B] dark:hover:bg-[#342D27] border border-[#F8C8B6] dark:border-[#48413B] text-xs sm:text-sm font-extrabold text-[#A33D05] dark:text-amber-300 transition-all cursor-pointer shadow-2xs shrink-0"
+          >
+            <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
+            <span>Kembali ke Beranda</span>
+          </button>
 
-        {/* Period & Scope Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-[#814730] dark:text-[#BEB6AC] hidden sm:inline mr-1">
-            Periode:{' '}
-            <strong className="text-[#451300] dark:text-white">
-              {periodLabel}
-            </strong>{' '}
-            ({summary.activeDates.length} hari)
-          </span>
+          {/* Period & Scope Controls */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-[#814730] dark:text-[#BEB6AC] hidden sm:inline mr-1">
+              Periode:{' '}
+              <strong className="text-[#451300] dark:text-white">
+                {periodLabel}
+              </strong>{' '}
+              ({summary.activeDates.length} hari)
+            </span>
 
-          <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                onChangeViewScope('range');
-                onOpenRangePicker();
-              }}
-              className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                viewScope === 'range'
-                  ? 'wizzmie-pink-pill text-white'
-                  : 'text-[#451300] dark:text-slate-300 hover:text-[#BE490C]'
-              }`}
-            >
-              <CalendarRange className="w-3.5 h-3.5" />
-              <span>Ubah Tanggal</span>
-            </button>
+            <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeViewScope('range');
+                  onOpenRangePicker();
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
+                  viewScope === 'range'
+                    ? 'wizzmie-pink-pill text-white'
+                    : 'text-[#451300] dark:text-slate-300 hover:text-[#BE490C]'
+                }`}
+              >
+                <CalendarRange className="w-3.5 h-3.5" />
+                <span>Ubah Tanggal</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

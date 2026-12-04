@@ -1,58 +1,27 @@
-// @ts-nocheck -- imported legacy code written for a looser tsconfig
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  AlertCircle,
-  BookmarkCheck,
   Calculator,
   CalendarDays,
-  Check,
   ChevronDown,
   ChevronUp,
-  FileSpreadsheet,
-  Info,
-  Lightbulb,
-  MessageSquare,
   Percent,
-  RefreshCw,
-  RotateCcw,
   Search,
-  Send,
-  Sparkles,
-  Trash2,
-  TrendingDown,
-  TrendingUp,
-  X,
 } from 'lucide-react';
 import { InfoButton, InfoGuideKey } from './InfoGuide';
 import {
-  AiTypewriterText,
   GsapWordTitle,
   MotionCard,
-  MotionCardButton,
   MotionSection,
 } from './AnimationPrimitives';
 import {
-  PnlAiProviderChoice,
   PnlDataset,
-  PnlFollowUpTurn,
-  PnlMonthReport,
-  PnlPermanentNote,
   PnlRow,
   PnlSection,
-  askPnlFollowUpQuestion,
-  cleanAiProse,
   describePnlRow,
-  fetchPnlRowAnalysis,
   formatPercentId,
   formatPnlPeriodRange,
   formatSignedRupiah,
-  getCachedPnlAnalysis,
-  getPnlPermanentNote,
-  getPnlRowCacheKey,
-  removePnlPermanentNote,
-  savePnlPermanentNote,
 } from '../lib/profitLoss';
-import { formatMonthId, formatRupiah } from '../lib/stockOpname';
 
 type SectionFilter = 'all' | PnlSection;
 
@@ -80,9 +49,6 @@ export function ProfitLossView({
   const [searchQuery, setSearchQuery] = useState('');
   const [hideZero, setHideZero] = useState(false);
   const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
-  const [selectedKpiDesc, setSelectedKpiDesc] = useState<string | null>(null);
-  const [deleteArmedMonth, setDeleteArmedMonth] = useState<string | null>(null);
-  const [notesVersion, setNotesVersion] = useState<number>(0);
 
   const allReportKeys = useMemo(() => {
     const latestKeyByMonth = new Map<string, string>();
@@ -224,8 +190,6 @@ export function ProfitLossView({
               onClick={() => {
                 onSelectMonth(repKey);
                 setExpandedRowKey(null);
-                setSelectedKpiDesc(null);
-                setDeleteArmedMonth(null);
               }}
               className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer border shadow-xs ${
                 isActive
@@ -320,10 +284,6 @@ export function ProfitLossView({
               const info = isExpanded
                 ? describePnlRow(row, report, prevReport)
                 : null;
-              const noteScopeKey = report.id || report.monthKey;
-              const rowPermanentNote =
-                (void notesVersion,
-                getPnlPermanentNote(noteScopeKey, row.description));
 
               return (
                 <div
@@ -365,12 +325,6 @@ export function ProfitLossView({
                         >
                           {row.description}
                         </span>
-                        {rowPermanentNote && (
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                            <BookmarkCheck className="w-3 h-3 shrink-0" />
-                            <span>Note Tersimpan</span>
-                          </span>
-                        )}
                       </div>
 
                       <div className="flex items-center gap-2.5">
@@ -446,32 +400,8 @@ export function ProfitLossView({
                   </button>
 
                   {isExpanded && info && (
-                    <div className="px-4 py-4 border-t border-slate-200/80 dark:border-[#352E28] bg-slate-50 dark:bg-[#130E0B] text-xs space-y-3">
-                      {/* 1. Analisa Sederhana Bawaan Aplikasi / Note Permanen */}
-                      <SimpleAnalysisCard
-                        defaultText={info.simpleAnalysis}
-                        permanentNote={rowPermanentNote}
-                        onResetPermanentNote={() => {
-                          removePnlPermanentNote(
-                            noteScopeKey,
-                            row.description
-                          );
-                          setNotesVersion((v) => v + 1);
-                        }}
-                      />
-
-                      {/* 2. Arti Pos Ini */}
-                      <div className="rounded-xl bg-white dark:bg-[#1D1712] border border-slate-200 dark:border-[#352E28] p-3 space-y-1">
-                        <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-                          <Info className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                          <span>Apa Arti Pos Ini?</span>
-                        </div>
-                        <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {info.meaning}
-                        </p>
-                      </div>
-
-                      {/* 2. Rumus Persentase */}
+                    <div className="px-4 py-3.5 border-t border-slate-200/80 dark:border-[#352E28] bg-slate-50 dark:bg-[#130E0B] text-xs">
+                      {/* Rumus Persentase */}
                       <div className="rounded-xl bg-white dark:bg-[#1D1712] border border-slate-200 dark:border-[#352E28] p-3 space-y-1.5">
                         <div className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-300">
                           <Calculator className="w-3.5 h-3.5 shrink-0" />
@@ -480,63 +410,6 @@ export function ProfitLossView({
                         <div className="font-mono text-[11px] sm:text-xs bg-slate-50 dark:bg-[#130E0B] border border-slate-200/80 dark:border-[#312A25] rounded-lg px-2.5 py-2 text-slate-800 dark:text-slate-100 tabular-nums">
                           {info.formulaEquation}
                         </div>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
-                          {info.perScaleText}
-                        </p>
-                      </div>
-
-                      {/* 3. Perbandingan Periode Sebelumnya (jika ada) */}
-                      {prevReport && prevRow && (
-                        <div className="rounded-xl bg-white dark:bg-[#1D1712] border border-slate-200 dark:border-[#352E28] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 tabular-nums">
-                          <div className="text-slate-600 dark:text-slate-300">
-                            <strong className="text-slate-900 dark:text-white">
-                              Bandingkan vs {formatPnlPeriodRange(prevReport)}:
-                            </strong>{' '}
-                            Periode lalu{' '}
-                            <span className="font-mono font-semibold">
-                              {formatSignedRupiah(prevRow.value)} (
-                              {formatPercentId(prevRow.percentToNetSales)})
-                            </span>{' '}
-                            → Periode ini{' '}
-                            <span className="font-mono font-semibold">
-                              {formatSignedRupiah(row.value)} (
-                              {formatPercentId(row.percentToNetSales)})
-                            </span>
-                          </div>
-                          <div className="font-mono font-bold text-amber-700 dark:text-amber-300 shrink-0">
-                            Selisih:{' '}
-                            {row.value - prevRow.value >= 0 ? '+' : ''}
-                            {formatSignedRupiah(row.value - prevRow.value)} (
-                            {deltaPct !== null && deltaPct >= 0 ? '+' : ''}
-                            {deltaPct !== null ? formatPercentId(deltaPct) : '0,00%'})
-                          </div>
-                        </div>
-                      )}
-
-                      {/* 4. Saran Praktis */}
-                      <div className="rounded-xl bg-amber-50/90 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 p-3 flex items-start gap-2">
-                        <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-                        <div className="space-y-0.5">
-                          <span className="font-bold text-amber-800 dark:text-amber-300 block">
-                            Catatan Penting
-                          </span>
-                          <p className="text-slate-700 dark:text-slate-200 leading-relaxed">
-                            {info.actionTip}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5">
-                          <CalendarDays className="w-3.5 h-3.5" />
-                          Periode data: {formatPnlPeriodRange(report)} (
-                          {formatMonthId(report.monthKey)} · {info.periodDays} hari)
-                        </span>
-                        {row.account && (
-                          <span className="font-mono">
-                            Kode Akun ESB: {row.account}
-                          </span>
-                        )}
                       </div>
                     </div>
                   )}
@@ -548,54 +421,4 @@ export function ProfitLossView({
       </MotionSection>
     </div>
   );
-}
-
-function SimpleAnalysisCard({
-  defaultText,
-}: {
-  defaultText: string;
-  permanentNote?: PnlPermanentNote | null;
-  onResetPermanentNote?: () => void;
-}) {
-  const displayParagraphs = useMemo(() => {
-    return defaultText
-      .split(/\n{2,}|\n/)
-      .map((p) => p.trim())
-      .filter(Boolean);
-  }, [defaultText]);
-
-  return (
-    <div className="rounded-xl bg-white dark:bg-[#1D1712] border border-blue-200 dark:border-blue-500/35 p-3.5 space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 font-extrabold uppercase tracking-wide text-[11px] text-blue-700 dark:text-blue-300">
-          <Info className="w-3.5 h-3.5 shrink-0" />
-          <span>Analisa Sederhana (Dari Aplikasi)</span>
-        </div>
-
-        <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300">
-          Otomatis · Instan
-        </span>
-      </div>
-
-      <div className="space-y-1.5 text-xs sm:text-[13px] text-slate-700 dark:text-slate-200 leading-relaxed">
-        {displayParagraphs.map((para, idx) => (
-          <p key={idx}>{renderAnalysisInlineBold(para)}</p>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function renderAnalysisInlineBold(text: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
-      return (
-        <strong key={idx} className="font-bold text-slate-900 dark:text-white">
-          {part.slice(2, -2)}
-        </strong>
-      );
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
 }
