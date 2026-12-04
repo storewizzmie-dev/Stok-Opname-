@@ -279,12 +279,15 @@ export function DateRangePicker({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[420px] max-h-[90vh] bg-white dark:bg-[#141018] border border-pink-200/80 dark:border-pink-500/25 rounded-3xl overflow-hidden shadow-[0_24px_60px_-15px_rgba(219,39,119,0.28)] flex flex-col"
+        className="w-full max-w-[420px] max-h-[90vh] bg-white dark:bg-[#13224A] border border-[#BFDBFE] dark:border-[#2E4A8F] rounded-3xl overflow-hidden shadow-2xl flex flex-col"
       >
         {/* Top Glowing Live Capsule Header */}
-        <div className="px-4 py-3 bg-gradient-to-r from-pink-600 via-fuchsia-600 to-purple-600 text-white flex items-center justify-between gap-2 shrink-0">
+        <div
+          className="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0"
+          style={{ background: 'var(--gradient-ember)' }}
+        >
           <div className="min-w-0 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-xs flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-[#1D4ED8] dark:bg-[#B81458] border border-white/30 flex items-center justify-center shrink-0">
               <CalendarRange className="w-4 h-4 text-white" />
             </div>
             <div className="min-w-0">
@@ -294,11 +297,11 @@ export function DateRangePicker({
                     ? formatDateId(periodStartIso)
                     : formatDateRangeLabel(periodStartIso, periodEndIso)}
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-white/20 text-white shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-[#1E40AF] dark:bg-[#9E114B] border border-white/30 text-white shrink-0">
                   {isSingleDay ? '1 Hari' : `${totalSelectedDays} Hari`}
                 </span>
               </div>
-              <div className="text-[10px] text-pink-100 font-medium truncate">
+              <div className="text-[10px] text-white font-medium truncate">
                 {matchingSavedDaysCount > 0
                   ? `${matchingSavedDaysCount} hari data tersedia pada pilihan ini`
                   : `Belum ada data pada tanggal ini`}
@@ -310,7 +313,7 @@ export function DateRangePicker({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label="Tutup"
-            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white shrink-0 cursor-pointer transition-colors"
+            className="w-7 h-7 rounded-full bg-[#1E40AF] dark:bg-[#9E114B] hover:brightness-110 border border-white/30 flex items-center justify-center text-white shrink-0 cursor-pointer transition-all"
           >
             <X className="w-4 h-4" />
           </button>
@@ -319,22 +322,22 @@ export function DateRangePicker({
         <div data-modal-scroll className="p-3.5 space-y-3 overflow-y-auto overscroll-contain">
           {/* Compact Single-Row Year + Month Horizontal Ribbon */}
           <div className="flex items-center gap-1.5">
-            <div className="inline-flex items-center bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 rounded-xl px-1 py-1 shrink-0">
+            <div className="btn-3d-soft inline-flex items-center rounded-xl px-1 py-1 shrink-0">
               <button
                 type="button"
                 onClick={() => setSelectedYear((y) => y - 1)}
-                className="p-0.5 rounded-lg hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+                className="p-0.5 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
                 aria-label="Tahun sebelumnya"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <span className="px-1.5 font-mono font-extrabold text-[11px] text-slate-800 dark:text-white">
+              <span className="px-1.5 font-mono font-extrabold text-[11px] text-slate-900 dark:text-white">
                 {selectedYear}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedYear((y) => y + 1)}
-                className="p-0.5 rounded-lg hover:bg-white dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
+                className="p-0.5 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
                 aria-label="Tahun berikutnya"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -355,17 +358,17 @@ export function DateRangePicker({
                     onClick={() => handleSelectMonthButton(m.num)}
                     className={`relative px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition-all cursor-pointer flex items-center gap-1 ${
                       isSelected
-                        ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-xs'
+                        ? 'btn-3d-primary text-white'
                         : hasData
-                        ? 'bg-pink-50 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-500/30'
-                        : 'bg-slate-100/80 dark:bg-white/5 text-slate-500 dark:text-slate-400 hover:text-slate-800'
+                        ? 'btn-3d-soft text-[#1D4ED8] dark:text-white border border-[#60A5FA] dark:border-[#FF3D8B]'
+                        : 'btn-3d-soft text-slate-600 dark:text-white'
                     }`}
                   >
                     <span>{m.short}</span>
                     {hasData && (
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
-                          isSelected ? 'bg-white' : 'bg-pink-500'
+                          isSelected ? 'bg-white' : 'bg-[#2563EB] dark:bg-[#FF3D8B]'
                         }`}
                       />
                     )}
@@ -389,10 +392,10 @@ export function DateRangePicker({
                     setEndDay(preset.end);
                     setSelectionPhase('complete');
                   }}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition-all cursor-pointer border ${
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
                     isPresetActive
-                      ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
-                      : 'bg-slate-50 dark:bg-white/5 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-white/10 hover:border-pink-400'
+                      ? 'btn-3d-primary text-white'
+                      : 'btn-3d-soft text-slate-700 dark:text-white'
                   }`}
                 >
                   {preset.label}
@@ -403,22 +406,23 @@ export function DateRangePicker({
 
           {/* Interactive Range Timeline Ribbon */}
           <div className="px-1">
-            <div className="relative h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
+            <div className="track-3d relative h-2 rounded-full overflow-hidden">
               <div
-                className="absolute top-0 bottom-0 rounded-full bg-gradient-to-r from-pink-500 via-fuchsia-500 to-purple-600 transition-all duration-150"
+                className="absolute top-0 bottom-0 rounded-full transition-all duration-150"
                 style={{
                   left: `${trackLeftPct}%`,
                   width: `${Math.max(4, trackWidthPct)}%`,
+                  background: 'var(--gradient-ember)',
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400 dark:text-slate-500 mt-1">
+            <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600 dark:text-white mt-1">
               <span>
                 {selectionPhase === 'awaitingSecond'
                   ? 'Ketuk tanggal kedua untuk rentang, atau langsung Terapkan'
                   : 'Ketuk 1× = 1 hari · Ketuk 2 tanggal / geser = rentang'}
               </span>
-              <span className="font-mono text-pink-600 dark:text-pink-400 font-bold">
+              <span className="font-mono text-[#2563EB] dark:text-[#FF3D8B] font-bold">
                 {normStartDay === normEndDay
                   ? `Tgl ${normStartDay}`
                   : `Tgl ${normStartDay}–${normEndDay}`}
@@ -426,7 +430,7 @@ export function DateRangePicker({
             </div>
           </div>
 
-          {/* Unique 6-Column Tactile Number Matrix (Zero Blank Cells, Super Compact) */}
+          {/* Unique 6-Column Tactile Number Matrix (100% Solid 3D Tiles, Zero Transparency) */}
           <div
             onPointerMove={(e) => {
               if (!isDraggingRef.current || dragAnchorDayRef.current === null) {
@@ -469,23 +473,23 @@ export function DateRangePicker({
                   }}
                   className={`relative h-11 rounded-2xl flex flex-col items-center justify-center transition-all cursor-pointer border ${
                     isStart || isEnd
-                      ? 'bg-gradient-to-br from-pink-500 via-fuchsia-500 to-purple-600 text-white border-pink-400 shadow-[0_6px_16px_-4px_rgba(236,72,153,0.65)] scale-[1.03] z-10'
+                      ? 'btn-3d-primary text-white scale-[1.03] z-10'
                       : isBetween
-                      ? 'bg-gradient-to-r from-pink-500/15 to-purple-500/15 dark:from-pink-500/25 dark:to-purple-500/25 text-pink-700 dark:text-pink-200 border-pink-300/70 dark:border-pink-500/40'
+                      ? 'bg-[#DBEAFE] dark:bg-[#2B4794] text-[#1D4ED8] dark:text-white border-[#60A5FA] dark:border-[#FF3D8B] shadow-xs'
                       : hasSavedData
-                      ? 'bg-white dark:bg-white/[0.06] text-slate-900 dark:text-white border-pink-200/90 dark:border-pink-500/30 hover:border-pink-400'
-                      : 'bg-slate-50/70 dark:bg-white/[0.02] text-slate-400 dark:text-slate-500 border-slate-200/50 dark:border-white/5 hover:border-slate-300'
+                      ? 'btn-3d-soft text-slate-900 dark:text-white border-[#60A5FA] dark:border-[#FF3D8B]'
+                      : 'btn-3d-soft text-slate-500 dark:text-white'
                   }`}
                 >
                   <span
                     className={`text-[8px] font-bold uppercase tracking-wider leading-none ${
                       isStart || isEnd
-                        ? 'text-pink-100'
+                        ? 'text-white'
                         : isBetween
-                        ? 'text-pink-600/80 dark:text-pink-300/80'
+                        ? 'text-[#1D4ED8] dark:text-white'
                         : isWeekend
-                        ? 'text-rose-400 dark:text-rose-400/80'
-                        : 'text-slate-400 dark:text-slate-500'
+                        ? 'text-rose-500 dark:text-[#FF8A1E]'
+                        : 'text-slate-500 dark:text-white'
                     }`}
                   >
                     {dow}
@@ -495,10 +499,10 @@ export function DateRangePicker({
                   </span>
                   {hasSavedData && (
                     <span
-                      className={`w-1 h-1 rounded-full mt-0.5 ${
+                      className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
                         isStart || isEnd
                           ? 'bg-white'
-                          : 'bg-pink-500 dark:bg-pink-400'
+                          : 'bg-[#2563EB] dark:bg-[#FF3D8B]'
                       }`}
                     />
                   )}
@@ -509,8 +513,8 @@ export function DateRangePicker({
 
           {/* Bottom Compact Action Bar */}
           <div className="pt-1 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-              <span className="w-2 h-2 rounded-full bg-pink-500 inline-block" />
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-white">
+              <span className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#FF3D8B] inline-block" />
               <span>= Ada data ({savedDatesInMonth.length} hr)</span>
             </div>
 
@@ -518,7 +522,7 @@ export function DateRangePicker({
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 cursor-pointer"
+                className="btn-3d-soft px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-white cursor-pointer"
               >
                 Batal
               </button>

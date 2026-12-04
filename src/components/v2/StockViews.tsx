@@ -157,7 +157,7 @@ function DateTape(p: StockViewProps & { maxNeg: number; monthPickerOnly?: boolea
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -6, scale: 0.98 }}
                   transition={{ duration: 0.16 }}
-                  className="absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[var(--s3-line)] bg-[var(--s3-card)] shadow-xl py-1.5 max-h-64 overflow-y-auto"
+                  className="surface-3d absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#13224A] shadow-2xl py-1.5 max-h-64 overflow-y-auto"
                 >
                   {monthOptions.map((m) => {
                     const active = m === p.activeMonth;
@@ -170,10 +170,10 @@ function DateTape(p: StockViewProps & { maxNeg: number; monthPickerOnly?: boolea
                           p.onSetScope('month');
                           setMonthOpen(false);
                         }}
-                        className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-left text-sm font-semibold transition-colors ${
+                        className={`w-full flex items-center justify-between gap-2 px-3.5 py-2 text-left text-sm font-bold transition-colors cursor-pointer ${
                           active
-                            ? 'bg-pink-500/10 text-pink-600 dark:text-pink-400'
-                            : 'text-[var(--s3-fg)] hover:bg-[var(--s3-sunk)]'
+                            ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white'
+                            : 'text-[#0F172A] dark:text-white hover:bg-[#EFF6FF] dark:hover:bg-[#1C3066]'
                         }`}
                       >
                         <span className="truncate">{formatMonthId(m)}</span>

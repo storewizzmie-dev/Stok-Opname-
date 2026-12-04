@@ -2205,15 +2205,18 @@ function ArrivalDatePickerModal({
       aria-modal="true"
       aria-label={title}
       data-lenis-prevent
-      className="fixed inset-0 z-[120] flex items-center justify-center p-3.5 sm:p-4 bg-slate-950/65 backdrop-blur-xs"
+      className="s3-modal fixed inset-0 z-[120] flex items-center justify-center p-3.5 sm:p-4 bg-slate-950/65 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[350px] sm:max-w-[380px] bg-white dark:bg-[#171316] border border-slate-200 dark:border-white/15 rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+        className="w-full max-w-[350px] sm:max-w-[380px] bg-white dark:bg-[#13224A] border border-[#BFDBFE] dark:border-[#2E4A8F] rounded-2xl overflow-hidden shadow-2xl flex flex-col"
       >
         {/* Compact Header */}
-        <div className="px-3.5 py-2.5 bg-gradient-to-r from-pink-600 to-fuchsia-600 text-white flex items-center justify-between gap-2">
+        <div
+          className="px-3.5 py-2.5 text-white flex items-center justify-between gap-2"
+          style={{ background: 'var(--gradient-ember)' }}
+        >
           <div className="min-w-0 flex items-center gap-2">
             <CalendarDays className="w-4 h-4 text-white shrink-0" />
             <div className="min-w-0">
@@ -2223,7 +2226,7 @@ function ArrivalDatePickerModal({
                   : title}
               </div>
               {dateStatsMap && (
-                <div className="text-[10px] text-pink-100 font-medium truncate">
+                <div className="text-[10px] text-white font-medium truncate">
                   {datesInActiveMonth.length > 0
                     ? `${datesInActiveMonth.length} tanggal ada jadwal di ${activeMonthObj.name}`
                     : `Tidak ada jadwal di ${activeMonthObj.name}`}
@@ -2236,7 +2239,7 @@ function ArrivalDatePickerModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-full bg-[#1E40AF] dark:bg-[#9E114B] hover:brightness-110 border border-white/30 flex items-center justify-center text-white shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -2244,11 +2247,11 @@ function ArrivalDatePickerModal({
 
         <div className="p-3 space-y-2.5">
           {/* Month & Year Navigation Bar */}
-          <div className="flex items-center justify-between gap-1 bg-slate-100/80 dark:bg-white/5 rounded-xl px-2 py-1.5">
+          <div className="btn-3d-soft flex items-center justify-between gap-1 rounded-xl px-2 py-1.5">
             <button
               type="button"
               onClick={handlePrevMonth}
-              className="p-1 rounded-lg hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
               aria-label="Bulan sebelumnya"
             >
               <ChevronLeft className="w-4 h-4" />
@@ -2261,7 +2264,7 @@ function ArrivalDatePickerModal({
             <button
               type="button"
               onClick={handleNextMonth}
-              className="p-1 rounded-lg hover:bg-white dark:hover:bg-white/10 text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="p-1 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
               aria-label="Bulan berikutnya"
             >
               <ChevronRight className="w-4 h-4" />
@@ -2283,17 +2286,17 @@ function ArrivalDatePickerModal({
                   onClick={() => setSelectedMonthNum(m.num)}
                   className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1 ${
                     isSelected
-                      ? 'bg-pink-600 text-white'
+                      ? 'btn-3d-primary text-white'
                       : hasData
-                      ? 'bg-pink-50 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300 border border-pink-200 dark:border-pink-500/30'
-                      : 'bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400'
+                      ? 'btn-3d-soft text-[#1D4ED8] dark:text-white border border-[#60A5FA] dark:border-[#FF3D8B]'
+                      : 'btn-3d-soft text-slate-600 dark:text-white'
                   }`}
                 >
                   <span>{m.short}</span>
                   {hasData && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        isSelected ? 'bg-white' : 'bg-pink-500'
+                        isSelected ? 'bg-white' : 'bg-[#2563EB] dark:bg-[#FF3D8B]'
                       }`}
                     />
                   )}
@@ -2309,8 +2312,8 @@ function ArrivalDatePickerModal({
                 key={dow}
                 className={`text-[10px] font-extrabold uppercase py-0.5 ${
                   idx === 0 || idx === 6
-                    ? 'text-rose-500 dark:text-rose-400'
-                    : 'text-slate-400 dark:text-slate-500'
+                    ? 'text-rose-500 dark:text-[#FF8A1E]'
+                    : 'text-slate-500 dark:text-white'
                 }`}
               >
                 {dow}
@@ -2338,18 +2341,18 @@ function ArrivalDatePickerModal({
                   }}
                   className={`relative h-10 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer border ${
                     isSelected
-                      ? 'bg-pink-600 text-white border-pink-500 shadow-xs font-extrabold'
+                      ? 'btn-3d-primary text-white font-extrabold'
                       : hasSavedData
-                      ? 'bg-pink-50/70 dark:bg-pink-500/10 text-slate-900 dark:text-white border-pink-200 dark:border-pink-500/30 hover:border-pink-400 font-bold'
+                      ? 'btn-3d-soft text-slate-900 dark:text-white border-[#60A5FA] dark:border-[#FF3D8B] font-bold'
                       : isToday
-                      ? 'bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border-slate-300 dark:border-white/20 font-bold'
-                      : 'bg-slate-50/50 dark:bg-white/[0.02] text-slate-600 dark:text-slate-400 border-transparent hover:border-slate-200 dark:hover:border-white/10'
+                      ? 'btn-3d-soft text-slate-900 dark:text-white border-[#3B82F6] dark:border-white font-bold'
+                      : 'btn-3d-soft text-slate-600 dark:text-white'
                   }`}
                 >
                   <span
                     className={`text-xs font-mono tabular-nums leading-none ${
                       !isSelected && isWeekend && !hasSavedData
-                        ? 'text-rose-500 dark:text-rose-400'
+                        ? 'text-rose-500 dark:text-[#FF8A1E]'
                         : ''
                     }`}
                   >
@@ -2362,8 +2365,8 @@ function ArrivalDatePickerModal({
                         ? isSelected
                           ? 'bg-white opacity-100'
                           : hasPending
-                          ? 'bg-pink-500 dark:bg-pink-400 opacity-100'
-                          : 'bg-emerald-500 dark:bg-emerald-400 opacity-100'
+                          ? 'bg-[#2563EB] dark:bg-[#FF8A1E] opacity-100'
+                          : 'bg-emerald-500 dark:bg-[#22C55E] opacity-100'
                         : 'opacity-0'
                     }`}
                   />
@@ -2373,15 +2376,15 @@ function ArrivalDatePickerModal({
           </div>
 
           {/* Bottom Legend & Action Buttons */}
-          <div className="pt-1.5 border-t border-slate-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-1.5 border-t border-[#BFDBFE] dark:border-[#2E4A8F] flex flex-wrap items-center justify-between gap-2">
             {dateStatsMap ? (
-              <div className="flex items-center gap-2.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2.5 text-[10px] font-semibold text-slate-600 dark:text-white">
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-pink-500 inline-block" />
+                  <span className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#FF8A1E] inline-block" />
                   <span>Belum diterima</span>
                 </span>
                 <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" />
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#22C55E] inline-block" />
                   <span>Sudah diterima</span>
                 </span>
               </div>
@@ -2397,7 +2400,7 @@ function ArrivalDatePickerModal({
                     onSelectDate('ALL');
                     onClose();
                   }}
-                  className="px-2.5 py-1.5 rounded-xl text-xs font-bold text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-500/10 hover:bg-pink-100 cursor-pointer"
+                  className="btn-3d-soft px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#2563EB] dark:text-[#FF3D8B] cursor-pointer"
                 >
                   Semua Tanggal
                 </button>
@@ -2405,7 +2408,7 @@ function ArrivalDatePickerModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-white/5 hover:bg-slate-200 cursor-pointer"
+                className="btn-3d-soft px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-white cursor-pointer"
               >
                 Tutup
               </button>

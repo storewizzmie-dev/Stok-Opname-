@@ -1676,7 +1676,7 @@ export default function App() {
                         className="w-full h-auto select-none overflow-visible"
                       >
                         <defs>
-                          {/* Active Bar Gradient: Blue in Light Mode, Silver-Grey in Dark Mode */}
+                          {/* Active Bar Gradient: Blue in Light Mode, Hot Pink in Dark Mode */}
                           <linearGradient
                             id="refActiveBarGrad"
                             x1="0"
@@ -1684,9 +1684,9 @@ export default function App() {
                             x2="0"
                             y2="1"
                           >
-                            <stop offset="0%" stopColor={isDark ? '#E4E4E7' : '#60A5FA'} />
-                            <stop offset="50%" stopColor={isDark ? '#A1A1AA' : '#2563EB'} />
-                            <stop offset="100%" stopColor={isDark ? '#52525B' : '#1D4ED8'} />
+                            <stop offset="0%" stopColor={isDark ? '#FF70A8' : '#60A5FA'} />
+                            <stop offset="50%" stopColor={isDark ? '#FF3D8B' : '#2563EB'} />
+                            <stop offset="100%" stopColor={isDark ? '#D81B68' : '#1D4ED8'} />
                           </linearGradient>
 
                           {/* Inactive Bar Gradient */}
@@ -1697,8 +1697,8 @@ export default function App() {
                             x2="0"
                             y2="1"
                           >
-                            <stop offset="0%" stopColor={isDark ? '#27272A' : '#EFF6FF'} />
-                            <stop offset="100%" stopColor={isDark ? '#3F3F46' : '#BFDBFE'} />
+                            <stop offset="0%" stopColor={isDark ? '#1A2D60' : '#EFF6FF'} />
+                            <stop offset="100%" stopColor={isDark ? '#2E4A8F' : '#BFDBFE'} />
                           </linearGradient>
 
                           {/* Glow Filter for the Smooth Curve */}
@@ -1713,8 +1713,8 @@ export default function App() {
                               dx="0"
                               dy="2"
                               stdDeviation="3"
-                              floodColor={isDark ? '#FFFFFF' : '#2563EB'}
-                              floodOpacity="0.32"
+                              floodColor={isDark ? '#FF3D8B' : '#2563EB'}
+                              floodOpacity="0.35"
                             />
                           </filter>
                         </defs>
@@ -2759,9 +2759,9 @@ export default function App() {
 
                       {/* ROW 3: RINCIAN PER BAGIAN (6 cols) + BARANG PRIORITAS DICEK (6 cols) */}
                       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-                        {/* Col 1 (6 cols): RINCIAN PER BAGIAN (Reference Layout with Grey Card/Buttons, Pure White Text, Blood-Red Minus in Dark Mode) */}
+                        {/* Col 1 (6 cols): RINCIAN PER BAGIAN (Reference Layout with Navy Card/Buttons, Pure White Text, Orange Minus & Subtle Hot Pink Accent in Dark Mode) */}
                         <MotionSection
-                          className="surface-3d lg:col-span-6 relative overflow-hidden rounded-3xl p-4 sm:p-6 flex flex-col justify-between border border-[#BFDBFE] dark:border-[#4A4A52]"
+                          className="surface-3d lg:col-span-6 relative overflow-hidden rounded-3xl p-4 sm:p-6 flex flex-col justify-between border border-[#BFDBFE] dark:border-[#2E4A8F]"
                         >
                           {/* Top Header: 3-Bar Icon Badge + Title & Subtitle + Info Button */}
                           <div className="relative z-10 flex items-start justify-between gap-3 mb-3">
@@ -2785,13 +2785,13 @@ export default function App() {
                                 className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
                                 style={{
                                   background: isDark
-                                    ? 'linear-gradient(145deg, #52525B 0%, #3F3F46 55%, #27272A 100%)'
+                                    ? 'linear-gradient(145deg, #FF66A3 0%, #FF3D8B 55%, #D81B68 100%)'
                                     : 'linear-gradient(145deg, #60A5FA 0%, #2563EB 55%, #1D4ED8 100%)',
                                   boxShadow: isDark
-                                    ? 'inset 0 2px 2px rgba(255, 255, 255, 0.28), inset 0 -2px 4px rgba(0, 0, 0, 0.45), 0 8px 18px -4px rgba(0, 0, 0, 0.7)'
+                                    ? 'inset 0 2px 2px rgba(255, 255, 255, 0.42), inset 0 -2px 4px rgba(0, 0, 0, 0.35), 0 8px 18px -4px rgba(255, 61, 139, 0.45)'
                                     : 'inset 0 2px 2px rgba(255, 255, 255, 0.5), inset 0 -2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px -4px rgba(37, 99, 235, 0.4)',
                                   border: isDark
-                                    ? '1px solid #71717A'
+                                    ? '1px solid #FF85B8'
                                     : '1px solid #93C5FD',
                                 }}
                               >
@@ -2870,7 +2870,7 @@ export default function App() {
                                     fill="none"
                                     stroke={
                                       isDark
-                                        ? 'rgba(255, 255, 255, 0.14)'
+                                        ? 'rgba(255, 255, 255, 0.16)'
                                         : 'rgba(37, 99, 235, 0.14)'
                                     }
                                     strokeWidth="2"
@@ -2887,7 +2887,7 @@ export default function App() {
                                         64
                                       )}
                                       fill={`url(#berandaDonutGrad-${idx})`}
-                                      stroke={isDark ? '#18181B' : '#FFFFFF'}
+                                      stroke={isDark ? '#0F1B3D' : '#FFFFFF'}
                                       strokeWidth="2"
                                       strokeLinejoin="round"
                                     />
@@ -2904,15 +2904,15 @@ export default function App() {
                                     pointerEvents="none"
                                   />
 
-                                  {/* Inner Pure Black Recessed Bezel Shadow Ring */}
+                                  {/* Inner Deep Navy Recessed Bezel Shadow Ring */}
                                   <circle
                                     cx="110"
                                     cy="110"
                                     r="64"
-                                    fill={isDark ? '#000000' : '#FFFFFF'}
+                                    fill={isDark ? '#0A1229' : '#FFFFFF'}
                                     stroke={
                                       isDark
-                                        ? '#141417'
+                                        ? '#14234C'
                                         : 'rgba(191, 219, 254, 0.9)'
                                     }
                                     strokeWidth="5"
@@ -2921,23 +2921,23 @@ export default function App() {
 
                                 {/* Center Content Overlay inside the Donut Hole */}
                                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none">
-                                  {/* Down Arrow Circle Icon (Blood Red for Total Kurang) */}
+                                  {/* Down Arrow Circle Icon (Orange for Total Kurang in Dark Mode) */}
                                   <span
                                     className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center mb-1"
                                     style={{
                                       background: isDark
-                                        ? 'rgba(185, 28, 28, 0.25)'
+                                        ? 'rgba(255, 138, 30, 0.22)'
                                         : 'rgba(37, 99, 235, 0.10)',
                                       border: isDark
-                                        ? '1.5px solid #D91414'
+                                        ? '1.5px solid #FF8A1E'
                                         : '1.5px solid rgba(59, 130, 246, 0.45)',
                                       boxShadow: isDark
-                                        ? '0 0 10px rgba(217, 20, 20, 0.4)'
+                                        ? '0 0 10px rgba(255, 138, 30, 0.35)'
                                         : 'none',
                                     }}
                                   >
                                     <svg
-                                      className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#D91414]"
+                                      className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#FF8A1E]"
                                       viewBox="0 0 24 24"
                                       fill="none"
                                       stroke="currentColor"
@@ -2954,7 +2954,7 @@ export default function App() {
                                     Total Kurang
                                   </span>
 
-                                  <span className="text-[10px] sm:text-[13px] font-extrabold font-mono text-rose-600 dark:text-[#D91414] tabular-nums tracking-tight leading-tight mt-0.5">
+                                  <span className="text-[10px] sm:text-[13px] font-extrabold font-mono text-rose-600 dark:text-[#FF8A1E] tabular-nums tracking-tight leading-tight mt-0.5">
                                     -Rp{' '}
                                     {Math.round(
                                       Math.abs(summary.totalNeg)
@@ -2965,7 +2965,7 @@ export default function App() {
                                     className="w-7 sm:w-9 h-[2px] rounded-full mt-1.5"
                                     style={{
                                       background: isDark
-                                        ? 'linear-gradient(90deg, transparent, #D91414, transparent)'
+                                        ? 'linear-gradient(90deg, transparent, #FF8A1E, transparent)'
                                         : 'linear-gradient(90deg, transparent, #2563EB, transparent)',
                                     }}
                                   />
@@ -3029,7 +3029,7 @@ export default function App() {
                             className="btn-3d-soft relative z-10 w-full mt-3 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl flex items-center justify-between gap-2 text-left transition-all cursor-pointer group"
                           >
                             <span className="flex items-center gap-2.5 min-w-0">
-                              <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#EFF6FF] dark:bg-[#27272A] border border-[#BFDBFE] dark:border-[#52525B] text-[#2563EB] dark:text-white">
+                              <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#EFF6FF] dark:bg-[#1C3066] border border-[#BFDBFE] dark:border-[#FF3D8B] text-[#2563EB] dark:text-[#FF3D8B]">
                                 <CalendarDays className="w-3.5 h-3.5" />
                               </span>
                               <span className="text-[11px] sm:text-xs font-medium text-[#334155] dark:text-white truncate">
@@ -3041,10 +3041,10 @@ export default function App() {
                               className="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold text-[#0F172A] dark:text-white inline-flex items-center gap-1.5 shrink-0"
                               style={{
                                 background: isDark
-                                  ? 'linear-gradient(165deg, #4A4A52 0%, #35353B 100%)'
+                                  ? 'linear-gradient(165deg, #2B4794 0%, #1C3066 100%)'
                                   : '#FFFFFF',
                                 border: isDark
-                                  ? '1px solid #71717A'
+                                  ? '1px solid #FF3D8B'
                                   : '1px solid #BFDBFE',
                               }}
                             >
