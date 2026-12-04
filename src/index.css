@@ -630,6 +630,11 @@ h1, h2, h3, .font-display { font-family: var(--font-display) !important; letter-
   background: var(--glass-panel-strong) !important;
   border: 1.5px solid var(--glass-border) !important;
   box-shadow: var(--glass-shadow-modal) !important;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), padding 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.wz-dynamic-island.is-collapsed {
+  padding: 0.26rem !important;
 }
 
 @media (max-width: 767px) {
@@ -1034,11 +1039,12 @@ nav.wz-navbar {
 .wz-topbar {
   position: relative;
   z-index: 20;
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: .65rem 1.15rem;
+  min-height: 3.6rem;
+  padding: .55rem 1.15rem;
   margin: 0 auto;
   max-width: 1560px;
   background: var(--glass-panel-strong);
@@ -1056,7 +1062,7 @@ nav.wz-navbar {
     0 3px 0 #070E22,
     0 12px 28px -8px rgba(4, 9, 24, 0.85);
 }
-@media (min-width: 768px) { .wz-topbar { padding: .85rem 1.75rem .75rem; } }
+@media (min-width: 768px) { .wz-topbar { display: flex; padding: .6rem 1.75rem; } }
 .wz-crumb { font: 700 .64rem/1.2 "JetBrains Mono", monospace; letter-spacing: .08em; text-transform: uppercase; color: #2563EB; margin-bottom: .2rem; }
 .dark .wz-crumb { color: #FFFFFF; }
 .wz-page-title { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.12rem, 2vw, 1.45rem); line-height: 1.15; letter-spacing: -.015em; color: #0F172A; }

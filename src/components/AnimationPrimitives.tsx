@@ -1,15 +1,10 @@
 // @ts-nocheck -- imported legacy code written for a looser tsconfig
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import Lenis from 'lenis';
-import { motion, HTMLMotionProps } from 'motion/react';
-
-gsap.registerPlugin(ScrollTrigger);
+import React, { useEffect, useRef } from 'react';
+import { HTMLMotionProps } from 'motion/react';
 
 /**
- * 1. LENIS SMOOTH SCROLL + GSAP SCROLLTRIGGER SYNC PROVIDER
- * Mengintegrasikan Lenis smooth scroll dengan GSAP ticker & ScrollTrigger.
+ * 1. FAST & LIGHTWEIGHT COUNT-UP + SCROLL ISOLATION PROVIDER
+ * Dioptimalkan agar sangat ringan (60fps) di Mode HP maupun Mode Laptop tanpa membebani CPU/GPU.
  */
 interface NumberTokenSpec {
   start: number;
@@ -23,7 +18,7 @@ interface NumberTokenSpec {
 interface TextNodeAnimState {
   targetText: string;
   currentFrameText: string;
-  rafId: number;
+  tokens: NumberTokenSpec[];
   isAnimating: boolean;
   startedAt: number;
 }
@@ -55,6 +50,7 @@ const EXCLUDED_COUNTUP_SELECTOR = [
   'h3',
   'h4',
   '.wz-kbd',
+  '.wz-island-wrap',
   '.s3-item-main > b',
   '.s3-item-main > small',
   '.v2-pitem b',
@@ -83,9 +79,22 @@ const EXCLUDED_COUNTUP_SELECTOR = [
 
 const NUMBER_TOKEN_RE = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+,\d+|\d+/g;
 
+function formatIdThousandsFast(intNum: number): string {
+  const s = String(Math.max(0, Math.trunc(intNum)));
+  if (s.length <= 3) return s;
+  let out = '';
+  let count = 0;
+  for (let i = s.length - 1; i >= 0; i--) {
+    if (count > 0 && count % 3 === 0) out = '.' + out;
+    out = s[i] + out;
+    count++;
+  }
+  return out;
+}
+
 function parseAnimatableTokens(text: string): NumberTokenSpec[] {
   const trimmed = text.trim();
-  if (!trimmed || trimmed.length > 170) return [];
+  if (!trimmed || trimmed.length > 140) return [];
   if (!/\d/.test(trimmed)) return [];
   // Never animate percentages, formulas, or packaging conversion rules
   if (
@@ -96,17 +105,14 @@ function parseAnimatableTokens(text: string): NumberTokenSpec[] {
   ) {
     return [];
   }
-  // Skip ESB account codes, ISO dates, or clock times
   if (/Kode\s+Akun|ESB\s*:/i.test(trimmed)) return [];
   if (/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}:\d{2}\b/.test(trimmed)) return [];
-  // Skip pure date strings that contain a month name without data keywords
   if (
     MONTH_WORD_RE.test(trimmed) &&
     !/\b(?:Rp|hari|baris|barang|diterima|item|sesi)\b/i.test(trimmed)
   ) {
     return [];
   }
-  // Skip uppercase product names with embedded numbers (e.g. "CUP 16 OZ", "MIE LV 1", "PLASTIK 15X30")
   if (
     /^[A-Z][A-Z0-9\s./()\-]+$/.test(trimmed) &&
     !/^(?:RP\b|TOTAL\b|SELISIH\b|KURANG\b|LEBIH\b|PAS\b|NET\b|GROSS\b|COGS\b)/.test(trimmed) &&
@@ -129,16 +135,9 @@ function parseAnimatableTokens(text: string): NumberTokenSpec[] {
     const before = text.slice(0, start);
     const after = text.slice(end);
 
-    // Skip 4-digit years (e.g. 2024..2035) when un-dotted
     if (/^20[23]\d$/.test(raw)) continue;
-
-    // Skip any token followed by %
     if (after.trimStart().startsWith('%')) continue;
-
-    // Skip day numbers adjacent to weekday or month names (e.g. "Sen, 2 Nov" or "1-30 November")
     if (WEEKDAY_PREFIX_RE.test(before) || MONTH_SUFFIX_RE.test(after)) continue;
-
-    // Skip numbered list prefixes at start of line like "1. Tanggal..."
     if (/^\s*$/.test(before) && /^\.\s+[A-Za-z]/.test(after)) continue;
 
     let targetValue = 0;
@@ -175,7 +174,6 @@ function parseAnimatableTokens(text: string): NumberTokenSpec[] {
     });
   }
 
-  // Only animate if at least one token has a non-zero target value
   if (!tokens.some((t) => t.targetValue > 0)) return [];
   return tokens;
 }
@@ -189,17 +187,16 @@ function formatTokenAtProgress(token: NumberTokenSpec, easedProgress: number): s
   }
   const current = token.targetValue * easedProgress;
   if (token.decimals > 0) {
-    if (token.useThousands) {
-      return current.toLocaleString('id-ID', {
-        minimumFractionDigits: token.decimals,
-        maximumFractionDigits: token.decimals,
-      });
-    }
-    return current.toFixed(token.decimals).replace('.', ',');
+    const fixed = current.toFixed(token.decimals);
+    const [iPart, dPart] = fixed.split('.');
+    const formattedInt = token.useThousands
+      ? formatIdThousandsFast(parseInt(iPart, 10))
+      : iPart;
+    return `${formattedInt},${dPart}`;
   }
   const rounded = Math.round(current);
   if (token.useThousands) {
-    return rounded.toLocaleString('id-ID', { maximumFractionDigits: 0 });
+    return formatIdThousandsFast(rounded);
   }
   return String(rounded);
 }
@@ -226,7 +223,6 @@ function shouldSkipTextNode(textNode: Text): boolean {
   if (!parent) return true;
   if (parent.closest(EXCLUDED_COUNTUP_SELECTOR)) return true;
 
-  // Skip day number inside compact date badge where previous sibling is a 3-letter month (e.g. DES / 03)
   const prevSiblingText = parent.previousElementSibling?.textContent?.trim() ?? '';
   if (SHORT_MONTH_EXACT_RE.test(prevSiblingText)) return true;
 
@@ -240,127 +236,138 @@ export function LenisGsapProvider({
   activeKey?: string;
   children: React.ReactNode;
 }) {
-  const lenisRef = useRef<Lenis | null>(null);
   const nodeStateMapRef = useRef<WeakMap<Text, TextNodeAnimState>>(new WeakMap());
-  const activeRafSetRef = useRef<Set<number>>(new Set());
+  const activeNodesRef = useRef<Set<Text>>(new Set());
+  const masterRafRef = useRef<number>(0);
 
-  const animateTextNode = React.useCallback((textNode: Text, forceRestart = false) => {
-    if (shouldSkipTextNode(textNode)) return;
+  const runMasterLoop = React.useCallback(() => {
+    const activeNodes = activeNodesRef.current;
+    if (activeNodes.size === 0) {
+      masterRafRef.current = 0;
+      return;
+    }
 
-    const currentDomValue = textNode.nodeValue ?? '';
+    const now = performance.now();
+    const countDurationMs = 520;
     const map = nodeStateMapRef.current;
-    const existing = map.get(textNode);
-    const nowPerf = performance.now();
 
-    // Determine true targetText:
-    // If the node is currently showing our intermediate animation frame, its true target is existing.targetText.
-    // Otherwise, React rendered a fresh string into textNode.nodeValue.
-    let targetText = currentDomValue;
-    if (existing && currentDomValue === existing.currentFrameText) {
-      targetText = existing.targetText;
-    }
-
-    // If this node ALREADY started animating to the exact same targetText within the last 220ms,
-    // let it continue smoothly from 0 instead of interrupting it
-    if (
-      existing &&
-      existing.isAnimating &&
-      existing.targetText === targetText &&
-      nowPerf - existing.startedAt < 220
-    ) {
-      return;
-    }
-
-    // If not forcing a restart and the target hasn't changed, skip
-    if (!forceRestart && existing && existing.targetText === targetText) {
-      return;
-    }
-
-    const tokens = parseAnimatableTokens(targetText);
-    if (!tokens.length) {
-      if (existing) {
-        if (existing.rafId) {
-          window.cancelAnimationFrame(existing.rafId);
-          activeRafSetRef.current.delete(existing.rafId);
-        }
-        existing.targetText = targetText;
-        existing.currentFrameText = targetText;
-        existing.isAnimating = false;
-      }
-      return;
-    }
-
-    if (existing?.rafId) {
-      window.cancelAnimationFrame(existing.rafId);
-      activeRafSetRef.current.delete(existing.rafId);
-    }
-
-    // Anchor at explicit ZERO (0 / 0,00) first so the user visibly sees the count start from 0
-    const initialFrame = buildFrameString(targetText, tokens, 0);
-    const state: TextNodeAnimState = {
-      targetText,
-      currentFrameText: initialFrame,
-      rafId: 0,
-      isAnimating: true,
-      startedAt: nowPerf,
-    };
-    map.set(textNode, state);
-    textNode.nodeValue = initialFrame;
-
-    // Hold at 0 for 150ms while card/menu entrance settles, then count up steadily over 1150ms
-    const zeroHoldMs = 150;
-    const countDurationMs = 1150;
-    const startTime = nowPerf;
-
-    const step = (now: number) => {
-      activeRafSetRef.current.delete(state.rafId);
-
+    activeNodes.forEach((textNode) => {
       if (!textNode.isConnected) {
-        state.isAnimating = false;
+        activeNodes.delete(textNode);
+        return;
+      }
+      const state = map.get(textNode);
+      if (!state || !state.isAnimating) {
+        activeNodes.delete(textNode);
         return;
       }
 
-      // Check if React updated this textNode in-place while we were animating
+      // If React updated this node in-place with a new value, snap or adopt it
       const liveValue = textNode.nodeValue ?? '';
-      if (liveValue !== state.currentFrameText) {
-        state.currentFrameText = '';
-        state.isAnimating = false;
-        animateTextNode(textNode, true);
-        return;
+      if (liveValue !== state.currentFrameText && liveValue !== state.targetText) {
+        state.targetText = liveValue;
+        const nextTokens = parseAnimatableTokens(liveValue);
+        if (!nextTokens.length) {
+          state.isAnimating = false;
+          activeNodes.delete(textNode);
+          return;
+        }
+        state.tokens = nextTokens;
+        state.startedAt = now;
       }
 
-      const totalElapsed = Math.max(0, now - startTime);
-      if (totalElapsed < zeroHoldMs) {
-        // Keep displaying 0 during the initial entrance hold
-        const nextId = window.requestAnimationFrame(step);
-        state.rafId = nextId;
-        activeRafSetRef.current.add(nextId);
-        return;
-      }
-
-      const activeElapsed = totalElapsed - zeroHoldMs;
-      const rawProgress = Math.min(1, activeElapsed / countDurationMs);
-      // Gentle progressive curve (exponent 1.55) so 0 -> 10% -> 25% -> 50% -> 75% -> 100% is clearly visible from 0
-      const eased = 1 - Math.pow(1 - rawProgress, 1.55);
+      const elapsed = Math.max(0, now - state.startedAt);
+      const rawProgress = Math.min(1, elapsed / countDurationMs);
+      const eased = 1 - Math.pow(1 - rawProgress, 1.65);
 
       if (rawProgress < 1) {
-        const nextFrame = buildFrameString(state.targetText, tokens, eased);
-        state.currentFrameText = nextFrame;
-        textNode.nodeValue = nextFrame;
-        const nextId = window.requestAnimationFrame(step);
-        state.rafId = nextId;
-        activeRafSetRef.current.add(nextId);
+        const nextFrame = buildFrameString(state.targetText, state.tokens, eased);
+        if (nextFrame !== state.currentFrameText) {
+          state.currentFrameText = nextFrame;
+          textNode.nodeValue = nextFrame;
+        }
       } else {
         state.currentFrameText = state.targetText;
         state.isAnimating = false;
         textNode.nodeValue = state.targetText;
+        activeNodes.delete(textNode);
       }
-    };
+    });
 
-    const firstId = window.requestAnimationFrame(step);
-    state.rafId = firstId;
-    activeRafSetRef.current.add(firstId);
+    if (activeNodes.size > 0) {
+      masterRafRef.current = window.requestAnimationFrame(runMasterLoop);
+    } else {
+      masterRafRef.current = 0;
+    }
   }, []);
+
+  const animateTextNode = React.useCallback(
+    (textNode: Text, forceRestart = false) => {
+      if (activeNodesRef.current.size >= 45 && !activeNodesRef.current.has(textNode)) {
+        return;
+      }
+      if (shouldSkipTextNode(textNode)) return;
+
+      const parent = textNode.parentElement;
+      if (parent) {
+        const rect = parent.getBoundingClientRect();
+        if (rect.bottom < -40 || rect.top > window.innerHeight + 80) {
+          return;
+        }
+      }
+
+      const currentDomValue = textNode.nodeValue ?? '';
+      const map = nodeStateMapRef.current;
+      const existing = map.get(textNode);
+      const nowPerf = performance.now();
+
+      let targetText = currentDomValue;
+      if (existing && currentDomValue === existing.currentFrameText) {
+        targetText = existing.targetText;
+      }
+
+      if (
+        existing &&
+        existing.isAnimating &&
+        existing.targetText === targetText &&
+        nowPerf - existing.startedAt < 180
+      ) {
+        return;
+      }
+
+      if (!forceRestart && existing && existing.targetText === targetText) {
+        return;
+      }
+
+      const tokens = parseAnimatableTokens(targetText);
+      if (!tokens.length) {
+        if (existing) {
+          existing.targetText = targetText;
+          existing.currentFrameText = targetText;
+          existing.isAnimating = false;
+          activeNodesRef.current.delete(textNode);
+        }
+        return;
+      }
+
+      const initialFrame = buildFrameString(targetText, tokens, 0);
+      const state: TextNodeAnimState = {
+        targetText,
+        currentFrameText: initialFrame,
+        tokens,
+        isAnimating: true,
+        startedAt: nowPerf,
+      };
+      map.set(textNode, state);
+      textNode.nodeValue = initialFrame;
+      activeNodesRef.current.add(textNode);
+
+      if (!masterRafRef.current) {
+        masterRafRef.current = window.requestAnimationFrame(runMasterLoop);
+      }
+    },
+    [runMasterLoop]
+  );
 
   const sweepContainerNumbers = React.useCallback(
     (rootNode: Node, forceRestart = false) => {
@@ -376,231 +383,99 @@ export function LenisGsapProvider({
       }
 
       const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
-      const textNodes: Text[] = [];
       let current = walker.nextNode();
-      while (current) {
-        textNodes.push(current as Text);
+      let count = 0;
+      while (current && count < 180) {
+        animateTextNode(current as Text, forceRestart);
         current = walker.nextNode();
-      }
-      for (const tn of textNodes) {
-        animateTextNode(tn, forceRestart);
+        count++;
       }
     },
     [animateTextNode]
   );
 
   useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    if (prefersReducedMotion) return;
-
-    const isInsideModalNode = (node: HTMLElement | null): boolean => {
-      if (!node || typeof node.closest !== 'function') return false;
-      return Boolean(
-        node.closest(
-          '[data-lenis-prevent], [role="dialog"], .s3-modal, .s3-sheet-root, .s3-sheet, .s3-sheet-body, .s3-detail-pane'
-        )
-      );
-    };
-
-    const lenis = new Lenis({
-      duration: 1.1,
-      easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.5,
-      prevent: (node: HTMLElement) => isInsideModalNode(node),
-    });
-    lenisRef.current = lenis;
-
-    lenis.on('scroll', ScrollTrigger.update);
-
-    const tickerCallback = (time: number) => {
-      lenis.raf(time * 1000);
-    };
-
-    gsap.ticker.add(tickerCallback);
-    gsap.ticker.lagSmoothing(0);
-
-    // Ensure wheel scrolling inside .s3-detail-pane or an open modal scrolls ONLY that container and never the background page / left item list
+    // Isolate wheel scrolling inside .s3-detail-pane (Laptop right-hand detail) so left item list never scrolls
     const handleGlobalWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement | null;
-
-      // 1. Right-hand detail pane in Harian & Cek Barang (Laptop mode)
       const detailPane = target?.closest?.('.s3-detail-pane') as HTMLElement | null;
-      if (detailPane) {
-        let el: HTMLElement | null = target;
-        while (el && el !== detailPane && el !== document.body) {
-          const style = window.getComputedStyle(el);
-          const canScrollY =
-            (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
-            el.scrollHeight > el.clientHeight + 1;
-          if (canScrollY) {
-            const atTop = el.scrollTop <= 0 && e.deltaY < 0;
-            const atBottom =
-              el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
-              e.deltaY > 0;
-            if (!atTop && !atBottom) {
-              e.stopPropagation();
-              return;
-            }
-          }
-          el = el.parentElement;
-        }
-
-        const paneCanScroll = detailPane.scrollHeight > detailPane.clientHeight + 1;
-        if (!paneCanScroll) {
-          e.preventDefault();
-          e.stopPropagation();
-          return;
-        }
-        const atPaneTop = detailPane.scrollTop <= 0 && e.deltaY < 0;
-        const atPaneBottom =
-          detailPane.scrollTop + detailPane.clientHeight >=
-            detailPane.scrollHeight - 1 && e.deltaY > 0;
-        if (atPaneTop || atPaneBottom) {
-          e.preventDefault();
-        }
-        e.stopPropagation();
-        return;
-      }
-
-      // 2. Open modal / sheet
-      const modalRoot = target?.closest?.(
-        '[role="dialog"], .s3-modal, .s3-sheet-root'
-      ) as HTMLElement | null;
-
-      const anyOpenModal =
-        modalRoot ||
-        (document.querySelector(
-          '[role="dialog"], .s3-modal, .s3-sheet-root'
-        ) as HTMLElement | null);
-
-      if (!anyOpenModal) return;
+      if (!detailPane) return;
 
       let el: HTMLElement | null = target;
-      while (el && el !== anyOpenModal && el !== document.body) {
+      while (el && el !== detailPane && el !== document.body) {
         const style = window.getComputedStyle(el);
         const canScrollY =
           (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
-          el.scrollHeight > el.clientHeight;
+          el.scrollHeight > el.clientHeight + 1;
         if (canScrollY) {
           const atTop = el.scrollTop <= 0 && e.deltaY < 0;
           const atBottom =
             el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
             e.deltaY > 0;
-          if (atTop || atBottom) {
-            e.preventDefault();
+          if (!atTop && !atBottom) {
+            e.stopPropagation();
+            return;
           }
-          return;
         }
         el = el.parentElement;
       }
 
-      const candidates = Array.from(
-        anyOpenModal.querySelectorAll<HTMLElement>(
-          '.s3-sheet-body, [data-modal-scroll], .overflow-y-auto'
-        )
-      );
-      const scrollBox =
-        candidates.find((c) => c.scrollHeight > c.clientHeight) ??
-        candidates[0];
-
-      e.preventDefault();
-      if (scrollBox) {
-        scrollBox.scrollTop += e.deltaY;
+      const paneCanScroll = detailPane.scrollHeight > detailPane.clientHeight + 1;
+      if (!paneCanScroll) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
       }
+      const atPaneTop = detailPane.scrollTop <= 0 && e.deltaY < 0;
+      const atPaneBottom =
+        detailPane.scrollTop + detailPane.clientHeight >=
+          detailPane.scrollHeight - 1 && e.deltaY > 0;
+      if (atPaneTop || atPaneBottom) {
+        e.preventDefault();
+      }
+      e.stopPropagation();
     };
 
     window.addEventListener('wheel', handleGlobalWheel, { passive: false });
 
-    // Observe newly mounted DOM nodes (modals, expanded accordions, sub-pages, list items)
-    const observer = new MutationObserver((mutations) => {
-      for (const m of mutations) {
-        m.addedNodes.forEach((added) => {
-          if (
-            added.nodeType === Node.ELEMENT_NODE ||
-            added.nodeType === Node.TEXT_NODE
-          ) {
-            sweepContainerNumbers(added, true);
-          }
-        });
-      }
-    });
-
-    observer.observe(document.body, {
-      childList: true,
-      subtree: true,
-    });
-
-    // Global click & select change listener:
-    // - Clicking any main menu / nav button or filter tab forces all numbers on screen to count up from 0
-    // - Clicking any product/accordion button sweeps for any updated or newly displayed numbers
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== 'function') return;
 
       const isFullCountUpTrigger = Boolean(
         target.closest(
-          '.wz-island-item, .wz-side-item, .wz-dock-item, .wz-nav-item, .v2-seg button, .s3-seg button, .s3-chips button, .s3-tape-day, .s3-tape-all'
+          '.wz-island-item, .wz-side-item, .wz-dock-item, .wz-nav-item, .v2-seg button, .s3-seg button, .s3-tape-day, .s3-tape-all'
         )
       );
-      const isInteractiveTrigger =
-        isFullCountUpTrigger ||
-        Boolean(
-          target.closest(
-            'button, [role="tab"], .s3-item, .v2-pitem, .v2-cal-cell, .v2-bar-col'
-          )
-        );
+      if (!isFullCountUpTrigger) return;
 
-      if (!isInteractiveTrigger) return;
-
-      window.setTimeout(() => {
+      window.requestAnimationFrame(() => {
         const appRoot =
-          document.querySelector('.app-canvas-bg') ?? document.body;
-        sweepContainerNumbers(appRoot, isFullCountUpTrigger);
-      }, 24);
-    };
-
-    const handleGlobalChange = (e: Event) => {
-      const target = e.target as HTMLElement | null;
-      if (!target || target.tagName !== 'SELECT') return;
-      window.setTimeout(() => {
-        const appRoot =
-          document.querySelector('.app-canvas-bg') ?? document.body;
+          document.querySelector('.wz-main') ?? document.body;
         sweepContainerNumbers(appRoot, true);
-      }, 24);
+      });
     };
 
     window.addEventListener('click', handleGlobalClick, true);
-    window.addEventListener('change', handleGlobalChange, true);
 
     return () => {
       window.removeEventListener('wheel', handleGlobalWheel);
       window.removeEventListener('click', handleGlobalClick, true);
-      window.removeEventListener('change', handleGlobalChange, true);
-      observer.disconnect();
-      activeRafSetRef.current.forEach((id) => window.cancelAnimationFrame(id));
-      activeRafSetRef.current.clear();
-      gsap.ticker.remove(tickerCallback);
-      lenis.destroy();
-      lenisRef.current = null;
+      if (masterRafRef.current) {
+        window.cancelAnimationFrame(masterRafRef.current);
+        masterRafRef.current = 0;
+      }
+      activeNodesRef.current.clear();
     };
   }, [sweepContainerNumbers]);
 
   useEffect(() => {
     const rafId = window.requestAnimationFrame(() => {
-      const appRoot = document.querySelector('.app-canvas-bg') ?? document.body;
+      const appRoot = document.querySelector('.wz-main') ?? document.body;
       sweepContainerNumbers(appRoot, true);
     });
-    const timer = window.setTimeout(() => {
-      ScrollTrigger.refresh();
-    }, 120);
     return () => {
       window.cancelAnimationFrame(rafId);
-      window.clearTimeout(timer);
     };
   }, [activeKey, sweepContainerNumbers]);
 
@@ -608,84 +483,21 @@ export function LenisGsapProvider({
 }
 
 /**
- * 2. GSAP + SCROLLTRIGGER PER-WORD HEADING REVEAL
- * Memecah teks judul menjadi per kata dan menganimasikannya saat di-scroll dengan GSAP + ScrollTrigger.
+ * 2. LIGHTWEIGHT HEADING TITLE (Tanpa overhead GSAP ScrollTrigger per kata)
  */
 export function GsapWordTitle({
   text,
   className = '',
-  stagger = 0.045,
 }: {
   text: string;
   className?: string;
   stagger?: number;
 }) {
-  const containerRef = useRef<HTMLSpanElement>(null);
-  const words = text.trim().split(/\s+/).filter(Boolean);
-
-  useLayoutEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
-    const prefersReducedMotion =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
-
-    const ctx = gsap.context(() => {
-      const wordNodes = el.querySelectorAll('.gsap-split-word');
-      if (!wordNodes.length) return;
-
-      gsap.fromTo(
-        wordNodes,
-        {
-          yPercent: 95,
-          opacity: 0,
-          rotateX: -20,
-        },
-        {
-          yPercent: 0,
-          opacity: 1,
-          rotateX: 0,
-          duration: 0.62,
-          stagger,
-          ease: 'power3.out',
-           overwrite: 'auto',
-          scrollTrigger: {
-            trigger: el,
-            start: 'top 93%',
-            toggleActions: 'play none none reverse',
-          },
-        }
-      );
-    }, el);
-
-    return () => {
-      ctx.revert();
-    };
-  }, [text, stagger]);
-
-  return (
-    <span
-      ref={containerRef}
-      className={`inline-flex flex-wrap items-baseline gap-x-[0.28em] ${className}`}
-    >
-      {words.map((word, idx) => (
-        <span
-          key={`${word}-${idx}`}
-          className="inline-block overflow-hidden py-0.5 -my-0.5"
-        >
-          <span className="gsap-split-word inline-block will-change-transform">
-            {word}
-          </span>
-        </span>
-      ))}
-    </span>
-  );
+  return <span className={className}>{text}</span>;
 }
 
 /**
- * 3. MOTION CARD & SECTION (Animasi masuk card saat scroll & efek hover interaktif)
+ * 3. LIGHTWEIGHT CARD & SECTION (Tanpa IntersectionObserver/Spring berat di setiap kartu)
  */
 interface MotionSectionProps extends HTMLMotionProps<'section'> {
   delay?: number;
@@ -694,36 +506,16 @@ interface MotionSectionProps extends HTMLMotionProps<'section'> {
 }
 
 export function MotionSection({
-  delay = 0,
-  hoverLift = true,
   children,
   className = '',
-  ...rest
+  onClick,
+  style,
+  id,
 }: MotionSectionProps) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 22, scale: 0.99 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.08 }}
-      transition={{
-        type: 'spring',
-        stiffness: 240,
-        damping: 24,
-        delay,
-      }}
-      whileHover={
-        hoverLift
-          ? {
-              y: -3,
-              transition: { type: 'spring', stiffness: 360, damping: 22 },
-            }
-          : undefined
-      }
-      className={className}
-      {...rest}
-    >
+    <section id={id} onClick={onClick as any} style={style as any} className={className}>
       {children}
-    </motion.section>
+    </section>
   );
 }
 
@@ -734,37 +526,16 @@ interface MotionCardProps extends HTMLMotionProps<'div'> {
 }
 
 export function MotionCard({
-  delay = 0,
-  hoverLift = true,
   children,
   className = '',
-  ...rest
+  onClick,
+  style,
+  id,
 }: MotionCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 18, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.1 }}
-      transition={{
-        type: 'spring',
-        stiffness: 260,
-        damping: 23,
-        delay,
-      }}
-      whileHover={
-        hoverLift
-          ? {
-              y: -4,
-              scale: 1.008,
-              transition: { type: 'spring', stiffness: 380, damping: 20 },
-            }
-          : undefined
-      }
-      className={className}
-      {...rest}
-    >
+    <div id={id} onClick={onClick as any} style={style as any} className={className}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 
@@ -774,38 +545,30 @@ interface MotionCardButtonProps extends HTMLMotionProps<'button'> {
 }
 
 export function MotionCardButton({
-  delay = 0,
   children,
   className = '',
-  ...rest
+  onClick,
+  disabled,
+  type = 'button',
+  title,
+  style,
 }: MotionCardButtonProps) {
   return (
-    <motion.button
-      initial={{ opacity: 0, y: 18, scale: 0.985 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{
-        type: 'spring',
-        stiffness: 270,
-        damping: 22,
-        delay,
-      }}
-      whileHover={{
-        y: -5,
-        scale: 1.012,
-        transition: { type: 'spring', stiffness: 400, damping: 18 },
-      }}
-      whileTap={{ scale: 0.985 }}
-      className={className}
-      {...rest}
+    <button
+      type={type as any}
+      disabled={disabled}
+      title={title}
+      onClick={onClick as any}
+      style={style as any}
+      className={`transition-transform duration-150 active:scale-[0.99] ${className}`}
     >
       {children}
-    </motion.button>
+    </button>
   );
 }
 
 /**
- * 4. AI TYPEWRITER TEXT (Efek AI Sedang Mengetik secara Halus & Format Rapi Tanpa Tanda Bintang *)
+ * 4. AI TYPEWRITER TEXT
  */
 function sanitizeDisplayLine(line: string): string {
   return line
@@ -817,7 +580,6 @@ function sanitizeDisplayLine(line: string): string {
 }
 
 function renderFormattedLineContent(content: string): React.ReactNode {
-  // Highlight label before ":" or " — " if short (e.g. "Beranda: Ringkasan..." or "Kurang: -Rp 20.824.883")
   const colonIdx = content.indexOf(':');
   if (colonIdx > 1 && colonIdx <= 42) {
     const label = content.slice(0, colonIdx).trim();
@@ -889,13 +651,11 @@ export function AiTypewriterText({
     setVisibleChars(0);
     setIsTyping(true);
 
-    // Dynamic typing speed: finishes short replies in ~1.2s and long replies in ~2.4s
-    const charsPerTick = Math.max(2, Math.ceil(cleanText.length / 115));
+    const charsPerTick = Math.max(4, Math.ceil(cleanText.length / 75));
     let current = 0;
 
     const intervalId = window.setInterval(() => {
       current += charsPerTick;
-      // Snap cleanly to next space if within 4 characters for natural word-by-word feel
       if (current < cleanText.length) {
         const nextSpace = cleanText.indexOf(' ', current);
         if (nextSpace !== -1 && nextSpace - current <= 4) {
@@ -913,7 +673,7 @@ export function AiTypewriterText({
         setVisibleChars(current);
         onProgressRef.current?.();
       }
-    }, 18);
+    }, 22);
 
     return () => {
       window.clearInterval(intervalId);
@@ -954,7 +714,6 @@ export function AiTypewriterText({
           return <div key={idx} className="h-1" />;
         }
 
-        // Numbered heading (e.g. "1. Apa yang aplikasi ini lakukan?")
         const numberedMatch = line.match(/^(\d+)\.\s+(.*)$/);
         if (numberedMatch) {
           const num = numberedMatch[1];
@@ -975,7 +734,6 @@ export function AiTypewriterText({
           );
         }
 
-        // Bullet item (e.g. "- Stok Opname: ..." or "• Barang Kurang...")
         const bulletMatch = line.match(/^([-•●▪‣])\s+(.*)$/);
         if (bulletMatch) {
           const body = bulletMatch[2];
@@ -1000,4 +758,3 @@ export function AiTypewriterText({
     </div>
   );
 }
-
