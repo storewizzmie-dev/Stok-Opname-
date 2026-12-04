@@ -1,10 +1,10 @@
 // @ts-nocheck -- imported legacy code written for a looser tsconfig
 import React, { useEffect, useRef } from 'react';
-import { HTMLMotionProps } from 'motion/react';
+import { motion, HTMLMotionProps } from 'motion/react';
 
 /**
  * 1. FAST & LIGHTWEIGHT COUNT-UP + SCROLL ISOLATION PROVIDER
- * Dioptimalkan agar sangat ringan (60fps) di Mode HP maupun Mode Laptop tanpa membebani CPU/GPU.
+ * Dioptimalkan agar sangat ringan (60fps) di Mode HP maupun Mode Laptop dengan animasi halus & perlahan.
  */
 interface NumberTokenSpec {
   start: number;
@@ -248,7 +248,8 @@ export function LenisGsapProvider({
     }
 
     const now = performance.now();
-    const countDurationMs = 520;
+    const zeroHoldMs = 65;
+    const countDurationMs = 860;
     const map = nodeStateMapRef.current;
 
     activeNodes.forEach((textNode) => {
@@ -262,7 +263,6 @@ export function LenisGsapProvider({
         return;
       }
 
-      // If React updated this node in-place with a new value, snap or adopt it
       const liveValue = textNode.nodeValue ?? '';
       if (liveValue !== state.currentFrameText && liveValue !== state.targetText) {
         state.targetText = liveValue;
@@ -276,9 +276,13 @@ export function LenisGsapProvider({
         state.startedAt = now;
       }
 
-      const elapsed = Math.max(0, now - state.startedAt);
+      const totalElapsed = Math.max(0, now - state.startedAt);
+      if (totalElapsed < zeroHoldMs) {
+        return;
+      }
+      const elapsed = totalElapsed - zeroHoldMs;
       const rawProgress = Math.min(1, elapsed / countDurationMs);
-      const eased = 1 - Math.pow(1 - rawProgress, 1.65);
+      const eased = 1 - Math.pow(1 - rawProgress, 2.1);
 
       if (rawProgress < 1) {
         const nextFrame = buildFrameString(state.targetText, state.tokens, eased);
@@ -303,7 +307,7 @@ export function LenisGsapProvider({
 
   const animateTextNode = React.useCallback(
     (textNode: Text, forceRestart = false) => {
-      if (activeNodesRef.current.size >= 45 && !activeNodesRef.current.has(textNode)) {
+      if (activeNodesRef.current.size >= 55 && !activeNodesRef.current.has(textNode)) {
         return;
       }
       if (shouldSkipTextNode(textNode)) return;
@@ -311,7 +315,7 @@ export function LenisGsapProvider({
       const parent = textNode.parentElement;
       if (parent) {
         const rect = parent.getBoundingClientRect();
-        if (rect.bottom < -40 || rect.top > window.innerHeight + 80) {
+        if (rect.bottom < -40 || rect.top > window.innerHeight + 100) {
           return;
         }
       }
@@ -330,7 +334,7 @@ export function LenisGsapProvider({
         existing &&
         existing.isAnimating &&
         existing.targetText === targetText &&
-        nowPerf - existing.startedAt < 180
+        nowPerf - existing.startedAt < 200
       ) {
         return;
       }
@@ -385,7 +389,7 @@ export function LenisGsapProvider({
       const walker = document.createTreeWalker(rootNode, NodeFilter.SHOW_TEXT);
       let current = walker.nextNode();
       let count = 0;
-      while (current && count < 180) {
+      while (current && count < 200) {
         animateTextNode(current as Text, forceRestart);
         current = walker.nextNode();
         count++;
@@ -395,7 +399,6 @@ export function LenisGsapProvider({
   );
 
   useEffect(() => {
-    // Isolate wheel scrolling inside .s3-detail-pane (Laptop right-hand detail) so left item list never scrolls
     const handleGlobalWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement | null;
       const detailPane = target?.closest?.('.s3-detail-pane') as HTMLElement | null;
@@ -483,7 +486,7 @@ export function LenisGsapProvider({
 }
 
 /**
- * 2. LIGHTWEIGHT HEADING TITLE (Tanpa overhead GSAP ScrollTrigger per kata)
+ * 2. LIGHTWEIGHT HEADING TITLE
  */
 export function GsapWordTitle({
   text,
@@ -497,8 +500,11 @@ export function GsapWordTitle({
 }
 
 /**
- * 3. LIGHTWEIGHT CARD & SECTION (Tanpa IntersectionObserver/Spring berat di setiap kartu)
+ * 3. SMOOTH & GRADUAL GPU-ACCELERATED CARD & SECTION ENTRANCE
+ * Menggunakan cubic-bezier halus pada saat mount tanpa IntersectionObserver berat saat scroll.
  */
+const SMOOTH_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 interface MotionSectionProps extends HTMLMotionProps<'section'> {
   delay?: number;
   hoverLift?: boolean;
@@ -506,16 +512,25 @@ interface MotionSectionProps extends HTMLMotionProps<'section'> {
 }
 
 export function MotionSection({
+  delay = 0,
   children,
   className = '',
-  onClick,
-  style,
-  id,
+  ...rest
 }: MotionSectionProps) {
   return (
-    <section id={id} onClick={onClick as any} style={style as any} className={className}>
+    <motion.section
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{
+        duration: 0.48,
+        delay: Math.min(delay, 0.28),
+        ease: SMOOTH_EASE,
+      }}
+      className={className}
+      {...rest}
+    >
       {children}
-    </section>
+    </motion.section>
   );
 }
 
@@ -526,16 +541,25 @@ interface MotionCardProps extends HTMLMotionProps<'div'> {
 }
 
 export function MotionCard({
+  delay = 0,
   children,
   className = '',
-  onClick,
-  style,
-  id,
+  ...rest
 }: MotionCardProps) {
   return (
-    <div id={id} onClick={onClick as any} style={style as any} className={className}>
+    <motion.div
+      initial={{ opacity: 0, y: 14, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{
+        duration: 0.45,
+        delay: Math.min(delay, 0.28),
+        ease: SMOOTH_EASE,
+      }}
+      className={className}
+      {...rest}
+    >
       {children}
-    </div>
+    </motion.div>
   );
 }
 
@@ -545,25 +569,26 @@ interface MotionCardButtonProps extends HTMLMotionProps<'button'> {
 }
 
 export function MotionCardButton({
+  delay = 0,
   children,
   className = '',
-  onClick,
-  disabled,
-  type = 'button',
-  title,
-  style,
+  ...rest
 }: MotionCardButtonProps) {
   return (
-    <button
-      type={type as any}
-      disabled={disabled}
-      title={title}
-      onClick={onClick as any}
-      style={style as any}
-      className={`transition-transform duration-150 active:scale-[0.99] ${className}`}
+    <motion.button
+      initial={{ opacity: 0, y: 14, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{
+        duration: 0.45,
+        delay: Math.min(delay, 0.28),
+        ease: SMOOTH_EASE,
+      }}
+      whileTap={{ scale: 0.985 }}
+      className={className}
+      {...rest}
     >
       {children}
-    </button>
+    </motion.button>
   );
 }
 

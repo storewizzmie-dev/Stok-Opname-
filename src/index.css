@@ -630,7 +630,6 @@ h1, h2, h3, .font-display { font-family: var(--font-display) !important; letter-
   background: var(--glass-panel-strong) !important;
   border: 1.5px solid var(--glass-border) !important;
   box-shadow: var(--glass-shadow-modal) !important;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), padding 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .wz-dynamic-island.is-collapsed {
