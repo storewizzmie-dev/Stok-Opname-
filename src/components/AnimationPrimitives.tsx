@@ -544,7 +544,7 @@ export function LenisGsapProvider({
 
       const isFullCountUpTrigger = Boolean(
         target.closest(
-          '.wz-side-item, .wz-dock-item, .wz-nav-item, .v2-seg button, .s3-seg button, .s3-chips button, .s3-tape-day, .s3-tape-all'
+          '.wz-island-item, .wz-side-item, .wz-dock-item, .wz-nav-item, .v2-seg button, .s3-seg button, .s3-chips button, .s3-tape-day, .s3-tape-all'
         )
       );
       const isInteractiveTrigger =
