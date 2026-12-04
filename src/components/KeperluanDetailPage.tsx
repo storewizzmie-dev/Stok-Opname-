@@ -52,7 +52,7 @@ export const KEPERLUAN_GROUP_LIST: KeperluanGroupDefinition[] = [
       'Bahan baku utama makanan, mie, dimsum, daging/ayam, sayuran, bumbu masakan, saus, dan minyak.',
     indicationNeg: 'Potensi waste / takaran porsi berlebih',
     indicationPos: 'Potensi porsi kurang / belum terpotong di sistem',
-    barColor: '#D65106',
+    barColor: 'var(--t-acc-500)',
     badgeClass:
       'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
   },
@@ -64,7 +64,7 @@ export const KEPERLUAN_GROUP_LIST: KeperluanGroupDefinition[] = [
       'Paper bowl, lunch box, cup, tutup (lid), sedotan, sumpit, sendok, kantong plastik, dan stiker kemasan.',
     indicationNeg: 'Potensi salah input / tercecer / hilang',
     indicationPos: 'Potensi salah hitung pack/pcs atau take-away belum tercatat',
-    barColor: '#95C747',
+    barColor: 'var(--t-acc-400)',
     badgeClass:
       'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
   },
@@ -76,7 +76,7 @@ export const KEPERLUAN_GROUP_LIST: KeperluanGroupDefinition[] = [
       'Susu, sirup, bubuk minuman (powder), teh, kopi, krimer, topping minuman, jelly, boba, dan gelato.',
     indicationNeg: 'Potensi takaran resep berlebih / tumpah di bar',
     indicationPos: 'Potensi takaran minuman kurang / selisih konversi botol-ml',
-    barColor: '#928573',
+    barColor: 'var(--t-acc-600)',
     badgeClass:
       'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30',
   },
@@ -88,7 +88,7 @@ export const KEPERLUAN_GROUP_LIST: KeperluanGroupDefinition[] = [
       'Tisu, sabun cuci, cairan pembersih (chemical), sanitizer, gas LPG, ATK, dan perlengkapan operasional harian.',
     indicationNeg: 'Pemakaian kebersihan harian / selisih pencatatan',
     indicationPos: 'Stok gudang operasional belum diinput pemakaian',
-    barColor: '#D65106',
+    barColor: 'var(--t-acc-300)',
     badgeClass:
       'bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30',
   },

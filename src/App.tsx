@@ -196,7 +196,7 @@ const KEPERLUAN_GROUP_DEFINITIONS: KeperluanGroupMeta[] = [
     shortLabel: 'Bahan Makanan',
     indicationNeg: 'Potensi waste / takaran porsi berlebih',
     indicationPos: 'Potensi porsi kurang / belum terpotong di sistem',
-    barColor: '#D65106',
+    barColor: '#2563EB',
     badgeClass:
       'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30',
   },
@@ -206,7 +206,7 @@ const KEPERLUAN_GROUP_DEFINITIONS: KeperluanGroupMeta[] = [
     shortLabel: 'Kemasan & Plastik',
     indicationNeg: 'Potensi salah input / tercecer / hilang',
     indicationPos: 'Potensi salah hitung pack/pcs atau take-away belum tercatat',
-    barColor: '#95C747',
+    barColor: '#0284C7',
     badgeClass:
       'bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30',
   },
@@ -216,7 +216,7 @@ const KEPERLUAN_GROUP_DEFINITIONS: KeperluanGroupMeta[] = [
     shortLabel: 'Bahan Minuman',
     indicationNeg: 'Potensi takaran resep berlebih / tumpah di bar',
     indicationPos: 'Potensi takaran minuman kurang / selisih konversi botol-ml',
-    barColor: '#928573',
+    barColor: '#0891B2',
     badgeClass:
       'bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30',
   },
@@ -226,7 +226,7 @@ const KEPERLUAN_GROUP_DEFINITIONS: KeperluanGroupMeta[] = [
     shortLabel: 'Operasional',
     indicationNeg: 'Pemakaian kebersihan harian / selisih pencatatan',
     indicationPos: 'Stok gudang operasional belum diinput pemakaian',
-    barColor: '#D65106',
+    barColor: '#475569',
     badgeClass:
       'bg-violet-50 dark:bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-500/30',
   },
@@ -1676,7 +1676,7 @@ export default function App() {
                         className="w-full h-auto select-none overflow-visible"
                       >
                         <defs>
-                          {/* Pink-to-Purple Gradient for Active Bars */}
+                          {/* Active Bar Gradient: Blue in Light Mode, Silver-Grey in Dark Mode */}
                           <linearGradient
                             id="refActiveBarGrad"
                             x1="0"
@@ -1684,12 +1684,12 @@ export default function App() {
                             x2="0"
                             y2="1"
                           >
-                            <stop offset="0%" stopColor="#FE7A43" />
-                            <stop offset="50%" stopColor="#D24E00" />
-                            <stop offset="100%" stopColor="#A33D05" />
+                            <stop offset="0%" stopColor={isDark ? '#E4E4E7' : '#60A5FA'} />
+                            <stop offset="50%" stopColor={isDark ? '#A1A1AA' : '#2563EB'} />
+                            <stop offset="100%" stopColor={isDark ? '#52525B' : '#1D4ED8'} />
                           </linearGradient>
 
-                          {/* Soft Pink-Lavender Gradient for Inactive Bars on White */}
+                          {/* Inactive Bar Gradient */}
                           <linearGradient
                             id="refMutedBarGrad"
                             x1="0"
@@ -1697,11 +1697,11 @@ export default function App() {
                             x2="0"
                             y2="1"
                           >
-                            <stop offset="0%" stopColor="#F3EEEA" />
-                            <stop offset="100%" stopColor="#FBD6C8" />
+                            <stop offset="0%" stopColor={isDark ? '#27272A' : '#EFF6FF'} />
+                            <stop offset="100%" stopColor={isDark ? '#3F3F46' : '#BFDBFE'} />
                           </linearGradient>
 
-                          {/* Soft Pink-Purple Glow Filter for the Smooth Curve */}
+                          {/* Glow Filter for the Smooth Curve */}
                           <filter
                             id="refMagentaGlow"
                             x="-20%"
@@ -1713,7 +1713,7 @@ export default function App() {
                               dx="0"
                               dy="2"
                               stdDeviation="3"
-                              floodColor="#BE490C"
+                              floodColor={isDark ? '#FFFFFF' : '#2563EB'}
                               floodOpacity="0.32"
                             />
                           </filter>
@@ -1731,7 +1731,7 @@ export default function App() {
                                 x={plotLeft - 10}
                                 y={yPos + 4}
                                 textAnchor="end"
-                                fill="#924D32"
+                                fill={isDark ? '#FFFFFF' : '#334155'}
                                 fontSize="10"
                                 fontFamily="ui-monospace, monospace"
                               >
@@ -1744,7 +1744,7 @@ export default function App() {
                                 y1={yPos}
                                 x2={svgW - plotRight}
                                 y2={yPos}
-                                stroke="#E9E5E0"
+                                stroke={isDark ? '#2E2E33' : '#DBEAFE'}
                                 strokeWidth="1"
                               />
                             </g>
@@ -1790,7 +1790,7 @@ export default function App() {
                                       y1={plotTop - 10}
                                       x2={pt.cx - Math.round(colSlotW / 2)}
                                       y2={baseY}
-                                      stroke="rgba(190,73,12, 0.35)"
+                                      stroke={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(37,99,235,0.35)'}
                                       strokeWidth="1.5"
                                       strokeDasharray="4 4"
                                     />
@@ -1798,7 +1798,7 @@ export default function App() {
                                       x={pt.cx}
                                       y={plotTop - 14}
                                       textAnchor="middle"
-                                      fill="#BE490C"
+                                      fill={isDark ? '#FFFFFF' : '#1D4ED8'}
                                       fontSize="9"
                                       fontWeight="800"
                                     >
@@ -1822,10 +1822,14 @@ export default function App() {
                                 }
                                 stroke={
                                   pt.isFocused
-                                    ? '#A33D05'
+                                    ? isDark
+                                      ? '#FFFFFF'
+                                      : '#1D4ED8'
                                     : pt.isActive
                                     ? 'transparent'
-                                    : '#F8C8B6'
+                                    : isDark
+                                    ? '#3F3F46'
+                                    : '#BFDBFE'
                                 }
                                 strokeWidth={pt.isFocused ? '2' : '1'}
                               />
@@ -1836,7 +1840,7 @@ export default function App() {
                                   x={pt.cx}
                                   y={Math.max(12, pt.barY - 6)}
                                   textAnchor="middle"
-                                  fill="#722600"
+                                  fill={isDark ? '#FFFFFF' : '#0F172A'}
                                   fontSize="10.5"
                                   fontWeight="800"
                                   fontFamily="ui-monospace, monospace"
@@ -1848,12 +1852,12 @@ export default function App() {
                           );
                         })}
 
-                        {/* Smooth Cubic-Bezier Pink-Purple Curve Overlay */}
+                        {/* Smooth Cubic-Bezier Curve Overlay */}
                         {smoothCurvePath && (
                           <path
                             d={smoothCurvePath}
                             fill="none"
-                            stroke="#BE490C"
+                            stroke={isDark ? '#FFFFFF' : '#2563EB'}
                             strokeWidth="2.75"
                             strokeLinecap="round"
                             filter="url(#refMagentaGlow)"
@@ -1879,14 +1883,14 @@ export default function App() {
                                 cx={pt.cx}
                                 cy={pt.lineY}
                                 r="6.5"
-                                fill="rgba(214,81,6, 0.2)"
+                                fill={isDark ? 'rgba(255,255,255,0.22)' : 'rgba(37,99,235,0.2)'}
                               />
                               <circle
                                 cx={pt.cx}
                                 cy={pt.lineY}
                                 r="4"
                                 fill="#FFFFFF"
-                                stroke="#A33D05"
+                                stroke={isDark ? '#52525B' : '#1D4ED8'}
                                 strokeWidth="2.5"
                               />
                             </g>
@@ -2291,13 +2295,48 @@ export default function App() {
                         : Math.abs(b.posVal) - Math.abs(a.posVal)
                   );
 
-                  // Category Donut Breakdown
-                  const donutColors = [
-                    '#D65106',
-                    '#6B6560',
-                    '#95C747',
-                    '#928573',
-                    '#E15400',
+                  // Category Donut Breakdown matching Reference Image (Purple, Blue, Mint-Green, Amber-Orange, Rose-Pink)
+                  const donutPalette = [
+                    {
+                      color: '#9333EA',
+                      gradStart: '#C084FC',
+                      gradEnd: '#7C3AED',
+                      sphereGrad:
+                        'radial-gradient(circle at 32% 28%, #E9D5FF 0%, #A855F7 48%, #6B21A8 100%)',
+                      sphereShadow: '0 0 10px rgba(168, 85, 247, 0.55)',
+                    },
+                    {
+                      color: '#2563EB',
+                      gradStart: '#38BDF8',
+                      gradEnd: '#1D4ED8',
+                      sphereGrad:
+                        'radial-gradient(circle at 32% 28%, #BAE6FD 0%, #3B82F6 48%, #1E40AF 100%)',
+                      sphereShadow: '0 0 10px rgba(59, 130, 246, 0.55)',
+                    },
+                    {
+                      color: '#10B981',
+                      gradStart: '#34D399',
+                      gradEnd: '#059669',
+                      sphereGrad:
+                        'radial-gradient(circle at 32% 28%, #A7F3D0 0%, #10B981 48%, #065F46 100%)',
+                      sphereShadow: '0 0 10px rgba(16, 185, 129, 0.55)',
+                    },
+                    {
+                      color: '#F97316',
+                      gradStart: '#FBBF24',
+                      gradEnd: '#EA580C',
+                      sphereGrad:
+                        'radial-gradient(circle at 32% 28%, #FDE68A 0%, #F97316 48%, #9A3412 100%)',
+                      sphereShadow: '0 0 10px rgba(249, 115, 22, 0.55)',
+                    },
+                    {
+                      color: '#EC4899',
+                      gradStart: '#F472B6',
+                      gradEnd: '#DB2777',
+                      sphereGrad:
+                        'radial-gradient(circle at 32% 28%, #FBCFE8 0%, #EC4899 48%, #9D174D 100%)',
+                      sphereShadow: '0 0 10px rgba(236, 72, 153, 0.55)',
+                    },
                   ];
                   const topCategories = summary.categoryStats.slice(0, 5);
                   const totalCatAbs =
@@ -2316,25 +2355,55 @@ export default function App() {
                     const deg = (weight / totalCatAbs) * 360;
                     const startDeg = cumulativeDeg;
                     cumulativeDeg += deg;
+                    const pal = donutPalette[idx % donutPalette.length];
                     return {
                       category: c.category,
                       pct,
                       netVal: c.netVal,
                       negVal: c.negVal,
-                      color: donutColors[idx % donutColors.length],
+                      color: pal.color,
+                      gradStart: pal.gradStart,
+                      gradEnd: pal.gradEnd,
+                      sphereGrad: pal.sphereGrad,
+                      sphereShadow: pal.sphereShadow,
                       startDeg,
                       endDeg: cumulativeDeg,
                     };
                   });
-                  const conicGradientStr =
-                    categorySlices.length > 0
-                      ? `conic-gradient(${categorySlices
-                          .map(
-                            (s) =>
-                              `${s.color} ${s.startDeg.toFixed(1)}deg ${s.endDeg.toFixed(1)}deg`
-                          )
-                          .join(', ')})`
-                      : 'conic-gradient(#D65106 0deg 360deg)';
+
+                  // Helper to build SVG annular sector path for each donut slice
+                  const buildDonutArcPath = (
+                    startAngleDeg: number,
+                    endAngleDeg: number,
+                    outerR: number,
+                    innerR: number,
+                    cx = 110,
+                    cy = 110
+                  ) => {
+                    const clampedSpan = Math.min(
+                      359.95,
+                      Math.max(0.5, endAngleDeg - startAngleDeg)
+                    );
+                    const sRad = ((startAngleDeg - 90) * Math.PI) / 180;
+                    const eRad =
+                      ((startAngleDeg + clampedSpan - 90) * Math.PI) / 180;
+                    const x1Out = cx + outerR * Math.cos(sRad);
+                    const y1Out = cy + outerR * Math.sin(sRad);
+                    const x2Out = cx + outerR * Math.cos(eRad);
+                    const y2Out = cy + outerR * Math.sin(eRad);
+                    const x1In = cx + innerR * Math.cos(eRad);
+                    const y1In = cy + innerR * Math.sin(eRad);
+                    const x2In = cx + innerR * Math.cos(sRad);
+                    const y2In = cy + innerR * Math.sin(sRad);
+                    const largeArc = clampedSpan > 180 ? 1 : 0;
+                    return [
+                      `M ${x1Out.toFixed(2)} ${y1Out.toFixed(2)}`,
+                      `A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2Out.toFixed(2)} ${y2Out.toFixed(2)}`,
+                      `L ${x1In.toFixed(2)} ${y1In.toFixed(2)}`,
+                      `A ${innerR} ${innerR} 0 ${largeArc} 0 ${x2In.toFixed(2)} ${y2In.toFixed(2)}`,
+                      'Z',
+                    ].join(' ');
+                  };
 
                   const allProductsList = Object.values(summary.productMap);
                   const negOnlyProducts = allProductsList
@@ -2519,7 +2588,7 @@ export default function App() {
 
                       {/* RINCIAN PER KEPERLUAN */}
                       <section className="grid grid-cols-1 gap-3.5 items-stretch">
-                        <MotionSection className="rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between gap-3 shadow-xs">
+                        <MotionSection className="surface-3d rounded-2xl bg-white dark:bg-[#18130F] border border-[#BFDBFE] dark:border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3">
                           <div className="flex items-start justify-between gap-2">
                             <div>
                               <button
@@ -2534,23 +2603,23 @@ export default function App() {
                                     behavior: 'smooth',
                                   });
                                 }}
-                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] hover:underline cursor-pointer text-left"
+                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-white hover:underline cursor-pointer text-left"
                               >
                                 RINCIAN PER KEPERLUAN
                               </button>
-                              <p className="text-[11px] text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
+                              <p className="text-[11px] text-[#334155] dark:text-white mt-0.5">
                                 Deteksi cepat sumber selisih: bahan makanan (waste/porsi) vs kemasan (salah input/hilang).
                               </p>
                             </div>
 
-                            <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5 shrink-0">
+                            <div className="inline-flex items-center rounded-full border border-[#BFDBFE] dark:border-[#3F3F46] bg-[#EFF6FF] dark:bg-[#17120E] p-0.5 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => setPurposeRankMode('neg')}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   purposeRankMode === 'neg'
                                     ? 'bg-rose-600 text-white shadow-xs'
-                                    : 'text-[#814730] dark:text-slate-400'
+                                    : 'text-[#334155] dark:text-white'
                                 }`}
                               >
                                 Minus
@@ -2561,7 +2630,7 @@ export default function App() {
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   purposeRankMode === 'pos'
                                     ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'text-[#814730] dark:text-slate-400'
+                                    : 'text-[#334155] dark:text-white'
                                 }`}
                               >
                                 Lebih
@@ -2605,7 +2674,7 @@ export default function App() {
                                       behavior: 'smooth',
                                     });
                                   }}
-                                  className="group w-full text-left rounded-xl border border-[#FAD6C8] hover:border-[#D65106] dark:border-[#362F29] dark:hover:border-amber-400/70 bg-[#FDFAF6] hover:bg-[#F9F5F0] dark:bg-[#1E1813] dark:hover:bg-[#27201B] p-3.5 space-y-2.5 transition-all cursor-pointer shadow-2xs"
+                                  className="btn-3d-soft group w-full text-left rounded-xl p-3.5 space-y-2.5 transition-all cursor-pointer"
                                 >
                                   <div className="flex items-start justify-between gap-3">
                                     <div className="min-w-0">
@@ -2617,12 +2686,12 @@ export default function App() {
                                               : 'bg-emerald-600 dark:bg-emerald-400'
                                           }`}
                                         />
-                                        <span className="text-xs sm:text-sm font-extrabold text-[#451300] group-hover:text-[#BE490C] dark:text-white dark:group-hover:text-amber-300 truncate">
+                                        <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] group-hover:text-[#1D4ED8] dark:text-white dark:group-hover:text-white truncate">
                                           {bucket.title}
                                         </span>
-                                        <ChevronRight className="w-3.5 h-3.5 text-[#BE490C] dark:text-amber-300 opacity-75 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#2563EB] dark:text-white opacity-85 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                       </div>
-                                      <div className="text-[11px] font-medium text-[#924D32] dark:text-[#BEB6AC] mt-1">
+                                      <div className="text-[11px] font-medium text-[#334155] dark:text-white mt-1">
                                         {purposeRankMode === 'neg'
                                           ? bucket.indicationNeg
                                           : bucket.indicationPos}
@@ -2641,14 +2710,14 @@ export default function App() {
                                           ? `-${formatRupiah(bucket.negVal)}`
                                           : `+${formatRupiah(bucket.posVal)}`}
                                       </div>
-                                      <div className="text-[11px] font-bold text-[#814730] dark:text-[#BEB6AC]">
+                                      <div className="text-[11px] font-bold text-[#334155] dark:text-white">
                                         {activeItems.length} barang ({pct}%)
                                       </div>
                                     </div>
                                   </div>
 
                                   {/* Horizontal Progress Bar */}
-                                  <div className="w-full h-2.5 rounded-full bg-[#ECE7E2] dark:bg-[#2E2721] overflow-hidden">
+                                  <div className="w-full h-2.5 rounded-full track-3d overflow-hidden">
                                     <div
                                       className={`h-full rounded-full transition-all duration-300 ${
                                         purposeRankMode === 'neg'
@@ -2677,7 +2746,7 @@ export default function App() {
                                 behavior: 'smooth',
                               });
                             }}
-                            className="w-full pt-2 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between text-[11px] text-[#924D32] dark:text-[#BEB6AC] hover:text-[#BE490C] dark:hover:text-amber-300 cursor-pointer"
+                            className="w-full pt-2 border-t border-[#DBEAFE] dark:border-[#3F3F46] flex items-center justify-between text-[11px] text-[#334155] dark:text-white hover:text-[#1D4ED8] dark:hover:text-white cursor-pointer"
                           >
                             <span>Ketuk keperluan untuk buka halaman rinciannya</span>
                             <span className="font-mono font-bold inline-flex items-center gap-1">
@@ -2688,11 +2757,14 @@ export default function App() {
                         </MotionSection>
                       </section>
 
-                      {/* ROW 3: RINCIAN PER BAGIAN (5 cols) + BARANG PRIORITAS DICEK (7 cols) */}
+                      {/* ROW 3: RINCIAN PER BAGIAN (6 cols) + BARANG PRIORITAS DICEK (6 cols) */}
                       <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-                        {/* Col 1 (5 cols): RINCIAN PER BAGIAN (Donut Ring Chart + Right Percentage Legend) */}
-                        <MotionSection className="lg:col-span-5 rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between shadow-xs">
-                          <div className="flex items-center justify-between gap-2 mb-2">
+                        {/* Col 1 (6 cols): RINCIAN PER BAGIAN (Reference Layout with Grey Card/Buttons, Pure White Text, Blood-Red Minus in Dark Mode) */}
+                        <MotionSection
+                          className="surface-3d lg:col-span-6 relative overflow-hidden rounded-3xl p-4 sm:p-6 flex flex-col justify-between border border-[#BFDBFE] dark:border-[#4A4A52]"
+                        >
+                          {/* Top Header: 3-Bar Icon Badge + Title & Subtitle + Info Button */}
+                          <div className="relative z-10 flex items-start justify-between gap-3 mb-3">
                             <button
                               type="button"
                               onClick={() => {
@@ -2706,19 +2778,54 @@ export default function App() {
                                   behavior: 'smooth',
                                 });
                               }}
-                              className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] hover:underline cursor-pointer text-left"
+                              className="flex items-center gap-3.5 text-left group cursor-pointer min-w-0"
                             >
-                              RINCIAN PER BAGIAN
+                              {/* 3D Glossy Bar-Chart Icon Tile */}
+                              <span
+                                className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
+                                style={{
+                                  background: isDark
+                                    ? 'linear-gradient(145deg, #52525B 0%, #3F3F46 55%, #27272A 100%)'
+                                    : 'linear-gradient(145deg, #60A5FA 0%, #2563EB 55%, #1D4ED8 100%)',
+                                  boxShadow: isDark
+                                    ? 'inset 0 2px 2px rgba(255, 255, 255, 0.28), inset 0 -2px 4px rgba(0, 0, 0, 0.45), 0 8px 18px -4px rgba(0, 0, 0, 0.7)'
+                                    : 'inset 0 2px 2px rgba(255, 255, 255, 0.5), inset 0 -2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px -4px rgba(37, 99, 235, 0.4)',
+                                  border: isDark
+                                    ? '1px solid #71717A'
+                                    : '1px solid #93C5FD',
+                                }}
+                              >
+                                <svg
+                                  className="w-6 h-6 text-white"
+                                  viewBox="0 0 24 24"
+                                  fill="currentColor"
+                                >
+                                  <rect x="4" y="13" width="3.8" height="7" rx="1.6" />
+                                  <rect x="10.1" y="9.5" width="3.8" height="10.5" rx="1.6" />
+                                  <rect x="16.2" y="5" width="3.8" height="15" rx="1.6" />
+                                </svg>
+                              </span>
+
+                              <div className="min-w-0">
+                                <span className="block text-base sm:text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white group-hover:underline truncate">
+                                  Rincian Per Bagian
+                                </span>
+                                <span className="block text-xs sm:text-sm font-medium text-[#334155] dark:text-white mt-0.5 truncate">
+                                  Total kurang dari seluruh bagian
+                                </span>
+                              </div>
                             </button>
+
                             <InfoButton
                               guideKey="categories"
                               onOpen={setActiveInfoKey}
                             />
                           </div>
 
-                          <div className="my-auto py-2 grid grid-cols-12 gap-3 items-center">
-                            {/* Left: Donut Chart with Center Total */}
-                            <div className="col-span-6 flex items-center justify-center">
+                          {/* Middle Content: Left 3D SVG Donut Chart + Right 5 Pill Capsules */}
+                          <div className="relative z-10 my-auto py-2 grid grid-cols-12 gap-3 sm:gap-5 items-center">
+                            {/* Left: 3D SVG Donut Chart with Recessed Center */}
+                            <div className="col-span-5 sm:col-span-5 flex items-center justify-center">
                               <button
                                 type="button"
                                 onClick={() => {
@@ -2733,22 +2840,141 @@ export default function App() {
                                   });
                                 }}
                                 title="Ketuk untuk buka halaman Rincian Per Bagian"
-                                className="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full flex items-center justify-center shadow-inner hover:scale-[1.03] transition-transform cursor-pointer"
-                                style={{ background: conicGradientStr }}
+                                className="relative w-36 h-36 sm:w-48 sm:h-48 flex items-center justify-center hover:scale-[1.03] transition-transform cursor-pointer"
                               >
-                                <div className="w-21 h-21 sm:w-24 sm:h-24 rounded-full bg-white dark:bg-[#18130F] flex flex-col items-center justify-center text-center px-1.5 shadow-xs">
-                                  <span className="text-[10px] sm:text-xs font-black font-mono text-rose-600 dark:text-rose-400 tabular-nums leading-tight break-words">
-                                    -{formatCompactRupiah(summary.totalNeg)}
+                                <svg
+                                  viewBox="0 0 220 220"
+                                  className="w-full h-full overflow-visible drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)]"
+                                >
+                                  <defs>
+                                    {categorySlices.map((s, idx) => (
+                                      <linearGradient
+                                        key={`dgrad-${idx}`}
+                                        id={`berandaDonutGrad-${idx}`}
+                                        x1="0%"
+                                        y1="0%"
+                                        x2="100%"
+                                        y2="100%"
+                                      >
+                                        <stop offset="0%" stopColor={s.gradStart} />
+                                        <stop offset="100%" stopColor={s.gradEnd} />
+                                      </linearGradient>
+                                    ))}
+                                  </defs>
+
+                                  {/* Outer subtle bezel ring */}
+                                  <circle
+                                    cx="110"
+                                    cy="110"
+                                    r="99"
+                                    fill="none"
+                                    stroke={
+                                      isDark
+                                        ? 'rgba(255, 255, 255, 0.14)'
+                                        : 'rgba(37, 99, 235, 0.14)'
+                                    }
+                                    strokeWidth="2"
+                                  />
+
+                                  {/* Donut Sectors */}
+                                  {categorySlices.map((s, idx) => (
+                                    <path
+                                      key={`slice-${s.category}`}
+                                      d={buildDonutArcPath(
+                                        s.startDeg,
+                                        s.endDeg,
+                                        97,
+                                        64
+                                      )}
+                                      fill={`url(#berandaDonutGrad-${idx})`}
+                                      stroke={isDark ? '#18181B' : '#FFFFFF'}
+                                      strokeWidth="2"
+                                      strokeLinejoin="round"
+                                    />
+                                  ))}
+
+                                  {/* Glossy Specular Highlight Ring along Outer Edge */}
+                                  <circle
+                                    cx="110"
+                                    cy="110"
+                                    r="95.5"
+                                    fill="none"
+                                    stroke="rgba(255, 255, 255, 0.28)"
+                                    strokeWidth="1.2"
+                                    pointerEvents="none"
+                                  />
+
+                                  {/* Inner Pure Black Recessed Bezel Shadow Ring */}
+                                  <circle
+                                    cx="110"
+                                    cy="110"
+                                    r="64"
+                                    fill={isDark ? '#000000' : '#FFFFFF'}
+                                    stroke={
+                                      isDark
+                                        ? '#141417'
+                                        : 'rgba(191, 219, 254, 0.9)'
+                                    }
+                                    strokeWidth="5"
+                                  />
+                                </svg>
+
+                                {/* Center Content Overlay inside the Donut Hole */}
+                                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none">
+                                  {/* Down Arrow Circle Icon (Blood Red for Total Kurang) */}
+                                  <span
+                                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center mb-1"
+                                    style={{
+                                      background: isDark
+                                        ? 'rgba(185, 28, 28, 0.25)'
+                                        : 'rgba(37, 99, 235, 0.10)',
+                                      border: isDark
+                                        ? '1.5px solid #D91414'
+                                        : '1.5px solid rgba(59, 130, 246, 0.45)',
+                                      boxShadow: isDark
+                                        ? '0 0 10px rgba(217, 20, 20, 0.4)'
+                                        : 'none',
+                                    }}
+                                  >
+                                    <svg
+                                      className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#D91414]"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      stroke="currentColor"
+                                      strokeWidth="2.5"
+                                      strokeLinecap="round"
+                                      strokeLinejoin="round"
+                                    >
+                                      <path d="M12 5v14" />
+                                      <path d="m18 13-6 6-6-6" />
+                                    </svg>
                                   </span>
-                                  <span className="text-[9px] font-semibold text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
+
+                                  <span className="text-[10px] sm:text-xs font-medium text-[#334155] dark:text-white leading-tight">
                                     Total Kurang
                                   </span>
+
+                                  <span className="text-[10px] sm:text-[13px] font-extrabold font-mono text-rose-600 dark:text-[#D91414] tabular-nums tracking-tight leading-tight mt-0.5">
+                                    -Rp{' '}
+                                    {Math.round(
+                                      Math.abs(summary.totalNeg)
+                                    ).toLocaleString('id-ID')}
+                                  </span>
+
+                                  <span
+                                    className="w-7 sm:w-9 h-[2px] rounded-full mt-1.5"
+                                    style={{
+                                      background: isDark
+                                        ? 'linear-gradient(90deg, transparent, #D91414, transparent)'
+                                        : 'linear-gradient(90deg, transparent, #2563EB, transparent)',
+                                    }}
+                                  />
                                 </div>
                               </button>
                             </div>
 
-                            {/* Right: Category Legend with Percentages */}
-                            <div className="col-span-6 space-y-2">
+                            {/* Right: 5 Rounded Grey Pill Capsules with 3D Glossy Spheres */}
+                            <div className="col-span-7 sm:col-span-7 space-y-2">
                               {categorySlices.map((slice) => (
                                 <button
                                   key={slice.category}
@@ -2762,26 +2988,31 @@ export default function App() {
                                       behavior: 'smooth',
                                     });
                                   }}
-                                  className="w-full flex items-center justify-between gap-1.5 text-left text-xs hover:bg-[#FBF6F1] dark:hover:bg-[#26201B] px-1.5 py-1 -mx-1.5 rounded-lg transition-colors cursor-pointer group"
+                                  className="btn-3d-soft w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full transition-all cursor-pointer group hover:translate-x-0.5"
                                 >
-                                  <span className="flex items-center gap-2 min-w-0">
+                                  <span className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                                     <span
-                                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                                      style={{ backgroundColor: slice.color }}
+                                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full shrink-0"
+                                      style={{
+                                        background: slice.sphereGrad,
+                                        boxShadow: slice.sphereShadow,
+                                      }}
                                     />
-                                    <span className="font-semibold text-[#451300] group-hover:text-[#BE490C] dark:text-slate-200 dark:group-hover:text-amber-300 truncate">
+                                    <span className="text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white truncate">
                                       {slice.category}
                                     </span>
                                   </span>
-                                  <span className="font-mono font-bold text-[#814730] dark:text-[#BEB6AC] tabular-nums shrink-0 flex items-center gap-0.5">
+
+                                  <span className="font-mono font-extrabold text-xs sm:text-base text-[#0F172A] dark:text-white tabular-nums shrink-0 flex items-center gap-1">
                                     <span>{slice.pct}%</span>
-                                    <ChevronRight className="w-3 h-3 opacity-60 group-hover:translate-x-0.5 transition-transform" />
+                                    <ChevronRight className="w-3.5 h-3.5 text-[#334155] dark:text-white group-hover:translate-x-0.5 transition-transform" />
                                   </span>
                                 </button>
                               ))}
                             </div>
                           </div>
 
+                          {/* Bottom Footer Bar inside Rounded Grey Container */}
                           <button
                             type="button"
                             onClick={() => {
@@ -2795,18 +3026,36 @@ export default function App() {
                                 behavior: 'smooth',
                               });
                             }}
-                            className="w-full pt-2 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between text-[11px] text-[#924D32] dark:text-[#BEB6AC] hover:text-[#BE490C] dark:hover:text-amber-300 cursor-pointer"
+                            className="btn-3d-soft relative z-10 w-full mt-3 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl flex items-center justify-between gap-2 text-left transition-all cursor-pointer group"
                           >
-                            <span>Ketuk bagian untuk buka halaman rinciannya</span>
-                            <span className="font-mono font-bold inline-flex items-center gap-1">
+                            <span className="flex items-center gap-2.5 min-w-0">
+                              <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#EFF6FF] dark:bg-[#27272A] border border-[#BFDBFE] dark:border-[#52525B] text-[#2563EB] dark:text-white">
+                                <CalendarDays className="w-3.5 h-3.5" />
+                              </span>
+                              <span className="text-[11px] sm:text-xs font-medium text-[#334155] dark:text-white truncate">
+                                Ketuk bagian untuk buka halaman rinciannya
+                              </span>
+                            </span>
+
+                            <span
+                              className="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold text-[#0F172A] dark:text-white inline-flex items-center gap-1.5 shrink-0"
+                              style={{
+                                background: isDark
+                                  ? 'linear-gradient(165deg, #4A4A52 0%, #35353B 100%)'
+                                  : '#FFFFFF',
+                                border: isDark
+                                  ? '1px solid #71717A'
+                                  : '1px solid #BFDBFE',
+                              }}
+                            >
                               <span>{summary.categoryStats.length} Bagian</span>
-                              <ArrowRight className="w-3 h-3" />
+                              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
                             </span>
                           </button>
                         </MotionSection>
 
-                        {/* Col 2 (7 cols): BARANG PRIORITAS DICEK (10 Horizontal Progress Bars + View All Link) */}
-                        <MotionSection className="lg:col-span-7 rounded-2xl bg-white dark:bg-[#18130F] border border-[#F8C8B6] dark:border-[#3E3731] p-4 sm:p-5 flex flex-col justify-between shadow-xs">
+                        {/* Col 2 (6 cols): BARANG PRIORITAS DICEK (10 Horizontal Progress Bars + View All Link) */}
+                        <MotionSection className="surface-3d lg:col-span-6 rounded-2xl bg-white dark:bg-[#18130F] border border-[#BFDBFE] dark:border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between">
                           <div className="flex items-center justify-between gap-2 mb-2.5">
                             <div className="min-w-0">
                               <button
@@ -2821,22 +3070,22 @@ export default function App() {
                                     behavior: 'smooth',
                                   });
                                 }}
-                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B] truncate hover:underline cursor-pointer text-left block"
+                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-white truncate hover:underline cursor-pointer text-left block"
                               >
                                 BARANG PRIORITAS DICEK (TOP 10)
                               </button>
-                              <p className="text-[11px] text-[#924D32] dark:text-[#BEB6AC] mt-0.5">
+                              <p className="text-[11px] text-[#334155] dark:text-white mt-0.5">
                                 10 barang dengan nilai selisih Rupiah terbesar pada periode ini.
                               </p>
                             </div>
-                            <div className="inline-flex items-center rounded-full border border-[#F8C8B6] dark:border-[#3E3731] bg-[#FBF6F1] dark:bg-[#17120E] p-0.5 shrink-0">
+                            <div className="inline-flex items-center rounded-full border border-[#BFDBFE] dark:border-[#3F3F46] bg-[#EFF6FF] dark:bg-[#17120E] p-0.5 shrink-0">
                               <button
                                 type="button"
                                 onClick={() => setRankMode('neg')}
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   rankMode === 'neg'
                                     ? 'bg-rose-600 text-white shadow-xs'
-                                    : 'text-[#814730] dark:text-slate-400'
+                                    : 'text-[#334155] dark:text-white'
                                 }`}
                               >
                                 Minus
@@ -2847,7 +3096,7 @@ export default function App() {
                                 className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
                                   rankMode === 'pos'
                                     ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'text-[#814730] dark:text-slate-400'
+                                    : 'text-[#334155] dark:text-white'
                                 }`}
                               >
                                 Lebih
@@ -2856,11 +3105,11 @@ export default function App() {
                           </div>
 
                           {rankedItems.length === 0 ? (
-                            <p className="text-xs text-[#924D32] dark:text-[#BEB6AC] py-8 text-center">
+                            <p className="text-xs text-[#334155] dark:text-white py-8 text-center">
                               Tidak ada barang selisih pada kategori ini.
                             </p>
                           ) : (
-                            <div className="divide-y divide-[#F3ECE6] dark:divide-[#2C2520] my-auto">
+                            <div className="divide-y divide-[#DBEAFE] dark:divide-[#2E2E33] my-auto">
                               {rankedItems.map((item, idx) => {
                                 const itemModeVal =
                                   rankMode === 'neg'
@@ -2889,17 +3138,17 @@ export default function App() {
                                         behavior: 'smooth',
                                       });
                                     }}
-                                    className="w-full text-left hover:bg-[#FBF7F2] dark:hover:bg-[#26201B]/60 rounded-xl py-2.5 px-2 sm:px-3 transition-colors cursor-pointer space-y-1.5 group"
+                                    className="w-full text-left hover:bg-[#EFF6FF] dark:hover:bg-[#27272A] rounded-xl py-2.5 px-2 sm:px-3 transition-colors cursor-pointer space-y-1.5 group"
                                   >
                                     <div className="flex items-center justify-between gap-2.5">
                                       <div className="flex items-center gap-2 min-w-0 flex-1">
-                                        <span className="w-6 h-6 rounded-md bg-[#FEE7DE] dark:bg-amber-400/15 text-[#BE490C] dark:text-amber-300 font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums">
+                                        <span className="w-6 h-6 rounded-md bg-[#EFF6FF] dark:bg-[#27272A] border border-[#BFDBFE] dark:border-[#3F3F46] text-[#1D4ED8] dark:text-white font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums">
                                           {idx + 1}
                                         </span>
-                                        <span className="font-semibold text-xs sm:text-[13px] text-[#451300] group-hover:text-[#BE490C] dark:text-slate-100 dark:group-hover:text-amber-300 truncate">
+                                        <span className="font-semibold text-xs sm:text-[13px] text-[#0F172A] group-hover:text-[#1D4ED8] dark:text-white dark:group-hover:text-white truncate">
                                           {item.name}
                                         </span>
-                                        <ChevronRight className="w-3.5 h-3.5 text-[#BE490C] dark:text-amber-300 opacity-60 group-hover:translate-x-0.5 transition-transform shrink-0" />
+                                        <ChevronRight className="w-3.5 h-3.5 text-[#2563EB] dark:text-white opacity-80 group-hover:translate-x-0.5 transition-transform shrink-0" />
                                       </div>
 
                                       <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0 font-mono tabular-nums">
@@ -2916,14 +3165,14 @@ export default function App() {
                                             false
                                           )}
                                         </span>
-                                        <span className="w-10 text-right text-[11px] font-bold text-[#814730] dark:text-[#BEB6AC] whitespace-nowrap">
+                                        <span className="w-10 text-right text-[11px] font-bold text-[#334155] dark:text-white whitespace-nowrap">
                                           {sharePct}%
                                         </span>
                                       </div>
                                     </div>
 
                                     <div className="pl-8">
-                                      <div className="w-full h-2 rounded-full bg-[#ECE7E2] dark:bg-[#2E2721] overflow-hidden">
+                                      <div className="w-full h-2 rounded-full track-3d overflow-hidden">
                                         <div
                                           className={`h-full rounded-full ${
                                             rankMode === 'neg'
@@ -2940,8 +3189,8 @@ export default function App() {
                             </div>
                           )}
 
-                          <div className="pt-2 mt-1 border-t border-[#ECE7E2] dark:border-[#322B25] flex items-center justify-between">
-                            <span className="text-[11px] text-[#924D32] dark:text-[#BEB6AC]">
+                          <div className="pt-2 mt-1 border-t border-[#DBEAFE] dark:border-[#3F3F46] flex items-center justify-between">
+                            <span className="text-[11px] text-[#334155] dark:text-white">
                               Ketuk barang untuk buka halaman rinciannya
                             </span>
                             <button
@@ -2956,7 +3205,7 @@ export default function App() {
                                   behavior: 'smooth',
                                 });
                               }}
-                              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#BE490C] dark:text-[#ACE25B] hover:underline cursor-pointer"
+                              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1D4ED8] dark:text-white hover:underline cursor-pointer"
                             >
                               <span>
                                 Lihat Halaman Rincian ({totalUniqueProducts})
@@ -4076,32 +4325,32 @@ function BerandaProfitLossCard({
       label: 'Net Sales',
       sub: 'Acuan 100,00%',
       value: formatSignedRupiah(report.netSales),
-      tone: 'text-amber-700 dark:text-amber-300',
-      box: 'bg-amber-50/80 dark:bg-amber-500/10 border-amber-200/80 dark:border-amber-500/25 hover:border-amber-400',
+      tone: 'text-[#1D4ED8] dark:text-white',
+      box: 'btn-3d-soft hover:border-[#3B82F6] dark:hover:border-zinc-400',
     },
     {
       key: 'totalCogs',
       label: 'Total COGS',
       sub: `${formatPercentId(pct(report.totalCogs))} dari Net Sales`,
       value: formatSignedRupiah(report.totalCogs),
-      tone: 'text-slate-900 dark:text-white',
-      box: 'bg-slate-50/90 dark:bg-[#1D1712] border-slate-200/80 dark:border-[#312A25] hover:border-amber-400',
+      tone: 'text-[#0F172A] dark:text-white',
+      box: 'btn-3d-soft hover:border-[#3B82F6] dark:hover:border-zinc-400',
     },
     {
       key: 'grossProfit',
       label: 'Gross Profit',
       sub: `${formatPercentId(pct(report.grossProfit))} dari Net Sales`,
       value: formatSignedRupiah(report.grossProfit),
-      tone: 'text-sky-700 dark:text-sky-300',
-      box: 'bg-sky-50/70 dark:bg-sky-500/10 border-sky-200/80 dark:border-sky-500/25 hover:border-sky-400',
+      tone: 'text-[#1D4ED8] dark:text-white',
+      box: 'btn-3d-soft hover:border-[#3B82F6] dark:hover:border-zinc-400',
     },
     {
       key: 'totalOpex',
       label: 'Biaya Operasional',
       sub: `${formatPercentId(pct(report.totalOpex))} dari Net Sales`,
       value: formatSignedRupiah(report.totalOpex),
-      tone: 'text-slate-900 dark:text-white',
-      box: 'bg-slate-50/90 dark:bg-[#1D1712] border-slate-200/80 dark:border-[#312A25] hover:border-amber-400',
+      tone: 'text-[#0F172A] dark:text-white',
+      box: 'btn-3d-soft hover:border-[#3B82F6] dark:hover:border-zinc-400',
     },
     {
       key: 'netProfit',
@@ -4112,16 +4361,16 @@ function BerandaProfitLossCard({
         ? 'text-rose-600 dark:text-rose-400'
         : 'text-emerald-600 dark:text-emerald-400',
       box: isLoss
-        ? 'bg-rose-50/80 dark:bg-rose-500/10 border-rose-200/80 dark:border-rose-500/30 hover:border-rose-400 col-span-2 sm:col-span-1'
-        : 'bg-emerald-50/80 dark:bg-emerald-500/10 border-emerald-200/80 dark:border-emerald-500/30 hover:border-emerald-400 col-span-2 sm:col-span-1',
+        ? 'stat-badge-loss hover:border-rose-400 col-span-2 sm:col-span-1'
+        : 'stat-badge-gain hover:border-emerald-400 col-span-2 sm:col-span-1',
     },
   ];
 
   return (
     <MotionSection className="wizzmie-glass-card rounded-2xl p-4 sm:p-5 space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800/80">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#DBEAFE] dark:border-[#3F3F46]">
         <div className="flex items-start gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-500/15 border border-amber-300/60 dark:border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] dark:bg-[#27272A] border border-[#BFDBFE] dark:border-[#3F3F46] flex items-center justify-center text-[#1D4ED8] dark:text-white shrink-0">
             <Coins className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -4133,7 +4382,7 @@ function BerandaProfitLossCard({
                     ? onOpenMetricDetail('netSales')
                     : onOpenProfitLoss(report.id)
                 }
-                className="font-bold text-sm sm:text-base text-slate-900 dark:text-white leading-tight truncate hover:underline cursor-pointer text-left"
+                className="font-bold text-sm sm:text-base text-[#1D4ED8] dark:text-white leading-tight truncate hover:underline cursor-pointer text-left"
               >
                 <GsapWordTitle
                   text={`Ringkasan Menu Laba Rugi · ${formatMonthId(
@@ -4143,7 +4392,7 @@ function BerandaProfitLossCard({
               </button>
               <InfoButton guideKey="profitLoss" onOpen={onOpenInfo} />
             </div>
-            <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            <p className="text-[11px] sm:text-xs text-[#334155] dark:text-white mt-0.5 truncate">
               Periode {formatPnlPeriodRange(report)}
               {report.branchName ? ` · ${report.branchName}` : ''}
               {monthCount > 1 ? ` · ${monthCount} periode tersimpan` : ''}
@@ -4154,7 +4403,7 @@ function BerandaProfitLossCard({
         <button
           type="button"
           onClick={() => onOpenProfitLoss(report.id)}
-          className="shrink-0 px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition-all min-h-[38px] cursor-pointer"
+          className="btn-3d-primary shrink-0 px-3.5 py-2 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 active:scale-95 transition-all min-h-[38px] cursor-pointer"
         >
           <span>Buka Detail Laba Rugi</span>
           <ArrowRight className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -4173,23 +4422,23 @@ function BerandaProfitLossCard({
             }
             className={`text-left rounded-xl border p-3.5 sm:p-4 space-y-1.5 transition-all cursor-pointer group ${m.box}`}
           >
-            <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
+            <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-[#334155] dark:text-white truncate">
               <span className="truncate">{m.label}</span>
-              <ChevronRight className="w-3.5 h-3.5 opacity-60 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 opacity-80 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </div>
             <div
               className={`text-sm sm:text-base font-black font-mono tabular-nums tracking-wide break-words leading-relaxed ${m.tone}`}
             >
               {m.value}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium tabular-nums tracking-wide truncate">
+            <div className="text-[11px] text-[#334155] dark:text-white font-medium tabular-nums tracking-wide truncate">
               {m.sub}
             </div>
           </button>
         ))}
       </div>
 
-      <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+      <p className="text-[11px] sm:text-xs text-[#334155] dark:text-white leading-relaxed">
         Ketuk salah satu kotak ringkasan di atas untuk membuka halaman rincian posnya, atau ketuk <strong>Buka Detail Laba Rugi</strong>.
       </p>
     </MotionSection>

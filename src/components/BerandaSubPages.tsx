@@ -48,14 +48,14 @@ interface EnrichedProductItem {
 }
 
 const BAGIAN_COLORS = [
-  '#D65106',
-  '#95C747',
-  '#928573',
-  '#D97706',
+  '#9333EA',
+  '#2563EB',
+  '#10B981',
+  '#F97316',
+  '#EC4899',
   '#0284C7',
-  '#7C3AED',
-  '#E11D48',
-  '#0D9488',
+  '#14B8A6',
+  '#6366F1',
 ];
 
 export function BagianDetailPage({
