@@ -424,8 +424,8 @@ export function BagianDetailPage({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-lg sm:text-2xl font-extrabold text-[#451300] dark:text-white">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-[#451300] dark:text-white">
                 Bagian {effectiveBagian}
               </h1>
               <span
@@ -1032,7 +1032,7 @@ export function PrioritasDetailPage({
                   · Bagian: <strong>{selectedProductItem.stat.category}</strong>
                 </span>
               </div>
-              <h2 className="text-lg sm:text-2xl font-black text-[#451300] dark:text-white">
+              <h2 className="text-base sm:text-lg font-extrabold text-[#451300] dark:text-white">
                 {selectedProductItem.stat.name}
               </h2>
             </div>
@@ -1217,7 +1217,7 @@ export function PrioritasDetailPage({
             <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B]">
               BARANG PRIORITAS DICEK · PERINGKAT SELISIH TERBESAR
             </span>
-            <h1 className="text-lg sm:text-2xl font-extrabold text-[#451300] dark:text-white">
+            <h1 className="text-base sm:text-lg font-extrabold text-[#451300] dark:text-white">
               {mode === 'neg'
                 ? 'Top Barang Prioritas Stok Minus (Kurang)'
                 : 'Top Barang Prioritas Stok Lebih'}
@@ -1546,8 +1546,8 @@ export function BerandaPnlDetailPage({
           <span className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-[#BE490C] dark:text-[#ACE25B]">
             RINCIAN POS LABA RUGI
           </span>
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="text-lg sm:text-2xl font-extrabold text-[#451300] dark:text-white">
+          <div className="flex flex-wrap items-baseline gap-2.5">
+            <h1 className="text-base sm:text-lg font-extrabold text-[#451300] dark:text-white">
               {currentTab.label}
             </h1>
             <span className="px-3 py-0.5 rounded-full text-xs sm:text-sm font-extrabold font-mono bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/35 tabular-nums">

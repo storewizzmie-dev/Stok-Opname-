@@ -473,8 +473,8 @@ export function KeperluanDetailPage({
               </span>
             </div>
 
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-lg sm:text-2xl font-extrabold text-[#451300] dark:text-white">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <h1 className="text-base sm:text-lg font-extrabold text-[#451300] dark:text-white">
                 {activeGroupDef.title}
               </h1>
               <span

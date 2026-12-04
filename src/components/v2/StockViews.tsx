@@ -560,28 +560,90 @@ export function HarianV2(p: StockViewProps) {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('minus');
   const [limit, setLimit] = useState(60);
-  const [openRec, setOpenRec] = useState<Rec | null>(null);
-  const [openProd, setOpenProd] = useState<string>('');
-  useEffect(() => { setLimit(60); setOpenRec(null); setOpenProd(''); }, [p.activeDay, p.viewScope]);
+  const [selectedKey, setSelectedKey] = useState<string>('');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [overrideRec, setOverrideRec] = useState<Rec | null>(null);
+  const [showHistoryInDetail, setShowHistoryInDetail] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  const detailPaneRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
+  useEffect(() => {
+    setLimit(60);
+    setOverrideRec(null);
+    setShowHistoryInDetail(false);
+    setSheetOpen(false);
+  }, [p.activeDay, p.viewScope, p.activeMonth]);
+
   useEffect(() => { setFilter('all'); }, [p.resetKey]);
 
   const items: Item[] = useMemo(() => {
     if (isDay) {
-      return recs
-        .map((r, i) => ({
-          key: `${r.row[0]}-${i}`, name: r.row[0], code: r.raw[13] ?? '', cat: r.raw[8] ?? '', sub: r.raw[14] ?? '', unit: r.row[1],
-          purposes: r.raw[12] ? [r.raw[12]] : [], sys: r.row[2], fis: r.row[3], qty: r.row[4], qtyText: `${formatSignedQty(r.row[4])} ${r.row[1]}`,
-          packText: formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]), val: r.row[6], info: r.raw[7] ?? '', so: r.raw[10] ?? '', rec: r,
-        }));
+      return recs.map((r, i) => ({
+        key: `${r.row[0]}-${i}`,
+        name: r.row[0],
+        code: r.raw[13] ?? '',
+        cat: r.raw[8] ?? '',
+        sub: r.raw[14] ?? '',
+        unit: r.row[1],
+        purposes: r.raw[12] ? [r.raw[12]] : [],
+        sys: r.row[2],
+        fis: r.row[3],
+        qty: r.row[4],
+        qtyText: `${formatSignedQty(r.row[4])} ${r.row[1]}`,
+        packText: formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]),
+        val: r.row[6],
+        info: r.raw[7] ?? '',
+        so: r.raw[10] ?? '',
+        rec: r,
+      }));
     }
-    const aggMap = new Map<string, { sys: number; fis: number; diffQty: number; unit: string }>();
+    const aggMap = new Map<
+      string,
+      {
+        sys: number;
+        fis: number;
+        diffQty: number;
+        unit: string;
+        rawSys: number;
+        rawFis: number;
+        rawDiffQty: number;
+        rawUnit: string;
+        latestRec: Rec | null;
+        daysCount: number;
+      }
+    >();
     for (const r of recs) {
       const name = r.row[0];
-      const cur = aggMap.get(name) ?? { sys: 0, fis: 0, diffQty: 0, unit: r.row[1] };
+      const cur = aggMap.get(name) ?? {
+        sys: 0,
+        fis: 0,
+        diffQty: 0,
+        unit: r.row[1],
+        rawSys: 0,
+        rawFis: 0,
+        rawDiffQty: 0,
+        rawUnit: r.raw[1] || r.row[1],
+        latestRec: null,
+        daysCount: 0,
+      };
       cur.sys += r.row[2];
       cur.fis += r.row[3];
       cur.diffQty += r.row[4];
+      cur.rawSys += Number(r.raw[2]) || 0;
+      cur.rawFis += Number(r.raw[3]) || 0;
+      cur.rawDiffQty += Number(r.raw[4]) || 0;
       if (!cur.unit && r.row[1]) cur.unit = r.row[1];
+      if (!cur.rawUnit && r.raw[1]) cur.rawUnit = r.raw[1];
+      cur.latestRec = r;
+      cur.daysCount += 1;
       aggMap.set(name, cur);
     }
     return Object.values(s.productMap)
@@ -591,6 +653,63 @@ export function HarianV2(p: StockViewProps) {
         const agg = aggMap.get(ps.name);
         const unit = agg?.unit || fallbackUnit;
         const diffQty = agg ? agg.diffQty : (ps.qtyByUnit[unit] ?? 0);
+        const latest = agg?.latestRec ?? null;
+
+        // Synthesize a period Rec so clicking an item in month ("Semua") mode also displays the full RecordDetail card (Nilai Selisih, Sistem/Fisik, Rumus Konversi Pack, Metadata table)
+        let synthRec: Rec | undefined;
+        if (latest && agg) {
+          const unitPrice = ps.lastUnitPrice || latest.row[5] || Number(latest.raw[5]) || 0;
+          const rawTuple: StockRow = [
+            ps.name,
+            agg.rawUnit || unit,
+            agg.rawSys,
+            agg.rawFis,
+            agg.rawDiffQty,
+             Number(latest.raw[5]) || unitPrice,
+            ps.netVal,
+            latest.raw[7] || `Akumulasi ${agg.daysCount} hari opname pada ${formatMonthId(p.activeMonth)}`,
+            ps.category || latest.raw[8] || '',
+            latest.raw[9] || '',
+            latest.raw[10] ? `${latest.raw[10]} (${agg.daysCount} Hari)` : `${agg.daysCount} Hari Opname`,
+            ps.location || latest.raw[11] || '',
+            ps.purposes.join(', ') || latest.raw[12] || '',
+            ps.code || latest.raw[13] || '',
+            ps.subcategory || latest.raw[14] || '',
+            latest.raw[15] || 'Authorized',
+          ];
+          const convertedTuple: StockRow = [
+            ps.name,
+            unit,
+            agg.sys,
+            agg.fis,
+            diffQty,
+            unitPrice,
+            ps.netVal,
+            rawTuple[7],
+            rawTuple[8],
+            rawTuple[9],
+            rawTuple[10],
+            rawTuple[11],
+            rawTuple[12],
+            rawTuple[13],
+            rawTuple[14],
+            rawTuple[15],
+          ];
+          const meta: ConvertedStockRow = {
+            ...latest.meta,
+            row: convertedTuple,
+            originalUnit: agg.rawUnit || unit,
+            originalDiffQty: agg.rawDiffQty,
+            wasConverted: (agg.rawUnit || unit).toLowerCase() !== unit.toLowerCase(),
+          };
+          synthRec = {
+            date: latest.date,
+            raw: rawTuple,
+            meta,
+            row: convertedTuple,
+          };
+        }
+
         return {
           key: ps.name,
           name: ps.name,
@@ -606,10 +725,11 @@ export function HarianV2(p: StockViewProps) {
           packText: formatCompactContainerDiff(diffQty, unit, ps.name),
           val: ps.netVal,
           info: '',
-          so: '',
+          so: latest?.raw[10] ?? '',
+          rec: synthRec,
         };
       });
-  }, [isDay, recs, s.productMap]);
+  }, [isDay, recs, s.productMap, p.activeMonth]);
 
   const counts = useMemo(() => {
     return {
@@ -626,10 +746,137 @@ export function HarianV2(p: StockViewProps) {
     .filter((i) => !q || `${i.name} ${i.code} ${i.cat} ${i.sub}`.toLowerCase().includes(q.toLowerCase()))
     .sort(sorter(sort));
 
-  const prodStat = openProd ? s.productMap[openProd] : undefined;
+  const selectedItem = useMemo(
+    () => shown.find((i) => i.key === selectedKey) ?? items.find((i) => i.key === selectedKey) ?? shown[0],
+    [shown, items, selectedKey]
+  );
+
+  const activeRec = overrideRec ?? selectedItem?.rec ?? null;
+  const activeProductName = activeRec?.row[0] ?? selectedItem?.name ?? '';
+  const activeProdStat = activeProductName ? s.productMap[activeProductName] : undefined;
+  const productHistoryRecs = useMemo(
+    () =>
+      (isDay
+        ? allRecs.filter((r) => s.activeDates.includes(r.date) || r.date === p.activeDay)
+        : recs
+      ).filter((r) => r.row[0] === activeProductName),
+    [isDay, allRecs, recs, s.activeDates, p.activeDay, activeProductName]
+  );
+
+  const handleSelectItem = (it: Item) => {
+    setSelectedKey(it.key);
+    setOverrideRec(null);
+    setShowHistoryInDetail(false);
+    if (detailPaneRef.current) {
+      detailPaneRef.current.scrollTop = 0;
+    }
+    if (!desktop) {
+      setSheetOpen(true);
+    }
+  };
+
   const harianLabel = isDay ? formatDateId(p.activeDay) : formatMonthId(p.activeMonth);
   const dataKey = `${p.activeMonth}-${harianScope}-${isDay ? p.activeDay : 'month'}`;
   const listKey = `${dataKey}-${filter}-${sort}`;
+
+  const detailEyebrow = activeRec
+    ? overrideRec || isDay
+      ? formatDateId(activeRec.date)
+      : `${formatMonthId(p.activeMonth)} · ${activeRec.raw[8] || selectedItem?.cat || ''}`
+    : '';
+
+  const renderDetailContent = () => {
+    if (!activeRec) {
+      return <div className="s3-empty">Pilih barang di daftar untuk melihat rincian.</div>;
+    }
+    if (showHistoryInDetail && activeProdStat) {
+      return (
+        <div className="space-y-4">
+          <button
+            type="button"
+            className="s3-more !mt-0"
+            onClick={() => setShowHistoryInDetail(false)}
+          >
+            ← Kembali ke rincian perhitungan
+          </button>
+          <ProductDetail
+            ps={activeProdStat}
+            recs={isDay ? allRecs.filter((r) => s.activeDates.includes(r.date) || r.date === p.activeDay) : recs}
+            onOpenRec={(r) => {
+              setOverrideRec(r);
+              setShowHistoryInDetail(false);
+              if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+            }}
+          />
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-4">
+        {overrideRec && !isDay && (
+          <button
+            type="button"
+            className="s3-more !mt-0"
+            onClick={() => setOverrideRec(null)}
+          >
+            ← Kembali ke akumulasi {formatMonthId(p.activeMonth)}
+          </button>
+        )}
+        <RecordDetail rec={activeRec} />
+        {!isDay && !overrideRec && productHistoryRecs.length > 0 && (
+          <div>
+            <div className="s3-eyebrow mb-2">Catatan per tanggal · ketuk untuk rincian tanggal</div>
+            <ul className="s3-ledger">
+              {productHistoryRecs.slice().reverse().map((r, i) => {
+                const rTone = tone(r.row[6], r.row[4]);
+                const rPack = formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]);
+                return (
+                  <li key={r.date + i}>
+                    <button
+                      type="button"
+                      className="s3-line"
+                      onClick={() => {
+                        setOverrideRec(r);
+                        if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+                      }}
+                    >
+                      <span className={`s3-line-edge s3-bg-${rTone}`} />
+                      <span className="s3-line-date"><b>{dayNum(r.date)}</b><small>{dow(r.date)}</small></span>
+                      <span className="s3-line-main">
+                        <b className="s3-mono text-xs">{r.raw[10] || 'Tanpa nomor'}</b>
+                        <small>Sistem {formatQty(r.row[2])} → Fisik {formatQty(r.row[3])} {r.row[1]}</small>
+                      </span>
+                      <span className="s3-line-val">
+                        <b className={`s3-t-${rTone}`}>{formatSignedQty(r.row[4])} {r.row[1]}</b>
+                        <small className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 0.5 ? '−Rp 0' : rp(r.row[6])}</small>
+                        {rPack && (
+                          <small className={`s3-pack ${rTone === 'neg' ? 's3-t-neg font-semibold' : rTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>
+                            {rPack}
+                          </small>
+                        )}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+        {activeProdStat && (
+          <button
+            type="button"
+            className="s3-more mt-3"
+            onClick={() => {
+              setShowHistoryInDetail(true);
+              if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+            }}
+          >
+            Lihat grafik &amp; riwayat barang ini <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <motion.div
@@ -640,25 +887,31 @@ export function HarianV2(p: StockViewProps) {
     >
       <DateTape {...p} summary={s} data={harianData} maxNeg={maxNeg} monthPickerOnly />
 
-      <div className="s3-cols">
-        <div className="s3-col-side">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={dataKey}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24, ease }}
-            >
-              <SummaryTicket s={s} label={harianLabel} extra={p.onOpenInfo && (
-                <button type="button" className="s3-link" onClick={() => p.onOpenInfo?.('harian')}><Info className="w-3.5 h-3.5" /> Cara membaca halaman ini</button>
-              )} />
-            </motion.div>
-          </AnimatePresence>
-        </div>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={dataKey}
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.24, ease }}
+        >
+          <SummaryTicket
+            s={s}
+            label={harianLabel}
+            extra={
+              p.onOpenInfo && (
+                <button type="button" className="s3-link" onClick={() => p.onOpenInfo?.('harian')}>
+                  <Info className="w-3.5 h-3.5" /> Cara membaca halaman ini
+                </button>
+              )
+            }
+          />
+        </motion.div>
+      </AnimatePresence>
 
-        <div className="s3-col-main">
-          <section className="s3-card s3-list-card">
+      <div className="s3-cols s3-cols-explorer">
+        <section className="s3-card s3-list-card s3-sticky-list">
+          <div className="s3-list-sticky">
             <header className="s3-list-head">
               <div>
                 <div className="s3-eyebrow">{isDay ? 'Baris Excel' : 'Akumulasi per barang'}</div>
@@ -666,50 +919,79 @@ export function HarianV2(p: StockViewProps) {
               </div>
               <span className="s3-hint">{shown.length} tampil</span>
             </header>
-            <Seg id="harian-f" value={filter} onChange={setFilter} full
-              options={[['neg', 'Minus', counts.neg], ['pos', 'Lebih', counts.pos], ['pas', 'Pas', counts.pas], ['all', 'Semua', counts.all]] as const} />
+            <Seg
+              id="harian-f"
+              value={filter}
+              onChange={setFilter}
+              full
+              options={[['neg', 'Minus', counts.neg], ['pos', 'Lebih', counts.pos], ['pas', 'Pas', counts.pas], ['all', 'Semua', counts.all]] as const}
+            />
             <ItemToolbar q={q} setQ={setQ} sort={sort} setSort={setSort} placeholder="Cari nama, kode, kategori…" />
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={listKey}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.24, ease }}
-              >
-                <ul className="s3-items">
-                  {shown.slice(0, limit).map((it, i) => (
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={listKey}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.24, ease }}
+            >
+              <ul className="s3-items">
+                {shown.slice(0, limit).map((it, i) => (
+                  <div key={it.key} className={desktop && selectedItem?.key === it.key ? 's3-item-on' : ''}>
                     <ItemLine
-                      key={it.key}
                       it={it}
                       i={i}
                       swapValAndQty
-                      onOpen={isDay && it.rec ? () => setOpenRec(it.rec!) : undefined}
+                      onOpen={() => handleSelectItem(it)}
                     />
-                  ))}
-                </ul>
-                {!shown.length && <div className="s3-empty">Tidak ada barang untuk saringan ini.</div>}
-                {shown.length > limit && <button type="button" className="s3-more" onClick={() => setLimit(limit + 60)}>Tampilkan {Math.min(60, shown.length - limit)} lagi</button>}
-              </motion.div>
+                  </div>
+                ))}
+              </ul>
+              {!shown.length && <div className="s3-empty">Tidak ada barang untuk saringan ini.</div>}
+              {shown.length > limit && (
+                <button type="button" className="s3-more" onClick={() => setLimit(limit + 60)}>
+                  Tampilkan {Math.min(60, shown.length - limit)} lagi
+                </button>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </section>
+
+        {desktop && (
+          <section ref={detailPaneRef} className="s3-card s3-detail-pane" data-lenis-prevent>
+            <AnimatePresence mode="wait">
+              {activeRec ? (
+                <motion.div
+                  key={`${activeRec.row[0]}-${activeRec.date}-${overrideRec ? 'ov' : 'base'}-${showHistoryInDetail ? 'hist' : 'rec'}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.24, ease }}
+                >
+                  <div className="s3-eyebrow">{detailEyebrow}</div>
+                  <h2 className="s3-sheet-title mb-4">{activeRec.row[0]}</h2>
+                  {renderDetailContent()}
+                </motion.div>
+              ) : (
+                <div className="s3-empty">Pilih barang di daftar.</div>
+              )}
             </AnimatePresence>
           </section>
-        </div>
+        )}
       </div>
 
-      <Sheet open={!!openRec} onClose={() => setOpenRec(null)} eyebrow={openRec ? `${formatDateId(openRec.date)} · ${openRec.raw[8] ?? ''}` : ''} title={openRec?.row[0]}>
-        {openRec && (
-          <>
-            <RecordDetail rec={openRec} />
-            {s.productMap[openRec.row[0]] && (
-              <button type="button" className="s3-more mt-4" onClick={() => { const n = openRec.row[0]; setOpenRec(null); setTimeout(() => setOpenProd(n), 250); }}>
-                Lihat riwayat barang ini <ChevronRight className="w-4 h-4" />
-              </button>
-            )}
-          </>
-        )}
-      </Sheet>
-      <Sheet open={!!prodStat} onClose={() => setOpenProd('')} eyebrow={prodStat ? `${prodStat.code || 'Tanpa kode'} · ${prodStat.category}` : ''} title={prodStat?.name} wide>
-        {prodStat && <ProductDetail ps={prodStat} recs={isDay ? allRecs.filter((r) => s.activeDates.includes(r.date) || r.date === p.activeDay) : recs} onOpenRec={(r) => { setOpenProd(''); setTimeout(() => setOpenRec(r), 250); }} />}
+      <Sheet
+        open={!desktop && sheetOpen && !!activeRec}
+        onClose={() => {
+          setSheetOpen(false);
+          setOverrideRec(null);
+          setShowHistoryInDetail(false);
+        }}
+        eyebrow={detailEyebrow}
+        title={activeRec?.row[0]}
+      >
+        {renderDetailContent()}
       </Sheet>
     </motion.div>
   );
@@ -728,6 +1010,8 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   const [sheetOpen, setSheetOpen] = useState(false);
   const [openRec, setOpenRec] = useState<Rec | null>(null);
   const [desktop, setDesktop] = useState(false);
+  const detailPaneRef = useRef<HTMLElement | null>(null);
+
   useEffect(() => { setF('all'); }, [p.resetKey]);
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -784,7 +1068,14 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
     .sort(sorter(sort));
   const sel = s.productMap[p.selected] ?? (shown[0] ? s.productMap[shown[0].name] : undefined);
 
-  const open = (n: string) => { p.onSelect(n); if (!desktop) setSheetOpen(true); };
+  const open = (n: string) => {
+    p.onSelect(n);
+    setOpenRec(null);
+    if (detailPaneRef.current) {
+      detailPaneRef.current.scrollTop = 0;
+    }
+    if (!desktop) setSheetOpen(true);
+  };
   const dataKey = `${p.activeMonth}-${p.viewScope}-${p.viewScope === 'day' ? p.activeDay : `${p.activeRange.start}_${p.activeRange.end}`}`;
   const listKey = `${dataKey}-${f}-${cat}-${sort}`;
 
@@ -851,14 +1142,37 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
         </section>
 
         {desktop && (
-          <section className="s3-card s3-detail-pane">
+          <section ref={detailPaneRef} className="s3-card s3-detail-pane" data-lenis-prevent>
             <AnimatePresence mode="wait">
-              {sel ? (
+              {openRec ? (
+                <motion.div key={`rec-${openRec.row[0]}-${openRec.date}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.24, ease }}>
+                  <button
+                    type="button"
+                    className="s3-more !mt-0 mb-3"
+                    onClick={() => {
+                      setOpenRec(null);
+                      if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+                    }}
+                  >
+                    ← Kembali ke ringkasan barang
+                  </button>
+                  <div className="s3-eyebrow">{formatDateId(openRec.date)}</div>
+                  <h2 className="s3-sheet-title mb-4">{openRec.row[0]}</h2>
+                  <RecordDetail rec={openRec} />
+                </motion.div>
+              ) : sel ? (
                 <motion.div key={sel.name} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.28, ease }}>
                   <div className="s3-eyebrow">{sel.code || 'Tanpa kode'} · {sel.category}{sel.subcategory ? ` · ${sel.subcategory}` : ''}</div>
                   <h2 className="s3-sheet-title mb-4">{sel.name}</h2>
                   {sel.location && <p className="s3-sub mb-3"><MapPin className="w-3.5 h-3.5 inline" /> {sel.location}</p>}
-                  <ProductDetail ps={sel} recs={recs} onOpenRec={setOpenRec} />
+                  <ProductDetail
+                    ps={sel}
+                    recs={recs}
+                    onOpenRec={(r) => {
+                      setOpenRec(r);
+                      if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
+                    }}
+                  />
                 </motion.div>
               ) : <div className="s3-empty">Pilih barang di daftar.</div>}
             </AnimatePresence>
@@ -869,7 +1183,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
       <Sheet open={!desktop && sheetOpen && !!sel} onClose={() => setSheetOpen(false)} eyebrow={sel ? `${sel.code || 'Tanpa kode'} · ${sel.category}` : ''} title={sel?.name} wide>
         {sel && <ProductDetail ps={sel} recs={recs} onOpenRec={(r) => { setSheetOpen(false); setTimeout(() => setOpenRec(r), 250); }} />}
       </Sheet>
-      <Sheet open={!!openRec} onClose={() => setOpenRec(null)} eyebrow={openRec ? formatDateId(openRec.date) : ''} title={openRec?.row[0]}>
+      <Sheet open={!desktop && !!openRec} onClose={() => setOpenRec(null)} eyebrow={openRec ? formatDateId(openRec.date) : ''} title={openRec?.row[0]}>
         {openRec && <RecordDetail rec={openRec} />}
       </Sheet>
     </motion.div>

@@ -29,6 +29,8 @@ import {
   Moon,
   Package,
   PackageSearch,
+  PanelLeftClose,
+  PanelLeftOpen,
   Scale,
   Search,
   Settings,
@@ -310,6 +312,7 @@ export default function App() {
       : 'pengaturan'
   );
   const [navResetTick, setNavResetTick] = useState(0);
+  const [isSidebarHidden, setIsSidebarHidden] = useState<boolean>(false);
   const [viewScope, setViewScope] = useState<ViewScope>('range');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [selectedPnlMonth, setSelectedPnlMonth] = useState<string>('');
@@ -1041,12 +1044,23 @@ export default function App() {
       />
 
       {/* ===== Sidebar (desktop) ===== */}
-      <aside className="wz-sidebar hidden md:flex">
-        <div className="flex items-center gap-3 px-2">
-          <span className="wz-logo">S</span>
-          <span className="leading-tight">
-            <span className="wz-brand block">Stok<span className="wz-brand-accent">Opname</span></span>
-          </span>
+      <aside className={`wz-sidebar ${isSidebarHidden ? 'hidden' : 'hidden md:flex'}`}>
+        <div className="flex items-center justify-between gap-2 px-2">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="wz-logo">S</span>
+            <span className="leading-tight truncate">
+              <span className="wz-brand block">Stok<span className="wz-brand-accent">Opname</span></span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsSidebarHidden(true)}
+            className="wz-icon-btn !w-8 !h-8 shrink-0"
+            title="Sembunyikan navigasi"
+            aria-label="Sembunyikan navigasi"
+          >
+            <PanelLeftClose className="w-4 h-4" />
+          </button>
         </div>
         <div className="wz-side-label">Navigasi</div>
         <nav className="flex flex-col gap-1">
@@ -1075,7 +1089,15 @@ export default function App() {
             );
           })}
         </nav>
-        <div className="mt-auto flex flex-col gap-2">
+        <div className="mt-auto flex flex-col gap-1.5">
+          <button
+            type="button"
+            className="wz-side-item"
+            onClick={() => setIsSidebarHidden(true)}
+          >
+            <span className="wz-side-icon"><PanelLeftClose className="w-4 h-4" /></span>
+            <span>Sembunyikan Nav</span>
+          </button>
           <button type="button" className="wz-side-item" onClick={() => setIsDark((prev) => !prev)}>
             <span className="wz-side-icon">{isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</span>
             <span>{isDark ? 'Mode Terang' : 'Mode Gelap'}</span>
@@ -1083,11 +1105,27 @@ export default function App() {
         </div>
       </aside>
 
-      <div className="md:pl-[17.5rem]">
+      <div className={`${isSidebarHidden ? 'md:pl-0' : 'md:pl-[17.5rem]'} transition-[padding] duration-200`}>
       {/* ===== Command bar ===== */}
-      {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
+      {!(activeTab === 'beranda' && hasActiveBerandaSubPage) ? (
       <header className="wz-topbar">
         <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={() => setIsSidebarHidden((prev) => !prev)}
+            className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer shrink-0"
+            title={isSidebarHidden ? 'Tampilkan navigasi' : 'Sembunyikan navigasi'}
+            aria-label={isSidebarHidden ? 'Tampilkan navigasi' : 'Sembunyikan navigasi'}
+          >
+            {isSidebarHidden ? (
+              <>
+                <PanelLeftOpen className="w-4 h-4" />
+                <span>Menu</span>
+              </>
+            ) : (
+              <PanelLeftClose className="w-4 h-4" />
+            )}
+          </button>
           <span className="md:hidden"><span className="wz-logo">S</span></span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -1114,9 +1152,22 @@ export default function App() {
           </AnimatePresence>
         </div>
       </header>
+      ) : (
+        isSidebarHidden && (
+          <div className="hidden md:flex max-w-[1560px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-3">
+            <button
+              type="button"
+              onClick={() => setIsSidebarHidden(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#13224A] text-xs font-bold text-[#1D4ED8] dark:text-white shadow-sm cursor-pointer"
+            >
+              <PanelLeftOpen className="w-4 h-4" />
+              <span>Tampilkan Menu Navigasi</span>
+            </button>
+          </div>
+        )
       )}
 
-      <main className="wz-main max-w-[1400px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-5">
+      <main className={`wz-main ${isSidebarHidden ? 'max-w-[1560px]' : 'max-w-[1400px]'} w-full mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-5 space-y-4`}>
         {status && (
           <div
             role="status"

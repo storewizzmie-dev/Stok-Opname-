@@ -59,13 +59,24 @@ const EXCLUDED_COUNTUP_SELECTOR = [
   '.s3-item-main > small',
   '.v2-pitem b',
   '.v2-rank li > div > b',
+  '.s3-tape',
+  '.s3-tape-wrap',
   '.s3-tape-day',
+  '.s3-period',
   '.s3-line-date',
+  '.v2-cal',
+  '.v2-cal-cell',
   '.v2-cal-cell > b',
   '.v2-bar-col > small',
   '.s3-flow small',
   '.s3-spark small',
   '.v2-rank-n',
+  '.s3-formula',
+  '.s3-formula-line',
+  '.s3-formula-step',
+  'code',
+  '[data-matrix-day]',
+  '[data-pnl-matrix-day]',
   '[role="grid"]',
   '[data-no-countup]',
 ].join(', ');
@@ -76,13 +87,22 @@ function parseAnimatableTokens(text: string): NumberTokenSpec[] {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 170) return [];
   if (!/\d/.test(trimmed)) return [];
+  // Never animate percentages, formulas, or packaging conversion rules
+  if (
+    trimmed.includes('%') ||
+    trimmed.includes('÷') ||
+    trimmed.includes('=') ||
+    /kemasan\s*:|rumus|dikonversi|setara\s*:|dibagi|berisi/i.test(trimmed)
+  ) {
+    return [];
+  }
   // Skip ESB account codes, ISO dates, or clock times
   if (/Kode\s+Akun|ESB\s*:/i.test(trimmed)) return [];
   if (/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}:\d{2}\b/.test(trimmed)) return [];
   // Skip pure date strings that contain a month name without data keywords
   if (
     MONTH_WORD_RE.test(trimmed) &&
-    !/\b(?:Rp|hari|baris|barang|diterima|item|sesi)\b|%/i.test(trimmed)
+    !/\b(?:Rp|hari|baris|barang|diterima|item|sesi)\b/i.test(trimmed)
   ) {
     return [];
   }
@@ -90,7 +110,7 @@ function parseAnimatableTokens(text: string): NumberTokenSpec[] {
   if (
     /^[A-Z][A-Z0-9\s./()\-]+$/.test(trimmed) &&
     !/^(?:RP\b|TOTAL\b|SELISIH\b|KURANG\b|LEBIH\b|PAS\b|NET\b|GROSS\b|COGS\b)/.test(trimmed) &&
-    !/\b(?:JT|RB|KG|GRAM|GR|PCS|PACK|DUS|LITER|ML|JRG|BAL|IKAT|BTL|HARI|BARIS|BARANG|BAGIAN|ITEM|SESI)\b|%$/.test(
+    !/\b(?:JT|RB|KG|GRAM|GR|PCS|PACK|DUS|LITER|ML|JRG|BAL|IKAT|BTL|HARI|BARIS|BARANG|BAGIAN|ITEM|SESI)\b/.test(
       trimmed
     )
   ) {
@@ -111,6 +131,9 @@ function parseAnimatableTokens(text: string): NumberTokenSpec[] {
 
     // Skip 4-digit years (e.g. 2024..2035) when un-dotted
     if (/^20[23]\d$/.test(raw)) continue;
+
+    // Skip any token followed by %
+    if (after.trimStart().startsWith('%')) continue;
 
     // Skip day numbers adjacent to weekday or month names (e.g. "Sen, 2 Nov" or "1-30 November")
     if (WEEKDAY_PREFIX_RE.test(before) || MONTH_SUFFIX_RE.test(after)) continue;
@@ -377,7 +400,7 @@ export function LenisGsapProvider({
       if (!node || typeof node.closest !== 'function') return false;
       return Boolean(
         node.closest(
-          '[data-lenis-prevent], [role="dialog"], .s3-modal, .s3-sheet-root, .s3-sheet, .s3-sheet-body'
+          '[data-lenis-prevent], [role="dialog"], .s3-modal, .s3-sheet-root, .s3-sheet, .s3-sheet-body, .s3-detail-pane'
         )
       );
     };
@@ -401,9 +424,50 @@ export function LenisGsapProvider({
     gsap.ticker.add(tickerCallback);
     gsap.ticker.lagSmoothing(0);
 
-    // Ensure wheel scrolling anywhere inside an open modal scrolls the modal's scrollable container and never the background page
+    // Ensure wheel scrolling inside .s3-detail-pane or an open modal scrolls ONLY that container and never the background page / left item list
     const handleGlobalWheel = (e: WheelEvent) => {
       const target = e.target as HTMLElement | null;
+
+      // 1. Right-hand detail pane in Harian & Cek Barang (Laptop mode)
+      const detailPane = target?.closest?.('.s3-detail-pane') as HTMLElement | null;
+      if (detailPane) {
+        let el: HTMLElement | null = target;
+        while (el && el !== detailPane && el !== document.body) {
+          const style = window.getComputedStyle(el);
+          const canScrollY =
+            (style.overflowY === 'auto' || style.overflowY === 'scroll') &&
+            el.scrollHeight > el.clientHeight + 1;
+          if (canScrollY) {
+            const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+            const atBottom =
+              el.scrollTop + el.clientHeight >= el.scrollHeight - 1 &&
+              e.deltaY > 0;
+            if (!atTop && !atBottom) {
+              e.stopPropagation();
+              return;
+            }
+          }
+          el = el.parentElement;
+        }
+
+        const paneCanScroll = detailPane.scrollHeight > detailPane.clientHeight + 1;
+        if (!paneCanScroll) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        const atPaneTop = detailPane.scrollTop <= 0 && e.deltaY < 0;
+        const atPaneBottom =
+          detailPane.scrollTop + detailPane.clientHeight >=
+            detailPane.scrollHeight - 1 && e.deltaY > 0;
+        if (atPaneTop || atPaneBottom) {
+          e.preventDefault();
+        }
+        e.stopPropagation();
+        return;
+      }
+
+      // 2. Open modal / sheet
       const modalRoot = target?.closest?.(
         '[role="dialog"], .s3-modal, .s3-sheet-root'
       ) as HTMLElement | null;
