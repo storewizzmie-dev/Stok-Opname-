@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kalkulator PO Bahan</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#eef2ef;--card:#fff;--ink:#16251e;--mut:#5d6d65;--ln:#d5dfd9;--ac:#1f6b4f;--ac2:#e3f1ea;--warn:#b7791f;--bad:#b3402f}
+@media(prefers-color-scheme:dark){:root{--bg:#121a16;--card:#1a2520;--ink:#e6efe9;--mut:#9bafa5;--ln:#2d3d36;--ac:#5ec99b;--ac2:#1f3a2f;--warn:#e0b050;--bad:#f08a78}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}h1{font-size:26px;margin:0 0 4px}h2{font-size:17px;margin:0 0 10px}
+.sub{color:var(--mut);margin:0 0 20px}section{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:18px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}label{display:block;font-size:13px;color:var(--mut)}
+input[type=text],input[type=number],input[type=date]{width:100%;padding:7px 8px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit}
+.drop{display:block;border:2px dashed var(--ac);border-radius:10px;padding:22px;text-align:center;color:var(--ac);cursor:pointer;background:var(--ac2)}
+.drop input{display:none}button{background:var(--ac);color:var(--bg);border:0;border-radius:6px;padding:9px 16px;font:inherit;font-weight:600;cursor:pointer}
+button.alt{background:none;color:var(--ac);border:1px solid var(--ac)}button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.w{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;border-bottom:1px solid var(--ln);text-align:right;white-space:nowrap}th:first-child,td:first-child,td.l,th.l{text-align:left}th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--card)}
+td.l{white-space:normal;min-width:240px;color:var(--mut)}td input{width:84px;text-align:right}.po{font-weight:700;color:var(--ac);font-size:16px}
+.ok{color:var(--ac)}.wn{color:var(--warn)}.bd{color:var(--bad)}#st div{font-size:13.5px;margin:2px 0}.note{font-size:13px;color:var(--mut);margin-top:10px}
+tr.out td{color:var(--warn)}
+</style></head><body><main>
+<h1>Kalkulator PO bahan</h1>
+<p class="sub">Upload laporan POS, isi stok, dan lihat bahan apa saja yang harus dipesan. File dibaca di browser Anda dan tidak dikirim ke mana pun.</p>
+
+<section><h2>1. Upload file</h2>
+<label class="drop"><input id="f" type="file" accept=".xlsx" multiple>Pilih atau seret 5 file .xlsx: Recap By Time, Daily Sales Summary, Menu Material Usage, Material Usage (November) serta Recap dan Daily Summary Desember</label>
+<div id="st" style="margin-top:10px"></div></section>
+
+<section><h2>2. Pengaturan</h2><div class="grid">
+<div><label>Stok dihitung (setelah tutup)<input type="date" id="sd"></label></div>
+<div><label>Tanggal pakai yang dipesan<input type="date" id="td"></label></div>
+<div><label>Cadangan (%)<input type="number" id="bf" value="15"></label></div>
+<div><label>Penyesuaian manual (%)<input type="number" id="adj" value="0"></label></div>
+<div><label>Hasil 1 resep sambal matah (kg)<input type="number" step=".1" id="yl" value="1.7"></label></div>
+<div><label>Gram per batang sereh<input type="number" id="gs" value="30"></label></div>
+<div><label>Gram per biji limau<input type="number" id="gl" value="20"></label></div>
+<div><label>Gram per lembar daun jeruk<input type="number" step=".1" id="gd" value="0.5"></label></div>
+</div><label style="margin-top:10px"><input type="checkbox" id="tr"> Sesuaikan dengan tren penjualan 7 hari terakhir (maks. ±10%). Aktifkan setelah file Desember diupload</label></section>
+
+<section><h2>3. Stok dan kiriman</h2>
+<p class="note" style="margin:0 0 8px">Tulis angka dalam kg, atau pakai satuan gram, misalnya 8690 g. PO minimal untuk bahan wajib harian; isi 0 jika tidak wajib.</p>
+<div class="w"><table><thead><tr><th>Bahan</th><th>Stok</th><th>Kiriman sebelum hari pakai</th><th>PO minimal (kg)</th></tr></thead><tbody id="inp"></tbody></table></div>
+<p><button id="go">Hitung PO</button></p></section>
+
+<section id="res" hidden><h2>Hasil PO</h2><div class="w"><table><thead><tr><th>Bahan</th><th>Stok</th><th>Kiriman</th><th>Terpakai sebelum</th><th>Sisa awal</th><th>Target</th><th>PO (kg)</th><th>Cukup sampai</th><th>Pakai terakhir / rata-rata 7 hari</th><th class="l">Alasan</th></tr></thead><tbody id="out"></tbody></table></div>
+<p><button id="cp" class="alt">Salin daftar PO</button></p><div id="nt" class="note"></div></section>
+
+<section><h2>Pemakaian hari sebelumnya (kg)</h2><label style="max-width:200px;margin-bottom:8px">Tampilkan<select id="hn" style="width:100%;padding:7px 8px;border:1px solid var(--ln);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit"><option value="14">14 hari terakhir</option><option value="30" selected>30 hari terakhir</option><option value="999">Semua hari</option></select></label><div class="w" style="max-height:520px;overflow-y:auto"><table id="hist"><tbody><tr><td>Belum ada data. Upload file dulu.</td></tr></tbody></table></div>
+<p class="note">Baris kuning adalah hari dengan penjualan jauh di bawah normal, dan tidak dipakai untuk prediksi.</p></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),SM='WIP - Sambal Matah',DY=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+const DIR=['Selada','Kubis','Wortel','Strawberry','Ketimun','Jeruk Nipis','Daun Bawang','Buah Apel',SM];
+const iso=d=>d.toISOString().slice(0,10),add=(s,n)=>iso(new Date(new Date(s+'T12:00:00Z').getTime()+n*864e5)),dw=s=>new Date(s+'T12:00:00Z').getUTCDay();
+const S={recap:{},daily:{},recipe:null,usage:null,names:[]};let U={},OUT=new Set(),TR=1,RES=[];
+const isD=v=>Object.prototype.toString.call(v)==='[object Date]',dk=v=>isD(v)?iso(new Date(v.getTime()+432e5)):String(v).slice(0,10);
+const pn=v=>{const m=String(v).trim().toLowerCase().replace(',','.').match(/^([\d.]+)\s*(kg|g|gr|gram)?$/);return m?(m[2]&&m[2]!=='kg'?+m[1]/1000:+m[1]):0};
+const f1=x=>(Math.round(x*10)/10).toFixed(1),avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+const items=()=>{const y=+$('#yl').value||1.7,gs=$('#gs').value/1000,gl=$('#gl').value/1000,gd=$('#gd').value/1000;
+return[['Selada','Selada',1,1],['Daun Bawang','Daun Bawang',1,1],['Kubis','Kubis',1,3],['Bawang Merah',SM,.8/y,1],['Jeruk Nipis','Jeruk Nipis',1,0],['Wortel','Wortel',1,0],['Ketimun','Ketimun',1,0],['Strawberry','Strawberry',1,0],['Buah Apel','Buah Apel',1,0],['Sereh',SM,6*gs/y,0],['Jeruk Limau',SM,5*gl/y,0],['Daun Jeruk',SM,10*gd/y,0]].map(([n,k,f,m])=>({n,k,f,m}))};
+let saved={};try{saved=JSON.parse(localStorage.getItem('po')||'{}')}catch(e){}
+function save(){try{localStorage.setItem('po',JSON.stringify(saved))}catch(e){}}
+$('#inp').innerHTML=items().map((it,i)=>`<tr><td>${it.n}</td><td><input type="text" class="s" placeholder="0"></td><td><input type="text" class="a" placeholder="0"></td><td><input type="number" class="m" min="0" value="${saved[it.n]??it.m}"></td></tr>`).join('');
+document.querySelectorAll('.m').forEach((e,i)=>e.onchange=()=>{saved[items()[i].n]=+e.value;save()});
+const today=iso(new Date(Date.now()-new Date().getTimezoneOffset()*6e4));$('#sd').value=add(today,-1);$('#td').value=add(today,1);
+
+$('#f').onchange=async e=>{const st=$('#st');st.innerHTML='';
+for(const file of e.target.files){const li=document.createElement('div');li.textContent='Membaca '+file.name+' ...';st.append(li);await new Promise(r=>setTimeout(r,30));
+try{li.innerHTML=ingest(XLSX.read(await file.arrayBuffer(),{type:'array',cellDates:true}),file.name)}catch(x){li.innerHTML='<span class="bd">Gagal membaca '+file.name+': '+x.message+'</span>'}}
+prep();renderHist();};
+function ingest(wb,fn){const R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,blankrows:false}),t=String(R[0][0]);
+const hi=(a,b)=>R.findIndex(r=>r[0]===a&&(b===undefined||r[1]===b)),ok=m=>'<span class="ok">'+m+'</span> '+fn;
+if(t.includes('Recapitulation')){const h=hi('Sales Date'),H=R[h],c=n=>H.indexOf(n),loc={};
+for(const r of R.slice(h+1)){if(!r[0])continue;const d=dk(r[c('Sales Date')]),k=r[c('Menu')]+'|'+r[c('Menu Category')];(loc[d]??={})[k]=(loc[d][k]||0)+(+r[c('Qty')]||0)}
+Object.assign(S.recap,loc);const ds=Object.keys(loc).sort();return ok('Recap penjualan '+ds[0]+' s/d '+ds[ds.length-1])}
+if(t.includes('Daily Sales')){const h=hi('Sales Date'),H=R[h],c=n=>H.indexOf(n);let n=0;
+for(const r of R.slice(h+1)){if(!r[0]||!isD(r[0]))continue;S.daily[dk(r[0])]=+r[c('Net Sales')]||0;n++}return ok('Ringkasan harian ('+n+' hari)')}
+if(t.includes('Menu Material')){const h=hi('Product','Product Code'),H=R[h],c=n=>H.indexOf(n),acc={};
+for(const r of R.slice(h+1)){const p=r[c('Product')];if(!DIR.includes(p))continue;const k=r[c('Menu')]+'|'+r[c('Menu Category')],o=((acc[k]??={})[p]??={q:0,m:0});o.q+=+r[c('Qty')]||0;o.m+=+r[c('Menu Qty')]||0}
+S.recipe={};for(const k in acc){S.recipe[k]={};for(const p in acc[k])if(acc[k][p].m)S.recipe[k][p]=acc[k][p].q/acc[k][p].m}return ok('Resep per menu ('+Object.keys(acc).length+' menu)')}
+if(t.includes('Material Usage')){const h=hi('Branch','Product'),H=R[h],c=n=>H.indexOf(n),q={};
+for(const r of R.slice(h+1))if(DIR.includes(r[c('Product')]))q[r[c('Product')]]=(q[r[c('Product')]]||0)+(+r[c('Qty')]||0);
+const per=String(R.find(r=>r[0]==='Period')[1]).match(/(\d\d)-(\d\d)-(\d{4}) - (\d\d)-(\d\d)-(\d{4})/);
+S.usage={q,from:per[3]+'-'+per[2]+'-'+per[1],to:per[6]+'-'+per[5]+'-'+per[4]};return ok('Total pemakaian bahan '+S.usage.from+' s/d '+S.usage.to)}
+throw new Error('jenis laporan tidak dikenali')}
+
+function prep(){U={};if(S.recipe)for(const d in S.recap){const u=U[d]={};for(const k in S.recap[d]){const r=S.recipe[k];if(r)for(const p in r)u[p]=(u[p]||0)+S.recap[d][k]*r[p]}}
+OUT=new Set();const D=S.daily,ds=Object.keys(D).sort(),by={};ds.forEach(d=>(by[dw(d)]??=[]).push(D[d]));
+ds.forEach(d=>{const a=by[dw(d)].slice().sort((x,y)=>x-y);if(a.length>=3&&D[d]<.6*a[a.length>>1])OUT.add(d)});
+TR=1;const dn=ds.filter(d=>!OUT.has(d));if($('#tr').checked&&dn.length>=28){TR=Math.min(1.1,Math.max(.9,avg(dn.slice(-7).map(d=>D[d]))/avg(dn.slice(-28,-7).map(d=>D[d]))))}
+const st=$('#st'),msg=(c,m)=>{const x=document.createElement('div');x.innerHTML=`<span class="${c}">${m}</span>`;st.append(x)};
+if(!S.recipe)msg('wn','Upload Menu Material Usage agar resep terbaca.');if(!Object.keys(S.recap).length)msg('wn','Upload Recap By Time.');
+if(S.usage&&S.recipe){const bad=[];DIR.forEach(p=>{let s=0;for(const d in U)if(d>=S.usage.from&&d<=S.usage.to)s+=U[d][p]||0;const r=S.usage.q[p]||0;if(r&&Math.abs(s/r-1)>.005)bad.push(p+' '+((s/r-1)*100).toFixed(1)+'%')});
+msg(bad.length?'bd':'ok',bad.length?'Cek akurasi: ada selisih dengan laporan pemakaian ('+bad.join(', ')+'). Periksa rentang jam dan tanggal file.':'Cek akurasi: hitungan resep × penjualan cocok dengan laporan pemakaian bahan.')}}
+function fc(k,date){const ds=Object.keys(U).filter(d=>d<date&&dw(d)===dw(date)&&!OUT.has(d)).sort().slice(-4);
+return avg(ds.map(d=>U[d][k]||0))*TR*(1+$('#adj').value/100)}
+
+function renderHist(){const ds=Object.keys(U).sort().reverse().slice(0,+$('#hn').value);if(!ds.length)return;
+$('#hist').innerHTML='<thead><tr><th>Tanggal</th><th>Hari</th><th>Penjualan (juta)</th>'+DIR.map(p=>'<th>'+p.replace('WIP - ','')+'</th>').join('')+'</tr></thead><tbody>'+
+ds.map(d=>`<tr class="${OUT.has(d)?'out':''}"><td>${d}</td><td>${DY[dw(d)]}</td><td>${S.daily[d]?f1(S.daily[d]/1e6):'-'}</td>${DIR.map(p=>'<td>'+f1(U[d][p]||0)+'</td>').join('')}</tr>`).join('')+'</tbody>'};
+
+$('#hn').onchange=renderHist;
+$('#go').onclick=()=>{if(!Object.keys(U).length){alert('Upload file penjualan dan resep dulu.');return}prep();renderHist();
+const sd=$('#sd').value,td=$('#td').value,bf=1+$('#bf').value/100,I=items(),mid=[];for(let d=add(sd,1);d<td;d=add(d,1))mid.push(d);
+const all=Object.keys(U).sort(),l7=all.slice(-7);RES=I.map((it,i)=>{
+const s=pn(document.querySelectorAll('.s')[i].value),a=pn(document.querySelectorAll('.a')[i].value),min=+document.querySelectorAll('.m')[i].value||0,F=d=>fc(it.k,d)*it.f;
+const use=mid.reduce((x,d)=>x+F(d),0),rem=s+a-use,need=F(td)*bf,gap=need-rem;let po=Math.ceil(Math.max(0,gap)-1e-9),why;
+if(gap>0)why=`Sisa awal ${f1(rem)} kg kurang dari target ${f1(need)} kg.`;else why=`Sisa awal ${f1(rem)} kg sudah di atas target ${f1(need)} kg.`;
+if(po<min){po=min;if(gap<=0)why+=` Bahan wajib harian, jadi PO minimal ${min} kg.`}
+let r=rem+po,d=td,until='7 hari lebih';for(let n=0;n<7;n++){r-=F(d);if(r<0){until='habis '+DY[dw(d)];break}d=add(d,1)}
+return{n:it.n,s,a,use,rem,need,po,until,why,last:F(all[all.length-1]),a7:avg(l7.map(x=>F(x))),lastD:all[all.length-1]}});
+$('#res').hidden=false;$('#out').innerHTML=RES.map(r=>`<tr><td>${r.n}</td><td>${f1(r.s)}</td><td>${f1(r.a)}</td><td>${f1(r.use)}</td><td>${f1(r.rem)}</td><td>${f1(r.need)}</td><td class="po">${r.po?r.po:'-'}</td><td>${r.until}</td><td>${f1(r.last)} / ${f1(r.a7)}</td><td class="l">${r.why}</td></tr>`).join('');
+$('#nt').innerHTML=`Prediksi memakai rata-rata 4 hari ${DY[dw(td)]} terakhir, dikali tren ${TR.toFixed(2)} dan penyesuaian manual, lalu ditambah cadangan ${$('#bf').value}%. `+(OUT.size?`Hari dikecualikan karena penjualan jauh di bawah normal: ${[...OUT].sort().join(', ')}. `:'')+`Pakai terakhir = pemakaian tanggal ${RES[0].lastD}.`;
+$('#res').scrollIntoView({behavior:'smooth'})};
+$('#cp').onclick=()=>{const t='PO untuk '+$('#td').value+'\n'+RES.filter(r=>r.po).map(r=>r.n+' '+r.po+' kg').join('\n');
+navigator.clipboard.writeText(t).then(()=>{$('#cp').textContent='Tersalin'},()=>{prompt('Salin daftar PO:',t)})};
+</script></body></html>

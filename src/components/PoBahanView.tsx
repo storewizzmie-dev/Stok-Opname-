@@ -1,0 +1,2701 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Calculator,
+  CalendarCheck2,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  ClipboardCheck,
+  Copy,
+  Database,
+  FileSpreadsheet,
+  Info,
+  Layers,
+  Package,
+  RefreshCw,
+  ShoppingCart,
+  SlidersHorizontal,
+  Sparkles,
+  Trash2,
+  TrendingUp,
+  Truck,
+  Upload,
+} from 'lucide-react';
+import { MotionCard, MotionSection } from './AnimationPrimitives';
+import { Sheet } from './v2/Sheet';
+import type { StockDataset } from '../lib/stockOpname';
+import type { KedatanganItem } from './KedatanganView';
+import {
+  DAYS_ID,
+  TRACKED_PRODUCTS,
+  buildCopyPoText,
+  buildWeeklySummary,
+  calculatePo,
+  clampLatestWeekWeight,
+  clearAllPoDataStorage,
+  createDefaultPoSettings,
+  extractIncomingFromKedatangan,
+  extractStockFromLatestOpname,
+  formatKg1,
+  getDayOfWeekUtc,
+  getPoItemDefinitions,
+  inspectLatestWeekStatus,
+  loadPoSettingsFromStorage,
+  loadPoStoreFromStorage,
+  mergeIngestResult,
+  parsePoExcelBuffer,
+  parseWeightKg,
+  preparePoAnalytics,
+  savePoSettingsToStorage,
+  savePoStoreToStorage,
+  type PoCalculationOutput,
+  type PoFileIngestResult,
+  type PoItemResult,
+  type PoSettings,
+  type PoStoreData,
+} from '../lib/poEngine';
+
+interface UploadFileStatus {
+  id: string;
+  fileName: string;
+  state: 'parsing' | 'done' | 'error';
+  pct: number;
+  message: string;
+}
+
+interface PoBahanViewProps {
+  stockData: StockDataset;
+  kedatanganItems: KedatanganItem[];
+  externalSyncTick?: number;
+}
+
+function parseExcelInWorker(
+  file: File,
+  onProgress: (pct: number, stage: string) => void
+): Promise<PoFileIngestResult> {
+  return new Promise((resolve, reject) => {
+    file
+      .arrayBuffer()
+      .then((buffer) => {
+        try {
+          const worker = new Worker(
+            new URL('../lib/poParser.worker.ts', import.meta.url),
+            { type: 'module' }
+          );
+          const reqId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+          worker.onmessage = (event: MessageEvent) => {
+            const msg = event.data;
+            if (!msg || msg.id !== reqId) return;
+            if (msg.type === 'progress') {
+              onProgress(msg.pct, msg.stage);
+            } else if (msg.type === 'result') {
+              worker.terminate();
+              resolve(msg.result as PoFileIngestResult);
+            } else if (msg.type === 'error') {
+              worker.terminate();
+              reject(new Error(msg.message || 'Gagal membaca file Excel.'));
+            }
+          };
+
+          worker.onerror = () => {
+            worker.terminate();
+            // Fallback to main-thread parse if worker fails to initialize
+            file
+              .arrayBuffer()
+              .then((fallbackBuf) => {
+                resolve(parsePoExcelBuffer(fallbackBuf, file.name, onProgress));
+              })
+              .catch(reject);
+          };
+
+          worker.postMessage(
+            { id: reqId, fileName: file.name, buffer },
+            [buffer]
+          );
+        } catch {
+          // Fallback if Worker constructor is unsupported
+          resolve(parsePoExcelBuffer(buffer, file.name, onProgress));
+        }
+      })
+      .catch(reject);
+  });
+}
+
+export function PoBahanView({
+  stockData,
+  kedatanganItems,
+  externalSyncTick = 0,
+}: PoBahanViewProps) {
+  const [store, setStore] = useState<PoStoreData>(() => loadPoStoreFromStorage());
+  const [settings, setSettings] = useState<PoSettings>(() =>
+    loadPoSettingsFromStorage()
+  );
+  const [uploadStatuses, setUploadStatuses] = useState<UploadFileStatus[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isParsingBatch, setIsParsingBatch] = useState(false);
+  const [weeklyUploadStatuses, setWeeklyUploadStatuses] = useState<
+    UploadFileStatus[]
+  >([]);
+  const [isWeeklyDragging, setIsWeeklyDragging] = useState(false);
+  const [isWeeklyParsing, setIsWeeklyParsing] = useState(false);
+  const [expandedSampleItems, setExpandedSampleItems] = useState<
+    Record<string, boolean>
+  >({});
+  const [historyLimit, setHistoryLimit] = useState<number>(30);
+  const [calcResult, setCalcResult] = useState<PoCalculationOutput | null>(null);
+  const [selectedMobileItem, setSelectedMobileItem] =
+    useState<PoItemResult | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
+  const [inlineNotice, setInlineNotice] = useState<{
+    tone: 'ok' | 'warn' | 'err';
+    text: string;
+  } | null>(null);
+  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const weeklyFileInputRef = useRef<HTMLInputElement>(null);
+  const resultSectionRef = useRef<HTMLDivElement>(null);
+
+  // Sync if Pengaturan unified upload added POS files externally
+  useEffect(() => {
+    if (externalSyncTick > 0) {
+      setStore(loadPoStoreFromStorage());
+    }
+  }, [externalSyncTick]);
+
+  // Persist settings whenever user changes any parameter or input
+  useEffect(() => {
+    savePoSettingsToStorage(settings);
+  }, [settings]);
+
+  const itemDefs = useMemo(
+    () => getPoItemDefinitions(settings),
+    [
+      settings.sambalYieldKg,
+      settings.gramPerSereh,
+      settings.gramPerLimau,
+      settings.gramPerDaunJeruk,
+    ]
+  );
+
+  const analytics = useMemo(
+    () => preparePoAnalytics(store, settings.enableTrend),
+    [store, settings.enableTrend]
+  );
+
+  const recapDates = useMemo(() => Object.keys(store.recap).sort(), [store.recap]);
+  const dailyDates = useMemo(() => Object.keys(store.daily).sort(), [store.daily]);
+  const recipeMenuCount = useMemo(
+    () => (store.recipe ? Object.keys(store.recipe).length : 0),
+    [store.recipe]
+  );
+
+  const weeklyStatus = useMemo(
+    () =>
+      inspectLatestWeekStatus(
+        store,
+        settings.lastWeeklyUpload,
+        settings.targetDate
+      ),
+    [store, settings.lastWeeklyUpload, settings.targetDate]
+  );
+
+  const summaryWeekDates = useMemo(() => {
+    if (weeklyStatus.source === 'weekly_upload' && weeklyStatus.weekDates.length > 0) {
+      return weeklyStatus.weekDates;
+    }
+    return recapDates.slice(-7);
+  }, [weeklyStatus.source, weeklyStatus.weekDates, recapDates]);
+
+  const weeklySummary = useMemo(
+    () =>
+      buildWeeklySummary(analytics, store, settings, summaryWeekDates),
+    [analytics, store, settings, summaryWeekDates]
+  );
+
+  const latestWeekDateSet = useMemo(
+    () => new Set(summaryWeekDates),
+    [summaryWeekDates]
+  );
+  const usageDatesDesc = useMemo(
+    () => Object.keys(analytics.usageByDate).sort().reverse(),
+    [analytics.usageByDate]
+  );
+  const displayedHistoryDates = useMemo(
+    () => usageDatesDesc.slice(0, historyLimit),
+    [usageDatesDesc, historyLimit]
+  );
+
+  const toggleSampleRow = (itemName: string) => {
+    setExpandedSampleItems((prev) => ({
+      ...prev,
+      [itemName]: !prev[itemName],
+    }));
+  };
+
+  const handleFiles = useCallback(async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList).filter((f) =>
+      /\.xlsx?$/i.test(f.name)
+    );
+    if (!files.length) {
+      setInlineNotice({
+        tone: 'warn',
+        text: 'Pilih file Excel (.xlsx) laporan POS terlebih dahulu.',
+      });
+      return;
+    }
+
+    setIsParsingBatch(true);
+    setInlineNotice(null);
+
+    const initialStatuses: UploadFileStatus[] = files.map((f, idx) => ({
+      id: `${Date.now()}-${idx}-${f.name}`,
+      fileName: f.name,
+      state: 'parsing',
+      pct: 5,
+      message: 'Menunggu antrean...',
+    }));
+    setUploadStatuses(initialStatuses);
+
+    let workingStore = loadPoStoreFromStorage();
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const statusId = initialStatuses[i].id;
+
+      setUploadStatuses((prev) =>
+        prev.map((s) =>
+          s.id === statusId
+            ? { ...s, pct: 12, message: 'Membaca file...' }
+            : s
+        )
+      );
+
+      try {
+        const res = await parseExcelInWorker(file, (pct, stage) => {
+          setUploadStatuses((prev) =>
+            prev.map((s) =>
+              s.id === statusId ? { ...s, pct, message: stage } : s
+            )
+          );
+        });
+
+        workingStore = mergeIngestResult(workingStore, res);
+        savePoStoreToStorage(workingStore);
+        setStore(workingStore);
+
+        setUploadStatuses((prev) =>
+          prev.map((s) =>
+            s.id === statusId
+              ? { ...s, state: 'done', pct: 100, message: res.summary }
+              : s
+          )
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Gagal membaca file Excel.';
+        setUploadStatuses((prev) =>
+          prev.map((s) =>
+            s.id === statusId
+              ? { ...s, state: 'error', pct: 100, message: msg }
+              : s
+          )
+        );
+      }
+    }
+
+    setIsParsingBatch(false);
+  }, []);
+
+  const handleWeeklyFiles = useCallback(async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList).filter((f) =>
+      /\.xlsx?$/i.test(f.name)
+    );
+    if (!files.length) {
+      setInlineNotice({
+        tone: 'warn',
+        text: 'Pilih file Excel (.xlsx) Recap By Time dan Daily Sales Summary untuk 7 hari terbaru.',
+      });
+      return;
+    }
+
+    setIsWeeklyParsing(true);
+    setInlineNotice(null);
+
+    const initialStatuses: UploadFileStatus[] = files.map((f, idx) => ({
+      id: `wk-${Date.now()}-${idx}-${f.name}`,
+      fileName: f.name,
+      state: 'parsing',
+      pct: 5,
+      message: 'Menunggu antrean...',
+    }));
+    setWeeklyUploadStatuses(initialStatuses);
+
+    let workingStore = loadPoStoreFromStorage();
+    let batchRecapDates: string[] | null = null;
+    let batchDailyDates: string[] | null = null;
+
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      const statusId = initialStatuses[i].id;
+
+      setWeeklyUploadStatuses((prev) =>
+        prev.map((s) =>
+          s.id === statusId
+            ? { ...s, pct: 12, message: 'Membaca file minggu terbaru...' }
+            : s
+        )
+      );
+
+      try {
+        const res = await parseExcelInWorker(file, (pct, stage) => {
+          setWeeklyUploadStatuses((prev) =>
+            prev.map((s) =>
+              s.id === statusId ? { ...s, pct, message: stage } : s
+            )
+          );
+        });
+
+        workingStore = mergeIngestResult(workingStore, res);
+        savePoStoreToStorage(workingStore);
+        setStore(workingStore);
+
+        if (res.kind === 'recap' && res.recap) {
+          const ds = Object.keys(res.recap).sort();
+          batchRecapDates = batchRecapDates
+            ? [...new Set([...batchRecapDates, ...ds])].sort()
+            : ds;
+        } else if (res.kind === 'daily' && res.daily) {
+          const ds = Object.keys(res.daily).sort();
+          batchDailyDates = batchDailyDates
+            ? [...new Set([...batchDailyDates, ...ds])].sort()
+            : ds;
+        }
+
+        const extraNote =
+          res.kind === 'menu_material' || res.kind === 'material_usage'
+            ? ' (Tersimpan. Upload mingguan cukup Recap & Daily Sales)'
+            : '';
+
+        setWeeklyUploadStatuses((prev) =>
+          prev.map((s) =>
+            s.id === statusId
+              ? {
+                  ...s,
+                  state: 'done',
+                  pct: 100,
+                  message: `${res.summary}${extraNote}`,
+                }
+              : s
+          )
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : 'Gagal membaca file Excel.';
+        setWeeklyUploadStatuses((prev) =>
+          prev.map((s) =>
+            s.id === statusId
+              ? { ...s, state: 'error', pct: 100, message: msg }
+              : s
+          )
+        );
+      }
+    }
+
+    if (batchRecapDates !== null || batchDailyDates !== null) {
+      setSettings((prev) => ({
+        ...prev,
+        lastWeeklyUpload: {
+          recapDates: batchRecapDates ?? prev.lastWeeklyUpload?.recapDates ?? [],
+          dailyDates: batchDailyDates ?? prev.lastWeeklyUpload?.dailyDates ?? [],
+          uploadedAt: new Date().toISOString(),
+        },
+      }));
+    }
+
+    setIsWeeklyParsing(false);
+  }, []);
+
+  const handleCalculate = () => {
+    if (!usageDatesDesc.length) {
+      setInlineNotice({
+        tone: 'warn',
+        text: 'Upload minimal file Recap By Time dan Menu Material Usage terlebih dahulu agar pemakaian harian terbaca.',
+      });
+      return;
+    }
+    if (!settings.stockDate || !settings.targetDate) {
+      setInlineNotice({
+        tone: 'warn',
+        text: 'Lengkapi tanggal stok dihitung dan tanggal pakai terlebih dahulu.',
+      });
+      return;
+    }
+
+    const out = calculatePo(store, settings);
+    if (!out) {
+      setInlineNotice({
+        tone: 'err',
+        text: 'Tidak dapat menghitung PO. Pastikan data penjualan dan resep tersedia.',
+      });
+      return;
+    }
+
+    setInlineNotice(null);
+    setCalcResult(out);
+    setCopied(false);
+    window.requestAnimationFrame(() => {
+      resultSectionRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'start',
+      });
+    });
+  };
+
+  const handleCopyPo = async () => {
+    if (!calcResult) return;
+    const text = buildCopyPoText(calcResult);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      setCopyFallbackText(text);
+    }
+  };
+
+  const handleFillFromOpname = () => {
+    const res = extractStockFromLatestOpname(stockData);
+    if (!res.latestDate || res.count === 0) {
+      setInlineNotice({
+        tone: 'warn',
+        text: 'Belum ada data Stok Opname yang cocok untuk 12 bahan PO.',
+      });
+      return;
+    }
+    setSettings((prev) => ({
+      ...prev,
+      stockInputs: {
+        ...prev.stockInputs,
+        ...res.matched,
+      },
+    }));
+    setInlineNotice({
+      tone: 'ok',
+      text: `Stok berhasil diisi untuk ${res.count} bahan dari Stok Opname terbaru (${res.latestDate}). Semua angka masih bisa diedit manual.`,
+    });
+  };
+
+  const handleFillFromKedatangan = () => {
+    const res = extractIncomingFromKedatangan(
+      kedatanganItems,
+      settings.stockDate,
+      settings.targetDate
+    );
+    if (res.count === 0) {
+      setInlineNotice({
+        tone: 'warn',
+        text: `Tidak ditemukan kiriman bahan PO di menu Kedatangan antara ${settings.stockDate} sampai sebelum ${settings.targetDate}.`,
+      });
+      return;
+    }
+    setSettings((prev) => ({
+      ...prev,
+      incomingInputs: {
+        ...prev.incomingInputs,
+        ...res.matched,
+      },
+    }));
+    setInlineNotice({
+      tone: 'ok',
+      text: `Kiriman berhasil diisi untuk ${res.count} bahan dari menu Kedatangan (${res.datesCovered.join(', ')}).`,
+    });
+  };
+
+  const handleResetAllData = () => {
+    clearAllPoDataStorage();
+    setStore({ recap: {}, daily: {}, recipe: null, usage: null });
+    setSettings((prev) => ({ ...prev, lastWeeklyUpload: null }));
+    setUploadStatuses([]);
+    setWeeklyUploadStatuses([]);
+    setExpandedSampleItems({});
+    setCalcResult(null);
+    setSelectedMobileItem(null);
+    setConfirmResetOpen(false);
+    setInlineNotice({
+      tone: 'ok',
+      text: 'Seluruh data laporan POS di PO Bahan telah dibersihkan.',
+    });
+  };
+
+  const handleResetDefaultSettings = () => {
+    const def = createDefaultPoSettings();
+    setSettings((prev) => ({
+      ...def,
+      stockInputs: prev.stockInputs,
+      incomingInputs: prev.incomingInputs,
+      lastWeeklyUpload: prev.lastWeeklyUpload,
+    }));
+    setInlineNotice({
+      tone: 'ok',
+      text: 'Parameter cadangan, bobot minggu terbaru, sambal matah, dan PO minimal dikembalikan ke nilai standar.',
+    });
+  };
+
+  const updateStockInput = (name: string, val: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      stockInputs: { ...prev.stockInputs, [name]: val },
+    }));
+  };
+
+  const updateIncomingInput = (name: string, val: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      incomingInputs: { ...prev.incomingInputs, [name]: val },
+    }));
+  };
+
+  const updateMinPo = (name: string, val: number) => {
+    setSettings((prev) => ({
+      ...prev,
+      minPoByItem: { ...prev.minPoByItem, [name]: Math.max(0, val) },
+    }));
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* Inline Notice Banner */}
+      {inlineNotice && (
+        <div
+          role="status"
+          data-no-countup
+          className={`surface-3d rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 border ${
+            inlineNotice.tone === 'ok'
+              ? 'border-[#22C55E] text-[#15803D] dark:text-[#4ADE80]'
+              : inlineNotice.tone === 'warn'
+              ? 'border-[#FF8A1E] text-[#C2410C] dark:text-[#FF8A1E]'
+              : 'border-rose-500 text-rose-700 dark:text-rose-400'
+          }`}
+        >
+          <span className="flex items-center gap-2">
+            {inlineNotice.tone === 'ok' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{inlineNotice.text}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setInlineNotice(null)}
+            className="text-xs font-bold opacity-75 hover:opacity-100 cursor-pointer shrink-0"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
+
+      {/* SECTION 1: UPLOAD LAPORAN POS */}
+      <MotionSection className="s3-card space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="s3-eyebrow flex items-center gap-1.5">
+              <Upload className="w-3.5 h-3.5" />
+              <span>1. Upload Laporan POS (.xlsx)</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
+              Kalkulator PO Bahan Harian
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              Upload laporan Recap By Time, Daily Sales Summary, Menu Material Usage, dan Material Usage. Diproses di browser Anda dan disimpan otomatis.
+            </p>
+          </div>
+          {(recapDates.length > 0 ||
+            dailyDates.length > 0 ||
+            recipeMenuCount > 0 ||
+            store.usage) && (
+            <div className="flex items-center gap-2">
+              {!confirmResetOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmResetOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-slate-700 dark:text-white hover:border-[#FF8A1E] hover:text-[#FF8A1E] transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Hapus Data POS</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 p-1 rounded-xl border border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#1C3066]">
+                  <span className="text-[11px] font-bold px-2 text-[#C2410C] dark:text-[#FF8A1E]">
+                    Hapus semua data POS?
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleResetAllData}
+                    className="px-2.5 py-1 rounded-lg bg-[#FF8A1E] text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Ya
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetOpen(false)}
+                    className="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-700 dark:text-white cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Hidden file inputs for the 2 distinct upload buttons */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".xlsx,.xls"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files) void handleFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+        <input
+          ref={weeklyFileInputRef}
+          type="file"
+          accept=".xlsx,.xls"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files) void handleWeeklyFiles(e.target.files);
+            e.target.value = '';
+          }}
+        />
+
+        {/* Two Distinct Upload Buttons (1: 4 POS Files, 2: Data 7 Hari Terbaru) */}
+        <div
+          data-no-countup
+          className="grid grid-cols-1 md:grid-cols-2 gap-3"
+        >
+          {/* Button 1: Upload 4 File Laporan POS */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDragging(false);
+              if (e.dataTransfer.files?.length) {
+                void handleFiles(e.dataTransfer.files);
+              }
+            }}
+            className={`rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors ${
+              isDragging
+                ? 'border-[#2563EB] dark:border-[#FF3D8B] bg-[#DBEAFE] dark:bg-[#243B7A]'
+                : 'border-[#93C5FD] dark:border-[#3454A3] bg-[#EFF6FF] dark:bg-[#172857]'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl grid place-items-center bg-[#2563EB] dark:bg-[#FF3D8B] text-white shadow-md shrink-0">
+                <FileSpreadsheet className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                  Upload 4 File Laporan POS (Awal / Bulanan)
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                  Untuk upload lengkap: <b>Recap By Time</b>, <b>Daily Sales Summary</b>, <b>Menu Material Usage</b> (resep), dan <b>Material Usage</b>.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isParsingBatch}
+              onClick={() => fileInputRef.current?.click()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FF3D8B] dark:hover:bg-[#E11D74] shadow-md transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <Upload className="w-4 h-4 shrink-0" />
+              <span>
+                {isParsingBatch
+                  ? 'Memproses 4 File POS...'
+                  : 'Upload 4 File Laporan POS'}
+              </span>
+            </button>
+          </div>
+
+          {/* Button 2: Upload Data 7 Hari Terbaru (2 File Mingguan) */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsWeeklyDragging(true);
+            }}
+            onDragLeave={() => setIsWeeklyDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsWeeklyDragging(false);
+              if (e.dataTransfer.files?.length) {
+                void handleWeeklyFiles(e.dataTransfer.files);
+              }
+            }}
+            className={`rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors ${
+              isWeeklyDragging
+                ? 'border-[#16A34A] dark:border-[#22C55E] bg-[#DCFCE7] dark:bg-[#143D36]'
+                : 'border-[#86EFAC] dark:border-[#22C55E]/60 bg-[#F0FDF4] dark:bg-[#112B3C]'
+            }`}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl grid place-items-center bg-[#16A34A] dark:bg-[#22C55E] text-white dark:text-[#0F1B3D] shadow-md shrink-0">
+                <CalendarCheck2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                  Upload Data 7 Hari Terbaru (Mingguan)
+                </div>
+                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                  Cukup 2 file (Senin–Minggu): <b>Recap By Time</b> + <b>Daily Sales Summary</b>. Resep tersimpan dipakai ulang, maks. 10 minggu disimpan.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={isWeeklyParsing}
+              onClick={() => weeklyFileInputRef.current?.click()}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white dark:text-[#0F1B3D] bg-[#16A34A] hover:bg-[#15803D] dark:bg-[#22C55E] dark:hover:bg-[#4ADE80] shadow-md transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <CalendarCheck2 className="w-4 h-4 shrink-0" />
+              <span>
+                {isWeeklyParsing
+                  ? 'Memproses Data 7 Hari...'
+                  : 'Upload Data 7 Hari Terbaru'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Stored Dataset Status Chips (4 slots) */}
+        <div
+          data-no-countup
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
+        >
+          <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Recap Penjualan
+              </span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  recapDates.length > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
+                }`}
+              />
+            </div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+              {recapDates.length > 0
+                ? `${recapDates[0]} s/d ${recapDates[recapDates.length - 1]}`
+                : 'Belum diupload'}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
+              {recapDates.length} hari tercatat
+            </div>
+          </div>
+
+          <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Daily Sales
+              </span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  dailyDates.length > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
+                }`}
+              />
+            </div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+              {dailyDates.length > 0
+                ? `${dailyDates[0]} s/d ${dailyDates[dailyDates.length - 1]}`
+                : 'Belum diupload'}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
+              {dailyDates.length} hari · {analytics.outlierDates.length} outlier
+            </div>
+          </div>
+
+          <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Menu Material
+              </span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  recipeMenuCount > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
+                }`}
+              />
+            </div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+              {recipeMenuCount > 0
+                ? `${recipeMenuCount} menu punya resep`
+                : 'Belum diupload'}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
+              9 bahan utama dilacak
+            </div>
+          </div>
+
+          <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                Material Usage
+              </span>
+              <span
+                className={`w-2.5 h-2.5 rounded-full ${
+                  store.usage ? 'bg-[#22C55E]' : 'bg-slate-400'
+                }`}
+              />
+            </div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
+              {store.usage
+                ? `${store.usage.from} s/d ${store.usage.to}`
+                : 'Belum diupload'}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
+              Pembanding akurasi resep
+            </div>
+          </div>
+        </div>
+
+        {/* Per-File Upload Progress & Results */}
+        {uploadStatuses.length > 0 && (
+          <div data-no-countup className="space-y-2">
+            {uploadStatuses.map((st) => (
+              <div
+                key={st.id}
+                className="rounded-xl px-3.5 py-2.5 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#13224A] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-900 dark:text-white truncate">
+                    {st.fileName}
+                  </span>
+                  <span
+                    className={`font-bold shrink-0 ${
+                      st.state === 'done'
+                        ? 'text-[#16A34A] dark:text-[#22C55E]'
+                        : st.state === 'error'
+                        ? 'text-rose-600 dark:text-[#FF8A1E]'
+                        : 'text-[#2563EB] dark:text-[#FF3D8B]'
+                    }`}
+                  >
+                    {st.state === 'parsing'
+                      ? `${st.pct}% · ${st.message}`
+                      : st.message}
+                  </span>
+                </div>
+                {st.state === 'parsing' && (
+                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#0F1B3D] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#2563EB] dark:bg-[#FF3D8B] transition-all duration-200"
+                      style={{ width: `${st.pct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Warnings & Validation Banner */}
+        <div data-no-countup className="space-y-2">
+          {analytics.warnings.map((w, idx) => (
+            <div
+              key={idx}
+              className="rounded-xl px-3.5 py-2.5 border border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A] text-xs font-semibold text-[#C2410C] dark:text-[#FF8A1E] flex items-center gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{w}</span>
+            </div>
+          ))}
+
+          {analytics.validation.status === 'ok' && (
+            <div className="rounded-xl px-3.5 py-2.5 border border-[#22C55E] bg-[#F0FDF4] dark:bg-[#112B3C] text-xs font-semibold text-[#15803D] dark:text-[#22C55E] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{analytics.validation.message}</span>
+            </div>
+          )}
+
+          {analytics.validation.status === 'mismatch' && (
+            <div className="rounded-xl px-3.5 py-2.5 border border-rose-500 bg-rose-50 dark:bg-[#2D1633] text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{analytics.validation.message}</span>
+            </div>
+          )}
+        </div>
+      </MotionSection>
+
+      {/* SECTION 1B: DATA 7 HARI TERBARU (MINGGU ACUAN) */}
+      <MotionSection className="s3-card space-y-4" delay={0.03}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="s3-eyebrow flex items-center gap-1.5">
+              <CalendarCheck2 className="w-3.5 h-3.5" />
+              <span>Status Minggu Acuan (7 Hari)</span>
+            </div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
+              Data 7 hari terbaru
+            </h2>
+            <p
+              data-no-countup
+              className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
+            >
+              Pemeriksaan otomatis setelah Anda mengupload 2 file mingguan (Senin–Minggu) lewat tombol <b>Upload Data 7 Hari Terbaru</b>.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {weeklyStatus.source === 'weekly_upload' && weeklyStatus.hasData && (
+              <span
+                data-no-countup
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
+                  weeklyStatus.recapDailyMismatch
+                    ? 'border-rose-500 bg-rose-50 dark:bg-[#2D1633] text-rose-700 dark:text-rose-300'
+                    : weeklyStatus.isComplete7Days && !weeklyStatus.isStale
+                    ? 'border-[#22C55E] bg-[#F0FDF4] dark:bg-[#112B3C] text-[#15803D] dark:text-[#22C55E]'
+                    : 'border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A] text-[#C2410C] dark:text-[#FF8A1E]'
+                }`}
+              >
+                {weeklyStatus.isComplete7Days &&
+                !weeklyStatus.recapDailyMismatch &&
+                !weeklyStatus.isStale ? (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>7 hari lengkap</span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Perlu perhatian</span>
+                  </>
+                )}
+              </span>
+            )}
+            <button
+              type="button"
+              disabled={isWeeklyParsing}
+              onClick={() => weeklyFileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] dark:bg-[#22C55E] dark:hover:bg-[#4ADE80] text-white dark:text-[#0F1B3D] text-xs font-extrabold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+            >
+              <CalendarCheck2 className="w-3.5 h-3.5" />
+              <span>
+                {isWeeklyParsing
+                  ? 'Memproses...'
+                  : 'Upload Data 7 Hari Terbaru'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Missing Recipe Alert */}
+        {weeklyStatus.missingRecipe && (
+          <div
+            data-no-countup
+            className="rounded-xl px-3.5 py-2.5 border border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A] text-xs font-bold text-[#C2410C] dark:text-[#FF8A1E] flex items-center gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>
+              Upload dulu file Sales Menu Material Usage (sekali saja).
+            </span>
+          </div>
+        )}
+
+        {/* Per-file Weekly Upload Progress */}
+        {weeklyUploadStatuses.length > 0 && (
+          <div data-no-countup className="space-y-2">
+            {weeklyUploadStatuses.map((st) => (
+              <div
+                key={st.id}
+                className="rounded-xl px-3.5 py-2.5 border border-[#86EFAC] dark:border-[#22C55E]/50 bg-[#F8FAFC] dark:bg-[#13224A] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-900 dark:text-white truncate">
+                    {st.fileName}
+                  </span>
+                  <span
+                    className={`font-bold shrink-0 ${
+                      st.state === 'done'
+                        ? 'text-[#16A34A] dark:text-[#22C55E]'
+                        : st.state === 'error'
+                        ? 'text-rose-600 dark:text-[#FF8A1E]'
+                        : 'text-[#16A34A] dark:text-[#22C55E]'
+                    }`}
+                  >
+                    {st.state === 'parsing'
+                      ? `${st.pct}% · ${st.message}`
+                      : st.message}
+                  </span>
+                </div>
+                {st.state === 'parsing' && (
+                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#0F1B3D] overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#16A34A] dark:bg-[#22C55E] transition-all duration-200"
+                      style={{ width: `${st.pct}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Waiting State before first weekly upload vs Automatic Post-Upload Status Card */}
+        {weeklyStatus.source !== 'weekly_upload' ? (
+          <div
+            data-no-countup
+            className="rounded-2xl p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#13224A] flex flex-wrap items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <Info className="w-4 h-4 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
+              <div>
+                <div className="font-extrabold text-slate-900 dark:text-white">
+                  Belum ada file Data 7 hari terbaru yang diupload
+                </div>
+                <div>
+                  Klik tombol hijau <b>Upload Data 7 Hari Terbaru</b> untuk mengupload 2 file (<b>Recap By Time</b> + <b>Daily Sales Summary</b>) satu minggu penuh (Senin–Minggu). Setelah diupload, kelengkapan hari dan jarak ke tanggal pakai akan diperiksa otomatis di sini.
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div
+            data-no-countup
+            className="rounded-2xl p-3.5 sm:p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#13224A] space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                Pemeriksaan Otomatis Minggu Acuan
+              </div>
+              <span className="text-[11px] font-bold text-[#15803D] dark:text-[#22C55E]">
+                Dari upload Data 7 hari terbaru
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {/* Check 1: Read range & day count */}
+              <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
+                  Rentang Terbaca
+                </div>
+                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white mt-1">
+                  {weeklyStatus.firstDate} s/d {weeklyStatus.lastDate}
+                </div>
+                <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mt-0.5">
+                  {weeklyStatus.dayCount} hari terbaca (
+                  {weeklyStatus.firstDate
+                    ? DAYS_ID[getDayOfWeekUtc(weeklyStatus.firstDate)]
+                    : '-'}
+                  {' – '}
+                  {weeklyStatus.lastDate
+                    ? DAYS_ID[getDayOfWeekUtc(weeklyStatus.lastDate)]
+                    : '-'}
+                  )
+                </div>
+              </div>
+
+              {/* Check 2: 7 consecutive days starting Monday */}
+              <div
+                className={`rounded-xl p-3 border ${
+                  weeklyStatus.isComplete7Days
+                    ? 'border-[#22C55E] bg-[#F0FDF4] dark:bg-[#112B3C]'
+                    : 'border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
+                  {weeklyStatus.isComplete7Days ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#22C55E] shrink-0" />
+                  ) : (
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FF8A1E] shrink-0" />
+                  )}
+                  <span
+                    className={
+                      weeklyStatus.isComplete7Days
+                        ? 'text-[#15803D] dark:text-[#22C55E]'
+                        : 'text-[#C2410C] dark:text-[#FF8A1E]'
+                    }
+                  >
+                    Kelengkapan 7 Hari
+                  </span>
+                </div>
+                {weeklyStatus.isComplete7Days ? (
+                  <div className="text-xs font-bold text-[#15803D] dark:text-[#22C55E] mt-1">
+                    Lengkap 7 hari berturut-turut, mulai Senin.
+                  </div>
+                ) : (
+                  <div className="text-xs font-semibold text-[#C2410C] dark:text-[#FF8A1E] mt-1 space-y-0.5 leading-snug">
+                    {!weeklyStatus.startsOnMonday && weeklyStatus.firstDate && (
+                      <div>
+                        Tidak dimulai hari Senin (mulai{' '}
+                        <b>{DAYS_ID[getDayOfWeekUtc(weeklyStatus.firstDate)]}</b>
+                        ).
+                      </div>
+                    )}
+                    {weeklyStatus.dayCount < 7 && (
+                      <div>
+                        Rentang kurang dari 7 hari ({weeklyStatus.dayCount}{' '}
+                        hari).
+                      </div>
+                    )}
+                    {weeklyStatus.missingDates.length > 0 && (
+                      <div>
+                        Hari hilang:{' '}
+                        <b>
+                          {weeklyStatus.missingDates
+                            .map(
+                              (d) => `${DAYS_ID[getDayOfWeekUtc(d)]} (${d})`
+                            )
+                            .join(', ')}
+                        </b>
+                        .
+                      </div>
+                    )}
+                    {weeklyStatus.recapDates.length === 0 && (
+                      <div>File Recap By Time minggu ini belum diupload.</div>
+                    )}
+                    {weeklyStatus.dailyDates.length === 0 && (
+                      <div>
+                        File Daily Sales Summary minggu ini belum diupload.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Check 3: Gap between lastDate and selected targetDate */}
+              <div
+                className={`rounded-xl p-3 border ${
+                  weeklyStatus.isStale
+                    ? 'border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A]'
+                    : 'border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755]'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider">
+                  {weeklyStatus.isStale ? (
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FF8A1E] shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] dark:text-[#22C55E] shrink-0" />
+                  )}
+                  <span
+                    className={
+                      weeklyStatus.isStale
+                        ? 'text-[#C2410C] dark:text-[#FF8A1E]'
+                        : 'text-slate-600 dark:text-slate-300'
+                    }
+                  >
+                    Jarak ke Tanggal Pakai
+                  </span>
+                </div>
+                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white mt-1">
+                  {weeklyStatus.daysUntilTarget === null
+                    ? 'Pilih tanggal pakai'
+                    : weeklyStatus.daysUntilTarget >= 0
+                    ? `Selisih ${weeklyStatus.daysUntilTarget} hari`
+                    : `${Math.abs(weeklyStatus.daysUntilTarget)} hari setelah tanggal pakai`}
+                </div>
+                <div
+                  className={`text-[11px] font-semibold mt-0.5 ${
+                    weeklyStatus.isStale
+                      ? 'text-[#C2410C] dark:text-[#FF8A1E]'
+                      : 'text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  {weeklyStatus.isStale
+                    ? 'Data sudah lama, upload minggu terbaru.'
+                    : `Ke tanggal pakai ${settings.targetDate || '-'}.`}
+                </div>
+              </div>
+            </div>
+
+            {/* Check 4: Red Warning if Recap and Daily Summary dates do not match */}
+            {weeklyStatus.recapDailyMismatch && (
+              <div className="rounded-xl px-3.5 py-2.5 border border-rose-500 bg-rose-50 dark:bg-[#2D1633] text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+                <div className="space-y-0.5">
+                  <div className="font-extrabold">
+                    Tanggal Recap By Time dan Daily Sales Summary tidak sama!
+                  </div>
+                  {weeklyStatus.onlyInRecap.length > 0 && (
+                    <div>
+                      Hanya ada di Recap:{' '}
+                      <b>{weeklyStatus.onlyInRecap.join(', ')}</b>
+                    </div>
+                  )}
+                  {weeklyStatus.onlyInDaily.length > 0 && (
+                    <div>
+                      Hanya ada di Daily Summary:{' '}
+                      <b>{weeklyStatus.onlyInDaily.join(', ')}</b>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </MotionSection>
+
+      {/* SECTION 2: PENGATURAN */}
+      <MotionSection className="s3-card space-y-4" delay={0.04}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="s3-eyebrow flex items-center gap-1.5">
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>2. Pengaturan Perhitungan</span>
+            </div>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+              Tanggal, Cadangan, Bobot & Parameter Sambal Matah
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleResetDefaultSettings}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Reset Standar</span>
+          </button>
+        </div>
+
+        <div
+          data-no-countup
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+        >
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Stok dihitung (setelah tutup)
+            </span>
+            <input
+              type="date"
+              value={settings.stockDate}
+              onChange={(e) =>
+                setSettings((prev) => ({ ...prev, stockDate: e.target.value }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Tanggal pakai yang dipesan
+            </span>
+            <input
+              type="date"
+              value={settings.targetDate}
+              onChange={(e) =>
+                setSettings((prev) => ({ ...prev, targetDate: e.target.value }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Cadangan (%)
+            </span>
+            <input
+              type="number"
+              value={settings.bufferPct}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  bufferPct: Number(e.target.value) || 0,
+                }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Penyesuaian manual (%)
+            </span>
+            <input
+              type="number"
+              value={settings.manualAdjPct}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  manualAdjPct: Number(e.target.value) || 0,
+                }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Hasil 1 resep sambal matah (kg)
+            </span>
+            <input
+              type="number"
+              step="0.1"
+              min="0.1"
+              value={settings.sambalYieldKg}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  sambalYieldKg: Number(e.target.value) || 1.7,
+                }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Gram per batang sereh
+            </span>
+            <input
+              type="number"
+              min="1"
+              value={settings.gramPerSereh}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  gramPerSereh: Number(e.target.value) || 0,
+                }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Gram per biji limau
+            </span>
+            <input
+              type="number"
+              min="1"
+              value={settings.gramPerLimau}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  gramPerLimau: Number(e.target.value) || 0,
+                }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+
+          <label className="block space-y-1">
+            <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+              Gram per lembar daun jeruk
+            </span>
+            <input
+              type="number"
+              step="0.1"
+              min="0.1"
+              value={settings.gramPerDaunJeruk}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  gramPerDaunJeruk: Number(e.target.value) || 0,
+                }))
+              }
+              className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </label>
+        </div>
+
+        {/* Latest Week Weight Setting (1 to 3, default 2) */}
+        <div
+          data-no-countup
+          className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Layers className="w-4 h-4 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                Bobot minggu terbaru (1 sampai 3)
+              </div>
+              <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                Sampel hari sama yang paling baru diberi bobot ini, sisanya bobot 1. Isi <b>1</b> untuk rata-rata biasa tanpa bobot.
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="inline-flex items-center p-1 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D]">
+              {[1, 2, 3].map((w) => {
+                const active = settings.latestWeekWeight === w;
+                return (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() =>
+                      setSettings((prev) => ({ ...prev, latestWeekWeight: w }))
+                    }
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white shadow-sm'
+                        : 'text-slate-700 dark:text-white hover:text-[#2563EB] dark:hover:text-[#FF3D8B]'
+                    }`}
+                  >
+                    {w}×
+                  </button>
+                );
+              })}
+            </div>
+            <input
+              type="number"
+              min={1}
+              max={3}
+              step={0.5}
+              aria-label="Bobot minggu terbaru"
+              value={settings.latestWeekWeight}
+              onChange={(e) =>
+                setSettings((prev) => ({
+                  ...prev,
+                  latestWeekWeight: clampLatestWeekWeight(Number(e.target.value)),
+                }))
+              }
+              className="w-16 px-2.5 py-1.5 text-center rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D] text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+            />
+          </div>
+        </div>
+
+        {/* Trend Toggle Switch */}
+        <div
+          data-no-countup
+          className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5 min-w-0">
+            <TrendingUp className="w-4 h-4 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                Sesuaikan dengan tren penjualan 7 hari terakhir (maks. ±10%)
+              </div>
+              <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                {analytics.normalDayCount >= 28
+                  ? `Aktif tersedia (${analytics.normalDayCount} hari normal). Faktor tren saat ini: ${analytics.trendFactor.toFixed(2)}×.`
+                  : `Butuh minimal 28 hari data normal tanpa outlier (saat ini ${analytics.normalDayCount} hari).`}
+              </div>
+              {weeklyStatus.isComplete7Days && (
+                <div className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded-md bg-[#DBEAFE] dark:bg-[#243B7A] text-[11px] font-extrabold text-[#1D4ED8] dark:text-[#FF3D8B]">
+                  <Sparkles className="w-3 h-3 shrink-0" />
+                  <span>Aktifkan karena minggu terbaru sudah diupload</span>
+                </div>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={settings.enableTrend}
+            onClick={() =>
+              setSettings((prev) => ({ ...prev, enableTrend: !prev.enableTrend }))
+            }
+            className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+              settings.enableTrend
+                ? 'bg-[#2563EB] dark:bg-[#FF3D8B]'
+                : 'bg-slate-300 dark:bg-[#2E4A8F]'
+            }`}
+          >
+            <span
+              className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                settings.enableTrend ? 'translate-x-6' : 'translate-x-1'
+              }`}
+            />
+          </button>
+        </div>
+
+        {/* Usage Note for Weight & Trend */}
+        <div
+          data-no-countup
+          className="rounded-xl p-3.5 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#13224A] flex items-start gap-2.5 text-xs text-slate-700 dark:text-slate-200 leading-relaxed"
+        >
+          <Info className="w-4 h-4 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
+          <div className="space-y-1">
+            <div className="font-extrabold text-slate-900 dark:text-white">
+              Catatan Penggunaan
+            </div>
+            <ul className="list-disc pl-4 space-y-1">
+              <li>
+                Setelah ganti tombol <b>1× / 2× / 3×</b> atau mengubah saklar{' '}
+                <b>Tren</b>, tinggal klik <b>Hitung PO</b> lagi untuk melihat
+                hasil barunya.
+              </li>
+              <li>
+                Di tabel <b>Hasil PO</b>, Anda juga bisa klik{' '}
+                <b>Sampel yang dipakai</b> di baris tiap bahan (misalnya Selada)
+                untuk langsung melihat daftar 4 tanggal hari yang sama beserta
+                bobotnya.
+              </li>
+              <li>
+                Untuk aman dan paling simpel sehari-hari: biarkan di <b>2×</b>{' '}
+                dan <b>Tren MATI</b>, lalu nyalakan Tren hanya kalau minggu
+                kemarin terasa jauh lebih ramai atau jauh lebih sepi sepanjang
+                minggu.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </MotionSection>
+
+      {/* SECTION 3: STOK & KIRIMAN PER BAHAN */}
+      <MotionSection className="s3-card space-y-4" delay={0.07}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <div className="s3-eyebrow flex items-center gap-1.5">
+              <Package className="w-3.5 h-3.5" />
+              <span>3. Stok Fisik & Kiriman Sebelum Hari Pakai</span>
+            </div>
+            <p
+              data-no-countup
+              className="text-xs text-slate-600 dark:text-slate-300 mt-1"
+            >
+              Tulis angka dalam kg (mis. <b>8.69</b> atau <b>8,69</b>), atau sertakan satuan gram (mis. <b>8690 g</b>). PO minimal berlaku untuk bahan wajib harian; isi 0 jika tidak wajib.
+            </p>
+          </div>
+
+          {/* Optional Stage 2 Auto-fill Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleFillFromOpname}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
+            >
+              <Database className="w-3.5 h-3.5" />
+              <span>Isi stok dari Stok Opname terbaru</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleFillFromKedatangan}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
+            >
+              <Truck className="w-3.5 h-3.5" />
+              <span>Isi kiriman dari menu Kedatangan</span>
+            </button>
+          </div>
+        </div>
+
+        <div data-no-countup className="overflow-x-auto rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]">
+          <table className="w-full text-xs sm:text-sm border-collapse tabular-nums">
+            <thead>
+              <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-700 dark:text-white border-b border-[#BFDBFE] dark:border-[#2E4A8F]">
+                <th className="text-left px-3 py-2.5 font-extrabold whitespace-nowrap">
+                  Bahan
+                </th>
+                <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
+                  Stok (kg / g)
+                </th>
+                <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
+                  Kiriman sebelum hari pakai
+                </th>
+                <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
+                  PO minimal (kg)
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
+              {itemDefs.map((it) => {
+                const rawStock = settings.stockInputs[it.name] ?? '';
+                const rawInc = settings.incomingInputs[it.name] ?? '';
+                const parsedStock = parseWeightKg(rawStock);
+                const parsedInc = parseWeightKg(rawInc);
+                const hasGramStock = /g/i.test(rawStock) && !/kg/i.test(rawStock);
+                const hasGramInc = /g/i.test(rawInc) && !/kg/i.test(rawInc);
+
+                return (
+                  <tr
+                    key={it.name}
+                    className="hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E] transition-colors"
+                  >
+                    <td className="px-3 py-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                      <div className="flex items-center gap-2">
+                        <span>{it.name}</span>
+                        {it.isDerivedFromSambal && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#EFF6FF] dark:bg-[#243B7A] text-[#1D4ED8] dark:text-[#FF3D8B] border border-[#BFDBFE] dark:border-[#3A5BB8]">
+                            Sambal
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-1.5 text-right">
+                      <div className="inline-flex flex-col items-end">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={rawStock}
+                          onChange={(e) => updateStockInput(it.name, e.target.value)}
+                          className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                        />
+                        {hasGramStock && parsedStock > 0 && (
+                          <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
+                            = {parsedStock.toFixed(2)} kg
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-1.5 text-right">
+                      <div className="inline-flex flex-col items-end">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={rawInc}
+                          onChange={(e) =>
+                            updateIncomingInput(it.name, e.target.value)
+                          }
+                          className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                        />
+                        {hasGramInc && parsedInc > 0 && (
+                          <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
+                            = {parsedInc.toFixed(2)} kg
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-3 py-1.5 text-right">
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={settings.minPoByItem[it.name] ?? it.defaultMinPo}
+                        onChange={(e) =>
+                          updateMinPo(it.name, Number(e.target.value) || 0)
+                        }
+                        className="w-20 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            onClick={handleCalculate}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-sm text-white bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FF3D8B] dark:hover:bg-[#E11D74] shadow-md transition-colors cursor-pointer"
+          >
+            <Calculator className="w-4 h-4" />
+            <span>Hitung PO</span>
+          </button>
+
+          {calcResult && (
+            <button
+              type="button"
+              onClick={handleCopyPo}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#2563EB] dark:border-[#FF3D8B] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs sm:text-sm font-extrabold text-[#1D4ED8] dark:text-white hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-4 h-4 text-[#22C55E]" />
+                  <span>Tersalin!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-4 h-4" />
+                  <span>Salin daftar PO</span>
+                </>
+              )}
+            </button>
+          )}
+        </div>
+      </MotionSection>
+
+      {/* SECTION 4: HASIL PO */}
+      {calcResult && (
+        <div ref={resultSectionRef}>
+          <MotionSection className="s3-card space-y-4">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="s3-eyebrow flex items-center gap-1.5">
+                  <ShoppingCart className="w-3.5 h-3.5" />
+                  <span>Hasil Perhitungan PO</span>
+                </div>
+                <h2
+                  data-no-countup
+                  className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5"
+                >
+                  PO untuk {calcResult.targetDayName}, {calcResult.targetDate}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyPo}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-extrabold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
+              >
+                {copied ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-[#22C55E]" />
+                    <span>Tersalin!</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Salin daftar PO</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* KPI Summary Cards (Count-up enabled on KPI numbers) */}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              <MotionCard className="rounded-2xl p-3 sm:p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Total PO
+                </div>
+                <div className="text-xl sm:text-2xl font-black text-[#1D4ED8] dark:text-[#FF3D8B] mt-1 tabular-nums">
+                  {calcResult.totalPoKg} kg
+                </div>
+              </MotionCard>
+
+              <MotionCard className="rounded-2xl p-3 sm:p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Bahan Dipesan
+                </div>
+                <div className="text-xl sm:text-2xl font-black text-[#15803D] dark:text-[#22C55E] mt-1 tabular-nums">
+                  {calcResult.orderedItemCount} item
+                </div>
+              </MotionCard>
+
+              <MotionCard className="rounded-2xl p-3 sm:p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755]">
+                <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                  Hari Antara
+                </div>
+                <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
+                  {calcResult.midDates.length} hari
+                </div>
+              </MotionCard>
+            </div>
+
+            {/* Mobile Cards (< 768px) — Tap opens Bottom Sheet */}
+            <div data-no-countup className="md:hidden space-y-2.5">
+              {calcResult.items.map((r) => {
+                const isOrder = r.poKg > 0;
+                const isShort = r.gapKg > 0;
+                const fewSamples = r.sampleCount < 4;
+                return (
+                  <button
+                    key={r.name}
+                    type="button"
+                    onClick={() => setSelectedMobileItem(r)}
+                    className="w-full text-left rounded-2xl p-3.5 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] shadow-sm active:scale-[0.99] transition-transform cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
+                            {r.name}
+                          </span>
+                          {fewSamples && (
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
+                              hanya {r.sampleCount} sampel
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                          Sisa awal{' '}
+                          <b
+                            className={
+                              isShort
+                                ? 'text-[#EA580C] dark:text-[#FF8A1E]'
+                                : 'text-[#16A34A] dark:text-[#22C55E]'
+                            }
+                          >
+                            {formatKg1(r.initialRemainingKg)} kg
+                          </b>{' '}
+                          · Target <b>{formatKg1(r.targetNeedKg)} kg</b>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-black tabular-nums ${
+                            isOrder
+                              ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white'
+                              : 'bg-[#F0FDF4] dark:bg-[#112B3C] text-[#15803D] dark:text-[#22C55E] border border-[#22C55E]'
+                          }`}
+                        >
+                          {isOrder ? `PO ${r.poKg} kg` : 'Cukup'}
+                        </span>
+                        <ChevronRight className="w-4 h-4 text-slate-400" />
+                      </div>
+                    </div>
+
+                    <div className="mt-2 pt-2 border-t border-[#DBEAFE] dark:border-[#243B7A] flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
+                      <span>Cukup sampai: {r.enoughUntil}</span>
+                      <span className="font-semibold text-[#1D4ED8] dark:text-[#FF3D8B]">
+                        Rincian &amp; sampel ({r.sampleCount})
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Desktop Wide Table (>= 768px) with Expandable "Sampel yang dipakai" */}
+            <div
+              data-no-countup
+              className="hidden md:block overflow-x-auto rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]"
+            >
+              <table className="w-full text-xs border-collapse tabular-nums">
+                <thead>
+                  <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-700 dark:text-white border-b border-[#BFDBFE] dark:border-[#2E4A8F]">
+                    <th className="text-left px-3 py-2.5 font-extrabold whitespace-nowrap">
+                      Bahan
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Stok
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Kiriman
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Terpakai sebelum
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Sisa awal
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Target
+                    </th>
+                    <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
+                      PO (kg)
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Cukup sampai
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Pakai terakhir / rata-rata 7 hari
+                    </th>
+                    <th className="text-left px-3 py-2.5 font-extrabold min-w-[240px]">
+                      Alasan &amp; Sampel
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
+                  {calcResult.items.map((r) => {
+                    const isShort = r.gapKg > 0;
+                    const isExpanded = Boolean(expandedSampleItems[r.name]);
+                    const fewSamples = r.sampleCount < 4;
+                    return (
+                      <React.Fragment key={r.name}>
+                        <tr className="hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E] transition-colors">
+                          <td className="px-3 py-2.5 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
+                            <div className="flex flex-col gap-1">
+                              <span>{r.name}</span>
+                              {fewSamples && (
+                                <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
+                                  hanya {r.sampleCount} sampel
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                            {formatKg1(r.stockKg)}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                            {formatKg1(r.incomingKg)}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                            {formatKg1(r.usedBetweenKg)}
+                          </td>
+                          <td
+                            className={`px-2.5 py-2.5 text-right font-bold whitespace-nowrap ${
+                              isShort
+                                ? 'text-[#EA580C] dark:text-[#FF8A1E]'
+                                : 'text-[#15803D] dark:text-[#22C55E]'
+                            }`}
+                          >
+                            {formatKg1(r.initialRemainingKg)}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                            {formatKg1(r.targetNeedKg)}
+                          </td>
+                          <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                            {r.poKg > 0 ? (
+                              <span className="inline-block px-2.5 py-0.5 rounded-full text-sm font-black bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
+                                {r.poKg}
+                              </span>
+                            ) : (
+                              <span className="font-bold text-[#15803D] dark:text-[#22C55E]">
+                                -
+                              </span>
+                            )}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                            {r.enoughUntil}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                            {formatKg1(r.lastUsageKg)} / {formatKg1(r.avg7UsageKg)}
+                          </td>
+                          <td className="px-3 py-2.5 text-left text-slate-600 dark:text-slate-300 leading-snug">
+                            <div className="space-y-1.5">
+                              <div>{r.reason}</div>
+                              <button
+                                type="button"
+                                onClick={() => toggleSampleRow(r.name)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-[11px] font-extrabold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
+                              >
+                                {isExpanded ? (
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                ) : (
+                                  <ChevronRight className="w-3.5 h-3.5" />
+                                )}
+                                <span>
+                                  Sampel yang dipakai ({r.sampleCount})
+                                </span>
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+
+                        {isExpanded && (
+                          <tr className="bg-[#F8FAFC] dark:bg-[#0F1B3D]">
+                            <td colSpan={10} className="px-4 py-3">
+                              <div className="space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8] dark:text-[#FF3D8B]">
+                                    Sampel yang dipakai untuk prediksi hari{' '}
+                                    {calcResult.targetDayName} ({r.name})
+                                  </div>
+                                  <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                                    Rata-rata berbobot:{' '}
+                                    <b className="text-slate-900 dark:text-white">
+                                      {formatKg1(r.weightedBaseAvgKg)} kg
+                                    </b>{' '}
+                                    → Prediksi:{' '}
+                                    <b className="text-slate-900 dark:text-white">
+                                      {formatKg1(r.rawForecastTargetKg)} kg
+                                    </b>{' '}
+                                    → Target (+{calcResult.bufferPct}%):{' '}
+                                    <b className="text-slate-900 dark:text-white">
+                                      {formatKg1(r.targetNeedKg)} kg
+                                    </b>
+                                  </div>
+                                </div>
+
+                                {fewSamples && (
+                                  <div className="text-[11px] font-bold text-[#C2410C] dark:text-[#FF8A1E] flex items-center gap-1.5">
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      Peringatan: hanya {r.sampleCount} sampel
+                                      hari {calcResult.targetDayName} yang
+                                      tersedia (kurang dari 4).
+                                    </span>
+                                  </div>
+                                )}
+
+                                {r.samples.length === 0 ? (
+                                  <div className="text-xs text-slate-500 dark:text-slate-300">
+                                    Belum ada sampel hari{' '}
+                                    {calcResult.targetDayName} sebelum{' '}
+                                    {calcResult.targetDate}.
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                                    {r.samples.map((s) => (
+                                      <div
+                                        key={s.date}
+                                        className={`rounded-xl p-2.5 border ${
+                                          s.isLatest
+                                            ? 'border-[#2563EB] dark:border-[#FF3D8B] bg-[#EFF6FF] dark:bg-[#1C3066]'
+                                            : 'border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]'
+                                        }`}
+                                      >
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-[11px] font-extrabold text-slate-900 dark:text-white">
+                                            {s.dayName}, {s.date}
+                                          </span>
+                                          <span
+                                            className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                                              s.isLatest
+                                                ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white'
+                                                : 'bg-slate-200 dark:bg-[#243B7A] text-slate-700 dark:text-white'
+                                            }`}
+                                          >
+                                            Bobot {s.weight}×
+                                          </span>
+                                        </div>
+                                        <div className="text-sm font-black text-slate-900 dark:text-white mt-1">
+                                          {formatKg1(s.usageKg)} kg
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Method Explanation Note */}
+            <div
+              data-no-countup
+              className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755] text-xs text-slate-600 dark:text-slate-300 leading-relaxed flex items-start gap-2"
+            >
+              <Info className="w-4 h-4 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
+              <div>
+                Prediksi memakai rata-rata berbobot maks. 4 hari{' '}
+                <b>{calcResult.targetDayName}</b> terakhir (sampel terbaru bobot{' '}
+                <b>{calcResult.latestWeekWeight}×</b>, lainnya <b>1×</b>),
+                dikali faktor tren <b>{calcResult.trendFactor.toFixed(2)}</b>{' '}
+                dan penyesuaian manual <b>{calcResult.manualAdjPct}%</b>, lalu
+                ditambah cadangan <b>{calcResult.bufferPct}%</b>.{' '}
+                {calcResult.outlierDates.length > 0 && (
+                  <>
+                    Hari dikecualikan karena penjualan jauh di bawah normal:{' '}
+                    <b className="text-[#EA580C] dark:text-[#FF8A1E]">
+                      {calcResult.outlierDates.join(', ')}
+                    </b>
+                    .{' '}
+                  </>
+                )}
+                Pakai terakhir = pemakaian tanggal <b>{calcResult.lastDate}</b>.
+              </div>
+            </div>
+          </MotionSection>
+        </div>
+      )}
+
+      {/* SECTION 4B: RINGKASAN MINGGU TERBARU */}
+      {weeklySummary && (
+        <MotionSection className="s3-card space-y-4" delay={0.08}>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div className="s3-eyebrow flex items-center gap-1.5">
+                <CalendarCheck2 className="w-3.5 h-3.5" />
+                <span>Minggu Acuan</span>
+              </div>
+              <h2 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+                Ringkasan minggu terbaru
+              </h2>
+              <p
+                data-no-countup
+                className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
+              >
+                Pemakaian 12 bahan selama{' '}
+                <b>
+                  {summaryWeekDates[0]} s/d{' '}
+                  {summaryWeekDates[summaryWeekDates.length - 1]}
+                </b>{' '}
+                ({weeklySummary.rows.length} hari). Hari pakai terpilih:{' '}
+                <b>
+                  {weeklySummary.targetDayName} ({settings.targetDate})
+                </b>
+                .
+              </p>
+            </div>
+          </div>
+
+          {/* Mobile: Horizontally Swipeable Per-Day Cards (< 768px) */}
+          <div data-no-countup className="md:hidden space-y-3">
+            <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 -mx-1 px-1">
+              {weeklySummary.rows.map((row) => (
+                <div
+                  key={row.date}
+                  className={`min-w-[265px] max-w-[285px] snap-start shrink-0 rounded-2xl p-3.5 border space-y-2.5 ${
+                    row.isSameWeekdayAsTarget
+                      ? 'border-[#2563EB] dark:border-[#FF3D8B] bg-[#EFF6FF] dark:bg-[#1C3066]'
+                      : row.isOutlier
+                      ? 'border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A]'
+                      : 'border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2 border-b border-[#DBEAFE] dark:border-[#2E4A8F] pb-2">
+                    <div>
+                      <div className="text-sm font-black text-slate-900 dark:text-white">
+                        {row.dayName}
+                      </div>
+                      <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                        {row.date}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
+                        {row.netSales !== null
+                          ? `${formatKg1(row.netSales / 1e6)} jt`
+                          : '-'}
+                      </div>
+                      {row.isSameWeekdayAsTarget && (
+                        <span className="inline-block mt-0.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
+                          Sama dgn hari pakai
+                        </span>
+                      )}
+                      {row.isOutlier && (
+                        <span className="inline-block mt-0.5 text-[10px] font-black px-1.5 py-0.5 rounded bg-[#FF8A1E] text-white">
+                          Outlier
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
+                    {weeklySummary.itemNames.map((name) => (
+                      <div
+                        key={name}
+                        className="flex items-center justify-between gap-1"
+                      >
+                        <span className="text-slate-600 dark:text-slate-300 truncate">
+                          {name}
+                        </span>
+                        <span className="font-extrabold text-slate-900 dark:text-white shrink-0">
+                          {formatKg1(row.usageByItem[name] || 0)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="text-[11px] text-slate-500 dark:text-slate-300 text-center">
+              Geser ke samping untuk melihat hari lainnya ({weeklySummary.rows.length} hari)
+            </div>
+
+            {/* Mobile Compact Summary: Total, Rata-rata/hari, & Same-Weekday */}
+            <div className="rounded-2xl p-3.5 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#13224A] space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-extrabold text-slate-900 dark:text-white">
+                <span>Total &amp; Rata-rata / hari (kg)</span>
+                {weeklySummary.sameWeekdayRow && (
+                  <span className="text-[11px] text-[#1D4ED8] dark:text-[#FF3D8B]">
+                    {weeklySummary.sameWeekdayRow.dayName}{' '}
+                    {weeklySummary.sameWeekdayRow.date}
+                  </span>
+                )}
+              </div>
+              <div className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] text-[11px] tabular-nums">
+                <div className="grid grid-cols-4 pb-1.5 font-extrabold text-slate-500 dark:text-slate-300">
+                  <span>Bahan</span>
+                  <span className="text-right">Total</span>
+                  <span className="text-right">Rata/hari</span>
+                  <span className="text-right">
+                    {weeklySummary.targetDayName}
+                  </span>
+                </div>
+                {weeklySummary.itemNames.map((name) => (
+                  <div
+                    key={name}
+                    className="grid grid-cols-4 py-1.5 items-center"
+                  >
+                    <span className="font-bold text-slate-900 dark:text-white truncate pr-1">
+                      {name}
+                    </span>
+                    <span className="text-right font-bold text-slate-700 dark:text-slate-200">
+                      {formatKg1(weeklySummary.totalsByItem[name] || 0)}
+                    </span>
+                    <span className="text-right text-slate-600 dark:text-slate-300">
+                      {formatKg1(weeklySummary.avgPerDayByItem[name] || 0)}
+                    </span>
+                    <span className="text-right font-black text-[#1D4ED8] dark:text-[#FF3D8B]">
+                      {weeklySummary.sameWeekdayRow
+                        ? formatKg1(
+                            weeklySummary.sameWeekdayRow.usageByItem[name] || 0
+                          )
+                        : '-'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop: Full 7-Day × 12-Bahan Table (>= 768px) */}
+          <div
+            data-no-countup
+            className="hidden md:block overflow-x-auto rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]"
+          >
+            <table className="w-full text-xs border-collapse tabular-nums">
+              <thead>
+                <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-700 dark:text-white border-b border-[#BFDBFE] dark:border-[#2E4A8F]">
+                  <th className="text-left px-3 py-2.5 font-extrabold whitespace-nowrap">
+                    Hari / Tanggal
+                  </th>
+                  <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                    Sales (jt)
+                  </th>
+                  {weeklySummary.itemNames.map((name) => (
+                    <th
+                      key={name}
+                      className="text-right px-2 py-2.5 font-extrabold whitespace-nowrap"
+                    >
+                      {name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
+                {weeklySummary.rows.map((row) => (
+                  <tr
+                    key={row.date}
+                    className={
+                      row.isSameWeekdayAsTarget
+                        ? 'bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-900 dark:text-white font-bold'
+                        : row.isOutlier
+                        ? 'bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] font-bold'
+                        : 'text-slate-800 dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E]'
+                    }
+                  >
+                    <td className="px-3 py-2 whitespace-nowrap font-bold">
+                      <div className="flex items-center gap-1.5">
+                        <span>{row.dayName}</span>
+                        <span className="text-[11px] font-semibold opacity-75">
+                          {row.date}
+                        </span>
+                        {row.isSameWeekdayAsTarget && (
+                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
+                            Hari pakai
+                          </span>
+                        )}
+                        {row.isOutlier && (
+                          <span className="text-[10px] font-black px-1.5 py-0.5 rounded bg-[#FF8A1E] text-white">
+                            Outlier
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-2.5 py-2 text-right whitespace-nowrap">
+                      {row.netSales !== null
+                        ? formatKg1(row.netSales / 1e6)
+                        : '-'}
+                    </td>
+                    {weeklySummary.itemNames.map((name) => (
+                      <td
+                        key={name}
+                        className="px-2 py-2 text-right whitespace-nowrap"
+                      >
+                        {formatKg1(row.usageByItem[name] || 0)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="divide-y divide-[#BFDBFE] dark:divide-[#2E4A8F] border-t-2 border-[#93C5FD] dark:border-[#3454A3]">
+                {/* Total Row */}
+                <tr className="bg-[#F8FAFC] dark:bg-[#162755] font-extrabold text-slate-900 dark:text-white">
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    Total ({weeklySummary.rows.length} hari)
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                    {weeklySummary.totalNetSales > 0
+                      ? formatKg1(weeklySummary.totalNetSales / 1e6)
+                      : '-'}
+                  </td>
+                  {weeklySummary.itemNames.map((name) => (
+                    <td
+                      key={name}
+                      className="px-2 py-2.5 text-right whitespace-nowrap"
+                    >
+                      {formatKg1(weeklySummary.totalsByItem[name] || 0)}
+                    </td>
+                  ))}
+                </tr>
+
+                {/* Daily Average Row */}
+                <tr className="bg-[#F8FAFC] dark:bg-[#162755] font-bold text-slate-700 dark:text-slate-200">
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    Rata-rata per hari
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                    {weeklySummary.avgNetSales > 0
+                      ? formatKg1(weeklySummary.avgNetSales / 1e6)
+                      : '-'}
+                  </td>
+                  {weeklySummary.itemNames.map((name) => (
+                    <td
+                      key={name}
+                      className="px-2 py-2.5 text-right whitespace-nowrap"
+                    >
+                      {formatKg1(weeklySummary.avgPerDayByItem[name] || 0)}
+                    </td>
+                  ))}
+                </tr>
+
+                {/* Highlighted Row: Same Weekday as Target Date */}
+                <tr className="bg-[#DBEAFE] dark:bg-[#243B7A] font-black text-[#1E3A8A] dark:text-white">
+                  <td className="px-3 py-2.5 whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
+                      <span>Hari yang sama dengan tanggal pakai</span>
+                      {weeklySummary.sameWeekdayRow ? (
+                        <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
+                          {weeklySummary.sameWeekdayRow.dayName}{' '}
+                          {weeklySummary.sameWeekdayRow.date}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold text-[#C2410C] dark:text-[#FF8A1E]">
+                          ({weeklySummary.targetDayName} tidak ada)
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                    {weeklySummary.sameWeekdayRow &&
+                    weeklySummary.sameWeekdayRow.netSales !== null
+                      ? formatKg1(weeklySummary.sameWeekdayRow.netSales / 1e6)
+                      : '-'}
+                  </td>
+                  {weeklySummary.itemNames.map((name) => (
+                    <td
+                      key={name}
+                      className="px-2 py-2.5 text-right whitespace-nowrap"
+                    >
+                      {weeklySummary.sameWeekdayRow
+                        ? formatKg1(
+                            weeklySummary.sameWeekdayRow.usageByItem[name] || 0
+                          )
+                        : '-'}
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </MotionSection>
+      )}
+
+      {/* SECTION 5: PEMAKAIAN HARI SEBELUMNYA (KG) */}
+      <MotionSection className="s3-card space-y-4" delay={0.1}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="s3-eyebrow flex items-center gap-1.5">
+              <CalendarDays className="w-3.5 h-3.5" />
+              <span>Riwayat Pemakaian</span>
+            </div>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+              Pemakaian Hari Sebelumnya (kg)
+            </h2>
+          </div>
+
+          <div
+            data-no-countup
+            className="inline-flex items-center p-1 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755]"
+          >
+            {[
+              { label: '14 hari', val: 14 },
+              { label: '30 hari', val: 30 },
+              { label: 'Semua hari', val: 9999 },
+            ].map((opt) => {
+              const active = historyLimit === opt.val;
+              return (
+                <button
+                  key={opt.val}
+                  type="button"
+                  onClick={() => setHistoryLimit(opt.val)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white shadow-sm'
+                      : 'text-slate-700 dark:text-white hover:text-[#2563EB] dark:hover:text-[#FF3D8B]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {displayedHistoryDates.length === 0 ? (
+          <div className="rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755] p-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+            Belum ada data pemakaian harian. Upload file <b>Recap By Time</b> dan{' '}
+            <b>Menu Material Usage</b> terlebih dahulu.
+          </div>
+        ) : (
+          <div
+            data-no-countup
+            className="overflow-auto max-h-[480px] rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]"
+          >
+            <table className="w-full text-xs border-collapse tabular-nums">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-700 dark:text-white border-b border-[#BFDBFE] dark:border-[#2E4A8F]">
+                  <th className="text-left px-3 py-2.5 font-extrabold whitespace-nowrap">
+                    Tanggal
+                  </th>
+                  <th className="text-left px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                    Hari
+                  </th>
+                  <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                    Penjualan (jt)
+                  </th>
+                  {TRACKED_PRODUCTS.map((p) => (
+                    <th
+                      key={p}
+                      className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap"
+                    >
+                      {p.replace('WIP - ', '')}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
+                {displayedHistoryDates.map((d) => {
+                  const isOutlier = analytics.outliers.has(d);
+                  const isLatestWeek = latestWeekDateSet.has(d);
+                  const salesVal = store.daily[d];
+                  const rowUsage = analytics.usageByDate[d] ?? {};
+                  return (
+                    <tr
+                      key={d}
+                      className={
+                        isOutlier
+                          ? `bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] font-bold ${
+                              isLatestWeek
+                                ? 'border-l-4 border-l-[#2563EB] dark:border-l-[#FF3D8B]'
+                                : ''
+                            }`
+                          : isLatestWeek
+                          ? 'bg-[#EFF6FF] dark:bg-[#1A2E66] text-slate-900 dark:text-white border-l-4 border-l-[#2563EB] dark:border-l-[#FF3D8B]'
+                          : 'text-slate-800 dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E]'
+                      }
+                    >
+                      <td className="px-3 py-2 whitespace-nowrap font-bold">
+                        <div className="flex items-center gap-1.5">
+                          <span>{d}</span>
+                          {isLatestWeek && (
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#DBEAFE] dark:bg-[#243B7A] text-[#1D4ED8] dark:text-[#FF3D8B] border border-[#93C5FD] dark:border-[#3B5CC4]">
+                              Minggu baru
+                            </span>
+                          )}
+                          {isOutlier && (
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FF8A1E] text-white">
+                              Outlier
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-2.5 py-2 whitespace-nowrap">
+                        {DAYS_ID[getDayOfWeekUtc(d)]}
+                      </td>
+                      <td className="px-2.5 py-2 text-right whitespace-nowrap">
+                        {salesVal ? formatKg1(salesVal / 1e6) : '-'}
+                      </td>
+                      {TRACKED_PRODUCTS.map((p) => (
+                        <td
+                          key={p}
+                          className="px-2.5 py-2 text-right whitespace-nowrap"
+                        >
+                          {formatKg1(rowUsage[p] || 0)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <div
+          data-no-countup
+          className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-600 dark:text-slate-300"
+        >
+          <span className="inline-flex items-center gap-2">
+            <span className="inline-block w-3 h-3 rounded bg-[#2563EB] dark:bg-[#FF3D8B] shrink-0" />
+            <span>Garis tepi &amp; label <b>Minggu baru</b> menandai 7 hari minggu terbaru.</span>
+          </span>
+          <span className="inline-flex items-center gap-2">
+            <span className="inline-block w-3 h-3 rounded bg-[#FF8A1E] shrink-0" />
+            <span>
+              Baris oranye adalah hari outlier (penjualan &lt; 60% median hari sama) dan dikecualikan dari prediksi.
+            </span>
+          </span>
+        </div>
+      </MotionSection>
+
+      {/* Mobile Bottom Sheet for PO Item Detail */}
+      <Sheet
+        open={Boolean(selectedMobileItem)}
+        onClose={() => setSelectedMobileItem(null)}
+        eyebrow={
+          calcResult
+            ? `PO untuk ${calcResult.targetDayName}, ${calcResult.targetDate}`
+            : 'Rincian PO'
+        }
+        title={selectedMobileItem?.name}
+      >
+        {selectedMobileItem && (
+          <div data-no-countup className="space-y-4">
+            <div
+              className={`s3-detail-hero ${
+                selectedMobileItem.poKg > 0 ? 's3-edge-neg' : 's3-edge-pos'
+              }`}
+            >
+              <div className="s3-eyebrow">Jumlah PO Disarankan</div>
+              <div
+                className={`s3-big-sm ${
+                  selectedMobileItem.poKg > 0
+                    ? 'text-[#1D4ED8] dark:text-[#FF3D8B]'
+                    : 's3-t-pos'
+                }`}
+              >
+                {selectedMobileItem.poKg > 0
+                  ? `${selectedMobileItem.poKg} kg`
+                  : '0 kg (Cukup)'}
+              </div>
+              <div className="s3-sub mt-1">
+                Cukup sampai: <b>{selectedMobileItem.enoughUntil}</b>
+              </div>
+            </div>
+
+            <div className="rounded-2xl p-3.5 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755] text-xs leading-relaxed text-slate-800 dark:text-white">
+              <div className="font-extrabold text-[11px] uppercase tracking-wider text-[#1D4ED8] dark:text-[#FF3D8B] mb-1">
+                Alasan Perhitungan
+              </div>
+              {selectedMobileItem.reason}
+            </div>
+
+            {/* Sampel yang dipakai (Mobile Sheet) */}
+            <div className="rounded-2xl p-3.5 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#13224A] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="font-extrabold text-[11px] uppercase tracking-wider text-[#1D4ED8] dark:text-[#FF3D8B]">
+                  Sampel yang dipakai ({selectedMobileItem.sampleCount})
+                </div>
+                {selectedMobileItem.sampleCount < 4 && (
+                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
+                    hanya {selectedMobileItem.sampleCount} sampel
+                  </span>
+                )}
+              </div>
+
+              {selectedMobileItem.samples.length === 0 ? (
+                <div className="text-xs text-slate-500 dark:text-slate-300">
+                  Belum ada sampel hari yang sama sebelum tanggal pakai.
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  {selectedMobileItem.samples.map((s) => (
+                    <div
+                      key={s.date}
+                      className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border text-xs ${
+                        s.isLatest
+                          ? 'border-[#2563EB] dark:border-[#FF3D8B] bg-[#EFF6FF] dark:bg-[#1C3066]'
+                          : 'border-[#DBEAFE] dark:border-[#243B7A] bg-[#F8FAFC] dark:bg-[#162755]'
+                      }`}
+                    >
+                      <div>
+                        <span className="font-extrabold text-slate-900 dark:text-white">
+                          {s.dayName}
+                        </span>{' '}
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {s.date}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="font-black text-slate-900 dark:text-white">
+                          {formatKg1(s.usageKg)} kg
+                        </span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
+                            s.isLatest
+                              ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white'
+                              : 'bg-slate-200 dark:bg-[#243B7A] text-slate-700 dark:text-white'
+                          }`}
+                        >
+                          Bobot {s.weight}×
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                  <div className="text-[11px] text-slate-600 dark:text-slate-300 pt-1">
+                    Rata-rata berbobot:{' '}
+                    <b className="text-slate-900 dark:text-white">
+                      {formatKg1(selectedMobileItem.weightedBaseAvgKg)} kg
+                    </b>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <dl className="s3-fields">
+              <div className="s3-field">
+                <dt>Stok fisik</dt>
+                <dd>{formatKg1(selectedMobileItem.stockKg)} kg</dd>
+              </div>
+              <div className="s3-field">
+                <dt>Kiriman antara</dt>
+                <dd>{formatKg1(selectedMobileItem.incomingKg)} kg</dd>
+              </div>
+              <div className="s3-field">
+                <dt>Terpakai sebelum</dt>
+                <dd>{formatKg1(selectedMobileItem.usedBetweenKg)} kg</dd>
+              </div>
+              <div className="s3-field">
+                <dt>Sisa awal</dt>
+                <dd
+                  className={
+                    selectedMobileItem.gapKg > 0
+                      ? 'text-[#EA580C] dark:text-[#FF8A1E] font-bold'
+                      : 'text-[#15803D] dark:text-[#22C55E] font-bold'
+                  }
+                >
+                  {formatKg1(selectedMobileItem.initialRemainingKg)} kg
+                </dd>
+              </div>
+              <div className="s3-field">
+                <dt>Target kebutuhan</dt>
+                <dd>{formatKg1(selectedMobileItem.targetNeedKg)} kg</dd>
+              </div>
+              <div className="s3-field">
+                <dt>PO minimal harian</dt>
+                <dd>{selectedMobileItem.minPoKg} kg</dd>
+              </div>
+              <div className="s3-field">
+                <dt>Pakai terakhir</dt>
+                <dd>{formatKg1(selectedMobileItem.lastUsageKg)} kg</dd>
+              </div>
+              <div className="s3-field">
+                <dt>Rata-rata 7 hari</dt>
+                <dd>{formatKg1(selectedMobileItem.avg7UsageKg)} kg</dd>
+              </div>
+            </dl>
+          </div>
+        )}
+      </Sheet>
+
+      {/* Solid Fallback Modal if Clipboard API is restricted inside iframe */}
+      <Sheet
+        open={Boolean(copyFallbackText)}
+        onClose={() => setCopyFallbackText(null)}
+        eyebrow="Salin Manual"
+        title="Daftar PO Bahan"
+      >
+        {copyFallbackText && (
+          <div data-no-countup className="space-y-3">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Pilih dan salin daftar PO di bawah ini:
+            </p>
+            <textarea
+              readOnly
+              rows={8}
+              value={copyFallbackText}
+              onFocus={(e) => e.currentTarget.select()}
+              className="w-full p-3 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D] text-xs sm:text-sm font-mono text-slate-900 dark:text-white"
+            />
+            <button
+              type="button"
+              onClick={() => setCopyFallbackText(null)}
+              className="w-full py-2.5 rounded-xl font-bold text-sm text-white bg-[#2563EB] dark:bg-[#FF3D8B] cursor-pointer"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <ClipboardCheck className="w-4 h-4" />
+                <span>Selesai</span>
+              </span>
+            </button>
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}

@@ -175,7 +175,7 @@ export function formatPnlPeriodRange(report: PnlMonthReport): string {
 
 export function detectExcelReportType(
   buffer: ArrayBuffer
-): 'pnl' | 'stock' | 'unknown' {
+): 'pnl' | 'stock' | 'po' | 'unknown' {
   try {
     const wb = XLSX.read(buffer, { type: 'array' });
     if (!wb.SheetNames.length) return 'unknown';
@@ -185,6 +185,15 @@ export function detectExcelReportType(
       defval: null,
       raw: true,
     });
+    const a1 = cellText(rows[0]?.[0]);
+    if (
+      a1.includes('Recapitulation') ||
+      a1.includes('Daily Sales') ||
+      a1.includes('Menu Material') ||
+      a1.includes('Material Usage')
+    ) {
+      return 'po';
+    }
     const scanLimit = Math.min(rows.length, 40);
     for (let i = 0; i < scanLimit; i++) {
       const r = rows[i] ?? [];
