@@ -67,6 +67,7 @@ export interface PoSettings extends PoSambalParams {
   minPoByItem: Record<string, number>;
   stockInputs: Record<string, string>;
   incomingInputs: Record<string, string>;
+  stockInputUnit?: 'g';
   lastWeeklyUpload: PoWeeklyUploadMeta | null;
 }
 
@@ -133,6 +134,7 @@ export interface PoItemResult {
   isDerivedFromSambal: boolean;
   stockKg: number;
   incomingKg: number;
+  totalAvailableTodayKg: number;
   usedBetweenKg: number;
   initialRemainingKg: number;
   targetNeedKg: number;
@@ -244,17 +246,21 @@ export function excelDateToIsoKey(v: unknown): string {
 
 /**
  * Parse weight input string into kilograms.
- * Accepts "8690 g", "8690 gram", "8690gr", "8.69", "8,69", "8.69 kg".
- * No unit defaults to kg.
+ * Accepts "5673", "5673 gr", "8690 g", "8690 gram", "8.69 kg", "8,69".
+ * Unit defaults to `defaultUnit` ('kg' or 'g').
  */
-export function parseWeightKg(raw: string | number | undefined | null): number {
+export function parseWeightKg(
+  raw: string | number | undefined | null,
+  defaultUnit: 'kg' | 'g' = 'kg'
+): number {
   if (raw === undefined || raw === null) return 0;
   const normalized = String(raw).trim().toLowerCase().replace(',', '.');
   const match = normalized.match(/^([\d.]+)\s*(kg|g|gr|gram)?$/);
   if (!match) return 0;
   const num = Number(match[1]);
   if (!Number.isFinite(num)) return 0;
-  return match[2] && match[2] !== 'kg' ? num / 1000 : num;
+  const unit = match[2] || defaultUnit;
+  return unit === 'kg' ? num : num / 1000;
 }
 
 export function formatKg1(x: number): string {
@@ -321,6 +327,7 @@ export function createDefaultPoSettings(): PoSettings {
     minPoByItem,
     stockInputs,
     incomingInputs,
+    stockInputUnit: 'g',
     lastWeeklyUpload: null,
   };
 }
@@ -1029,9 +1036,10 @@ export function calculatePo(
   const lastDate = allUsageDates[allUsageDates.length - 1];
 
   const items: PoItemResult[] = defs.map((it) => {
-    const stockKg = parseWeightKg(settings.stockInputs[it.name]);
-    const incomingKg = parseWeightKg(settings.incomingInputs[it.name]);
-    const minPoKg = Number(settings.minPoByItem[it.name]) || 0;
+    const stockKg = parseWeightKg(settings.stockInputs[it.name], 'g');
+    const incomingKg = parseWeightKg(settings.incomingInputs[it.name], 'kg');
+    const totalAvailableTodayKg = stockKg + incomingKg;
+    const minPoKg = 0;
 
     const F = (d: string): number =>
       forecastTrackedProductKg(
@@ -1055,7 +1063,7 @@ export function calculatePo(
     );
 
     const usedBetweenKg = midDates.reduce((sum, d) => sum + F(d), 0);
-    const initialRemainingKg = stockKg + incomingKg - usedBetweenKg;
+    const initialRemainingKg = totalAvailableTodayKg - usedBetweenKg;
     const rawForecastTargetKg = targetDetailed.forecastKg * it.factor;
     const weightedBaseAvgKg = targetDetailed.weightedBaseAvgKg * it.factor;
     const targetNeedKg = rawForecastTargetKg * bufferMult;
@@ -1063,19 +1071,16 @@ export function calculatePo(
 
     let poKg = Math.ceil(Math.max(0, gapKg) - 1e-9);
     if (poKg <= 0) poKg = 0;
-    let reason =
-      gapKg > 0
-        ? `Sisa awal ${formatKg1(initialRemainingKg)} kg kurang dari target ${formatKg1(targetNeedKg)} kg.`
-        : `Sisa awal ${formatKg1(initialRemainingKg)} kg sudah di atas target ${formatKg1(targetNeedKg)} kg.`;
+    const usedMinPoOverride = false;
 
-    let usedMinPoOverride = false;
-    if (poKg < minPoKg) {
-      poKg = minPoKg;
-      usedMinPoOverride = true;
-      if (gapKg <= 0) {
-        reason += ` Bahan wajib harian, jadi PO minimal ${minPoKg} kg.`;
-      }
-    }
+    const reason =
+      usedBetweenKg > 0
+        ? gapKg > 0
+          ? `Total tersedia hari ini ${formatKg1(totalAvailableTodayKg)} kg, perkiraan terpakai hari ini ${formatKg1(usedBetweenKg)} kg → sisa besok ${formatKg1(initialRemainingKg)} kg (kurang dari target ${formatKg1(targetNeedKg)} kg).`
+          : `Total tersedia hari ini ${formatKg1(totalAvailableTodayKg)} kg, perkiraan terpakai hari ini ${formatKg1(usedBetweenKg)} kg → sisa besok ${formatKg1(initialRemainingKg)} kg (sudah cukup di atas target ${formatKg1(targetNeedKg)} kg).`
+        : gapKg > 0
+        ? `Total tersedia hari ini ${formatKg1(totalAvailableTodayKg)} kg (kurang dari target ${formatKg1(targetNeedKg)} kg).`
+        : `Total tersedia hari ini ${formatKg1(totalAvailableTodayKg)} kg (sudah cukup di atas target ${formatKg1(targetNeedKg)} kg).`;
 
     let remSim = initialRemainingKg + poKg;
     let simDate = targetDate;
@@ -1103,6 +1108,7 @@ export function calculatePo(
       isDerivedFromSambal: it.isDerivedFromSambal,
       stockKg,
       incomingKg,
+      totalAvailableTodayKg,
       usedBetweenKg,
       initialRemainingKg,
       targetNeedKg,
@@ -1197,17 +1203,34 @@ export function loadPoSettingsFromStorage(): PoSettings {
     const raw = localStorage.getItem(PO_STORAGE_KEYS.settings);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<PoSettings>;
+    const rawStockInputs = parsed.stockInputs ?? {};
+    const migratedStockInputs: Record<string, string> = {
+      ...defaults.stockInputs,
+    };
+    if (parsed.stockInputUnit === 'g') {
+      Object.assign(migratedStockInputs, rawStockInputs);
+    } else {
+      // Migrate legacy kg-default saved stockInputs to gram strings
+      for (const [k, v] of Object.entries(rawStockInputs)) {
+        const trimmed = String(v ?? '').trim();
+        if (!trimmed) {
+          migratedStockInputs[k] = '';
+        } else {
+          const kg = parseWeightKg(trimmed, 'kg');
+          migratedStockInputs[k] = kg > 0 ? String(Math.round(kg * 1000)) : '';
+        }
+      }
+    }
+
     return {
       ...defaults,
       ...parsed,
+      stockInputUnit: 'g',
       minPoByItem: {
         ...defaults.minPoByItem,
         ...(parsed.minPoByItem ?? {}),
       },
-      stockInputs: {
-        ...defaults.stockInputs,
-        ...(parsed.stockInputs ?? {}),
-      },
+      stockInputs: migratedStockInputs,
       incomingInputs: {
         ...defaults.incomingInputs,
         ...(parsed.incomingInputs ?? {}),
@@ -1304,7 +1327,7 @@ export function extractStockFromLatestOpname(stockData: StockDataset): {
 
   const matched: Record<string, string> = {};
   for (const [k, v] of Object.entries(matchedKg)) {
-    matched[k] = Number(v.toFixed(3)).toString();
+    matched[k] = String(Math.round(v * 1000));
   }
   return { latestDate, matched, count: Object.keys(matched).length };
 }

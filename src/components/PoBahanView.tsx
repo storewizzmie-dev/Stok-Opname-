@@ -543,7 +543,7 @@ export function PoBahanView({
     }));
     setInlineNotice({
       tone: 'ok',
-      text: 'Parameter cadangan, bobot minggu terbaru, sambal matah, dan PO minimal dikembalikan ke nilai standar.',
+      text: 'Parameter cadangan, bobot minggu terbaru, dan sambal matah dikembalikan ke nilai standar.',
     });
   };
 
@@ -558,13 +558,6 @@ export function PoBahanView({
     setSettings((prev) => ({
       ...prev,
       incomingInputs: { ...prev.incomingInputs, [name]: val },
-    }));
-  };
-
-  const updateMinPo = (name: string, val: number) => {
-    setSettings((prev) => ({
-      ...prev,
-      minPoByItem: { ...prev.minPoByItem, [name]: Math.max(0, val) },
     }));
   };
 
@@ -1549,13 +1542,13 @@ export function PoBahanView({
           <div>
             <div className="s3-eyebrow flex items-center gap-1.5">
               <Package className="w-3.5 h-3.5" />
-              <span>3. Stok Fisik & Kiriman Sebelum Hari Pakai</span>
+              <span>3. Stok Sisa Kemarin &amp; Kiriman Hari Ini</span>
             </div>
             <p
               data-no-countup
               className="text-xs text-slate-600 dark:text-slate-300 mt-1"
             >
-              Tulis angka dalam kg (mis. <b>8.69</b> atau <b>8,69</b>), atau sertakan satuan gram (mis. <b>8690 g</b>). PO minimal berlaku untuk bahan wajib harian; isi 0 jika tidak wajib.
+              Isi <b>Stok sisa kemarin</b> dalam <b>gram</b> (contoh: <b>5673</b> atau <b>5673 gr</b>), sistem otomatis mengubah ke kg. <b>Kiriman hari ini</b> diisi dalam kg (contoh: <b>5</b> atau <b>5,5</b>, atau sertakan satuan <b>gr</b>). Total tersedia hari ini otomatis dijumlahkan.
             </p>
           </div>
 
@@ -1588,13 +1581,13 @@ export function PoBahanView({
                   Bahan
                 </th>
                 <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
-                  Stok (kg / g)
+                  Stok sisa kemarin (gram)
                 </th>
                 <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
-                  Kiriman sebelum hari pakai
+                  Kiriman hari ini (kg)
                 </th>
                 <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
-                  PO minimal (kg)
+                  Total tersedia hari ini
                 </th>
               </tr>
             </thead>
@@ -1602,9 +1595,9 @@ export function PoBahanView({
               {itemDefs.map((it) => {
                 const rawStock = settings.stockInputs[it.name] ?? '';
                 const rawInc = settings.incomingInputs[it.name] ?? '';
-                const parsedStock = parseWeightKg(rawStock);
-                const parsedInc = parseWeightKg(rawInc);
-                const hasGramStock = /g/i.test(rawStock) && !/kg/i.test(rawStock);
+                const parsedStock = parseWeightKg(rawStock, 'g');
+                const parsedInc = parseWeightKg(rawInc, 'kg');
+                const totalToday = parsedStock + parsedInc;
                 const hasGramInc = /g/i.test(rawInc) && !/kg/i.test(rawInc);
 
                 return (
@@ -1627,14 +1620,14 @@ export function PoBahanView({
                         <input
                           type="text"
                           inputMode="decimal"
-                          placeholder="0"
+                          placeholder="0 gr"
                           value={rawStock}
                           onChange={(e) => updateStockInput(it.name, e.target.value)}
                           className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
                         />
-                        {hasGramStock && parsedStock > 0 && (
-                          <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
-                            = {parsedStock.toFixed(2)} kg
+                        {parsedStock > 0 && (
+                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 mt-0.5">
+                            = {Number(parsedStock.toFixed(3))} kg
                           </span>
                         )}
                       </div>
@@ -1658,17 +1651,8 @@ export function PoBahanView({
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-1.5 text-right">
-                      <input
-                        type="number"
-                        min={0}
-                        step={1}
-                        value={settings.minPoByItem[it.name] ?? it.defaultMinPo}
-                        onChange={(e) =>
-                          updateMinPo(it.name, Number(e.target.value) || 0)
-                        }
-                        className="w-20 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
-                      />
+                    <td className="px-3 py-2 text-right font-extrabold text-[#1D4ED8] dark:text-[#FF3D8B] whitespace-nowrap">
+                      {formatKg1(totalToday)} kg
                     </td>
                   </tr>
                 );
@@ -1767,7 +1751,7 @@ export function PoBahanView({
 
               <MotionCard className="rounded-2xl p-3 sm:p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#162755]">
                 <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                  Hari Antara
+                  Jeda Hari
                 </div>
                 <div className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white mt-1 tabular-nums">
                   {calcResult.midDates.length} hari
@@ -1801,7 +1785,11 @@ export function PoBahanView({
                           )}
                         </div>
                         <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                          Sisa awal{' '}
+                          Tersedia hari ini{' '}
+                          <b className="text-[#1D4ED8] dark:text-white">
+                            {formatKg1(r.totalAvailableTodayKg)} kg
+                          </b>{' '}
+                          · Sisa besok{' '}
                           <b
                             className={
                               isShort
@@ -1852,19 +1840,22 @@ export function PoBahanView({
                       Bahan
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Stok
+                      Stok sisa kemarin
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Kiriman
+                      Kiriman hari ini
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Terpakai sebelum
+                      Total tersedia hari ini
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Sisa awal
+                      Terpakai hari ini
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Target
+                      Sisa untuk besok
+                    </th>
+                    <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
+                      Target besok
                     </th>
                     <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
                       PO (kg)
@@ -1873,7 +1864,7 @@ export function PoBahanView({
                       Cukup sampai
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Pakai terakhir / rata-rata 7 hari
+                      Data terakhir / rata-rata 7h
                     </th>
                     <th className="text-left px-3 py-2.5 font-extrabold min-w-[240px]">
                       Alasan &amp; Sampel
@@ -1903,6 +1894,9 @@ export function PoBahanView({
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
                             {formatKg1(r.incomingKg)}
+                          </td>
+                          <td className="px-2.5 py-2.5 text-right font-extrabold text-[#1D4ED8] dark:text-[#FF3D8B] whitespace-nowrap">
+                            {formatKg1(r.totalAvailableTodayKg)}
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
                             {formatKg1(r.usedBetweenKg)}
@@ -1959,7 +1953,7 @@ export function PoBahanView({
 
                         {isExpanded && (
                           <tr className="bg-[#F8FAFC] dark:bg-[#0F1B3D]">
-                            <td colSpan={10} className="px-4 py-3">
+                            <td colSpan={11} className="px-4 py-3">
                               <div className="space-y-2.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
                                   <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#1D4ED8] dark:text-[#FF3D8B]">
@@ -2064,7 +2058,7 @@ export function PoBahanView({
                     .{' '}
                   </>
                 )}
-                Pakai terakhir = pemakaian tanggal <b>{calcResult.lastDate}</b>.
+                Data terakhir = pemakaian tanggal <b>{calcResult.lastDate}</b>.
               </div>
             </div>
           </MotionSection>
@@ -2620,19 +2614,25 @@ export function PoBahanView({
 
             <dl className="s3-fields">
               <div className="s3-field">
-                <dt>Stok fisik</dt>
+                <dt>Stok sisa kemarin</dt>
                 <dd>{formatKg1(selectedMobileItem.stockKg)} kg</dd>
               </div>
               <div className="s3-field">
-                <dt>Kiriman antara</dt>
+                <dt>Kiriman hari ini</dt>
                 <dd>{formatKg1(selectedMobileItem.incomingKg)} kg</dd>
               </div>
               <div className="s3-field">
-                <dt>Terpakai sebelum</dt>
+                <dt>Total tersedia hari ini</dt>
+                <dd className="text-[#1D4ED8] dark:text-[#FF3D8B] font-extrabold">
+                  {formatKg1(selectedMobileItem.totalAvailableTodayKg)} kg
+                </dd>
+              </div>
+              <div className="s3-field">
+                <dt>Perkiraan terpakai hari ini</dt>
                 <dd>{formatKg1(selectedMobileItem.usedBetweenKg)} kg</dd>
               </div>
               <div className="s3-field">
-                <dt>Sisa awal</dt>
+                <dt>Perkiraan sisa besok</dt>
                 <dd
                   className={
                     selectedMobileItem.gapKg > 0
@@ -2644,19 +2644,15 @@ export function PoBahanView({
                 </dd>
               </div>
               <div className="s3-field">
-                <dt>Target kebutuhan</dt>
+                <dt>Target kebutuhan besok</dt>
                 <dd>{formatKg1(selectedMobileItem.targetNeedKg)} kg</dd>
               </div>
               <div className="s3-field">
-                <dt>PO minimal harian</dt>
-                <dd>{selectedMobileItem.minPoKg} kg</dd>
-              </div>
-              <div className="s3-field">
-                <dt>Pakai terakhir</dt>
+                <dt>Pemakaian data terakhir</dt>
                 <dd>{formatKg1(selectedMobileItem.lastUsageKg)} kg</dd>
               </div>
               <div className="s3-field">
-                <dt>Rata-rata 7 hari</dt>
+                <dt>Rata-rata pakai / hari (7h)</dt>
                 <dd>{formatKg1(selectedMobileItem.avg7UsageKg)} kg</dd>
               </div>
             </dl>
