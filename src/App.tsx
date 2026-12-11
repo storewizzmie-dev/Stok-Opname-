@@ -1073,7 +1073,7 @@ export default function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".xlsx,.xls"
+        accept=".xlsx,.xls,.csv"
         multiple
         className="hidden"
         onChange={(e) => {

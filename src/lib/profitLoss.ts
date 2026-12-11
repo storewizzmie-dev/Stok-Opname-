@@ -177,6 +177,36 @@ export function detectExcelReportType(
   buffer: ArrayBuffer
 ): 'pnl' | 'stock' | 'po' | 'unknown' {
   try {
+    // Fast-path for plain-text CSV files (avoids parsing 8MB+ CSV with SheetJS just to sniff A1)
+    const headBytes = new Uint8Array(buffer, 0, Math.min(512, buffer.byteLength));
+    const isZip =
+      headBytes.length >= 4 &&
+      headBytes[0] === 0x50 &&
+      headBytes[1] === 0x4b &&
+      headBytes[2] === 0x03 &&
+      headBytes[3] === 0x04;
+    const isOle =
+      headBytes.length >= 4 &&
+      headBytes[0] === 0xd0 &&
+      headBytes[1] === 0xcf &&
+      headBytes[2] === 0x11 &&
+      headBytes[3] === 0xe0;
+    if (!isZip && !isOle && headBytes.length > 0) {
+      const headText = new TextDecoder('utf-8')
+        .decode(headBytes)
+        .replace(/^\uFEFF/, '');
+      const firstLine = headText.split(/\r?\n/)[0] ?? '';
+      const firstCell = firstLine.split(/[;,]/)[0]?.replace(/^"|"$/g, '').trim() ?? '';
+      if (
+        firstCell.includes('Recapitulation') ||
+        firstCell.includes('Daily Sales') ||
+        firstCell.includes('Menu Material') ||
+        firstCell.includes('Material Usage')
+      ) {
+        return 'po';
+      }
+    }
+
     const wb = XLSX.read(buffer, { type: 'array' });
     if (!wb.SheetNames.length) return 'unknown';
     const ws = wb.Sheets[wb.SheetNames[0]];
@@ -185,7 +215,7 @@ export function detectExcelReportType(
       defval: null,
       raw: true,
     });
-    const a1 = cellText(rows[0]?.[0]);
+    const a1 = cellText(rows[0]?.[0]).replace(/^\uFEFF/, '');
     if (
       a1.includes('Recapitulation') ||
       a1.includes('Daily Sales') ||

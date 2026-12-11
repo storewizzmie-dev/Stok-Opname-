@@ -40,6 +40,7 @@ import {
   extractIncomingFromKedatangan,
   extractStockFromLatestOpname,
   formatKg1,
+  formatKgSmart,
   getDayOfWeekUtc,
   getPoItemDefinitions,
   inspectLatestWeekStatus,
@@ -240,12 +241,12 @@ export function PoBahanView({
 
   const handleFiles = useCallback(async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter((f) =>
-      /\.xlsx?$/i.test(f.name)
+      /\.(xlsx?|csv)$/i.test(f.name)
     );
     if (!files.length) {
       setInlineNotice({
         tone: 'warn',
-        text: 'Pilih file Excel (.xlsx) laporan POS terlebih dahulu.',
+        text: 'Pilih file Excel (.xlsx/.xls) atau CSV (.csv) laporan POS terlebih dahulu.',
       });
       return;
     }
@@ -314,12 +315,12 @@ export function PoBahanView({
 
   const handleWeeklyFiles = useCallback(async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter((f) =>
-      /\.xlsx?$/i.test(f.name)
+      /\.(xlsx?|csv)$/i.test(f.name)
     );
     if (!files.length) {
       setInlineNotice({
         tone: 'warn',
-        text: 'Pilih file Excel (.xlsx) Recap By Time dan Daily Sales Summary untuk 7 hari terbaru.',
+        text: 'Pilih file Excel (.xlsx/.xls) atau CSV (.csv) Recap By Time dan Daily Sales Summary untuk 7 hari terbaru.',
       });
       return;
     }
@@ -600,13 +601,13 @@ export function PoBahanView({
           <div>
             <div className="s3-eyebrow flex items-center gap-1.5">
               <Upload className="w-3.5 h-3.5" />
-              <span>1. Upload Laporan POS (.xlsx)</span>
+              <span>1. Upload Laporan POS (.xlsx / .csv)</span>
             </div>
             <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white mt-0.5">
               Kalkulator PO Bahan Harian
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Upload laporan Recap By Time, Daily Sales Summary, Menu Material Usage, dan Material Usage. Diproses di browser Anda dan disimpan otomatis.
+              Upload laporan Recap By Time, Daily Sales Summary, Menu Material Usage, dan Material Usage (format Excel .xlsx/.xls maupun .csv). Diproses di browser Anda dan disimpan otomatis.
             </p>
           </div>
           {(recapDates.length > 0 ||
@@ -652,7 +653,7 @@ export function PoBahanView({
         <input
           ref={fileInputRef}
           type="file"
-          accept=".xlsx,.xls"
+          accept=".xlsx,.xls,.csv"
           multiple
           className="hidden"
           onChange={(e) => {
@@ -663,7 +664,7 @@ export function PoBahanView({
         <input
           ref={weeklyFileInputRef}
           type="file"
-          accept=".xlsx,.xls"
+          accept=".xlsx,.xls,.csv"
           multiple
           className="hidden"
           onChange={(e) => {
@@ -926,6 +927,31 @@ export function PoBahanView({
             <div className="rounded-xl px-3.5 py-2.5 border border-rose-500 bg-rose-50 dark:bg-[#2D1633] text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{analytics.validation.message}</span>
+            </div>
+          )}
+
+          {analytics.recipeAnomalies.length > 0 && (
+            <div className="rounded-xl px-3.5 py-2.5 border border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A] text-xs font-semibold text-[#C2410C] dark:text-[#FF8A1E] flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <div className="space-y-1">
+                <div className="font-extrabold">
+                  Anomali resep POS terdeteksi (perbedaan takaran Dine-In vs TA):
+                </div>
+                <ul className="list-disc pl-4 space-y-0.5 font-medium">
+                  {analytics.recipeAnomalies.map((an) => (
+                    <li key={`${an.menu}-${an.product}`}>
+                      <b>{an.menu}</b> ({an.highCategory}): <b>{an.product}</b>{' '}
+                      tercatat <b>{Math.round(an.highKgPerPortion * 1000)} g/porsi</b>{' '}
+                      vs {an.lowCategory} <b>{Math.round(an.lowKgPerPortion * 1000)} g/porsi</b>{' '}
+                      ({an.ratioMultiple.toFixed(1)}× lipat
+                      {an.estimatedExcessKg > 0.05
+                        ? `, menaikkan angka laporan sekitar +${formatKg1(an.estimatedExcessKg)} kg`
+                        : ''}
+                      ). Periksa setting resep di sistem POS.
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </div>
           )}
         </div>
@@ -1778,16 +1804,20 @@ export function PoBahanView({
                           <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
                             {r.name}
                           </span>
-                          {fewSamples && (
+                          {r.usedFallbackSamples ? (
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
+                              estimasi hari lain ({r.sampleCount})
+                            </span>
+                          ) : fewSamples ? (
                             <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
                               hanya {r.sampleCount} sampel
                             </span>
-                          )}
+                          ) : null}
                         </div>
                         <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                           Tersedia hari ini{' '}
                           <b className="text-[#1D4ED8] dark:text-white">
-                            {formatKg1(r.totalAvailableTodayKg)} kg
+                            {formatKgSmart(r.totalAvailableTodayKg)} kg
                           </b>{' '}
                           · Sisa besok{' '}
                           <b
@@ -1797,9 +1827,9 @@ export function PoBahanView({
                                 : 'text-[#16A34A] dark:text-[#22C55E]'
                             }
                           >
-                            {formatKg1(r.initialRemainingKg)} kg
+                            {formatKgSmart(r.initialRemainingKg)} kg
                           </b>{' '}
-                          · Target <b>{formatKg1(r.targetNeedKg)} kg</b>
+                          · Target <b>{formatKgSmart(r.targetNeedKg)} kg</b>
                         </div>
                       </div>
 
@@ -1882,24 +1912,28 @@ export function PoBahanView({
                           <td className="px-3 py-2.5 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
                             <div className="flex flex-col gap-1">
                               <span>{r.name}</span>
-                              {fewSamples && (
+                              {r.usedFallbackSamples ? (
+                                <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
+                                  estimasi hari lain ({r.sampleCount})
+                                </span>
+                              ) : fewSamples ? (
                                 <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
                                   hanya {r.sampleCount} sampel
                                 </span>
-                              )}
+                              ) : null}
                             </div>
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {formatKg1(r.stockKg)}
+                            {formatKgSmart(r.stockKg)}
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {formatKg1(r.incomingKg)}
+                            {formatKgSmart(r.incomingKg)}
                           </td>
                           <td className="px-2.5 py-2.5 text-right font-extrabold text-[#1D4ED8] dark:text-[#FF3D8B] whitespace-nowrap">
-                            {formatKg1(r.totalAvailableTodayKg)}
+                            {formatKgSmart(r.totalAvailableTodayKg)}
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {formatKg1(r.usedBetweenKg)}
+                            {formatKgSmart(r.usedBetweenKg)}
                           </td>
                           <td
                             className={`px-2.5 py-2.5 text-right font-bold whitespace-nowrap ${
@@ -1908,10 +1942,10 @@ export function PoBahanView({
                                 : 'text-[#15803D] dark:text-[#22C55E]'
                             }`}
                           >
-                            {formatKg1(r.initialRemainingKg)}
+                            {formatKgSmart(r.initialRemainingKg)}
                           </td>
                           <td className="px-2.5 py-2.5 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                            {formatKg1(r.targetNeedKg)}
+                            {formatKgSmart(r.targetNeedKg)}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">
                             {r.poKg > 0 ? (
@@ -1928,7 +1962,7 @@ export function PoBahanView({
                             {r.enoughUntil}
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {formatKg1(r.lastUsageKg)} / {formatKg1(r.avg7UsageKg)}
+                            {formatKgSmart(r.lastUsageKg)} / {formatKgSmart(r.avg7UsageKg)}
                           </td>
                           <td className="px-3 py-2.5 text-left text-slate-600 dark:text-slate-300 leading-snug">
                             <div className="space-y-1.5">
@@ -1963,20 +1997,27 @@ export function PoBahanView({
                                   <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                                     Rata-rata berbobot:{' '}
                                     <b className="text-slate-900 dark:text-white">
-                                      {formatKg1(r.weightedBaseAvgKg)} kg
+                                      {formatKgSmart(r.weightedBaseAvgKg)} kg
                                     </b>{' '}
                                     → Prediksi:{' '}
                                     <b className="text-slate-900 dark:text-white">
-                                      {formatKg1(r.rawForecastTargetKg)} kg
+                                      {formatKgSmart(r.rawForecastTargetKg)} kg
                                     </b>{' '}
                                     → Target (+{calcResult.bufferPct}%):{' '}
                                     <b className="text-slate-900 dark:text-white">
-                                      {formatKg1(r.targetNeedKg)} kg
+                                      {formatKgSmart(r.targetNeedKg)} kg
                                     </b>
                                   </div>
                                 </div>
 
-                                {fewSamples && (
+                                {r.usedFallbackSamples ? (
+                                  <div className="text-[11px] font-bold text-[#C2410C] dark:text-[#FF8A1E] flex items-center gap-1.5">
+                                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                                    <span>
+                                      Belum ada histori hari {calcResult.targetDayName} sebelumnya — menggunakan rata-rata {r.sampleCount} hari terdekat yang tersedia.
+                                    </span>
+                                  </div>
+                                ) : fewSamples ? (
                                   <div className="text-[11px] font-bold text-[#C2410C] dark:text-[#FF8A1E] flex items-center gap-1.5">
                                     <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                                     <span>
@@ -1985,7 +2026,7 @@ export function PoBahanView({
                                       tersedia (kurang dari 4).
                                     </span>
                                   </div>
-                                )}
+                                ) : null}
 
                                 {r.samples.length === 0 ? (
                                   <div className="text-xs text-slate-500 dark:text-slate-300">
@@ -2019,7 +2060,7 @@ export function PoBahanView({
                                           </span>
                                         </div>
                                         <div className="text-sm font-black text-slate-900 dark:text-white mt-1">
-                                          {formatKg1(s.usageKg)} kg
+                                          {formatKgSmart(s.usageKg)} kg
                                         </div>
                                       </div>
                                     ))}
@@ -2271,7 +2312,7 @@ export function PoBahanView({
                         key={name}
                         className="px-2 py-2 text-right whitespace-nowrap"
                       >
-                        {formatKg1(row.usageByItem[name] || 0)}
+                        {formatKgSmart(row.usageByItem[name] || 0)}
                       </td>
                     ))}
                   </tr>
@@ -2293,7 +2334,7 @@ export function PoBahanView({
                       key={name}
                       className="px-2 py-2.5 text-right whitespace-nowrap"
                     >
-                      {formatKg1(weeklySummary.totalsByItem[name] || 0)}
+                      {formatKgSmart(weeklySummary.totalsByItem[name] || 0)}
                     </td>
                   ))}
                 </tr>
@@ -2313,7 +2354,7 @@ export function PoBahanView({
                       key={name}
                       className="px-2 py-2.5 text-right whitespace-nowrap"
                     >
-                      {formatKg1(weeklySummary.avgPerDayByItem[name] || 0)}
+                      {formatKgSmart(weeklySummary.avgPerDayByItem[name] || 0)}
                     </td>
                   ))}
                 </tr>
@@ -2347,7 +2388,7 @@ export function PoBahanView({
                       className="px-2 py-2.5 text-right whitespace-nowrap"
                     >
                       {weeklySummary.sameWeekdayRow
-                        ? formatKg1(
+                        ? formatKgSmart(
                             weeklySummary.sameWeekdayRow.usageByItem[name] || 0
                           )
                         : '-'}
@@ -2556,11 +2597,15 @@ export function PoBahanView({
                 <div className="font-extrabold text-[11px] uppercase tracking-wider text-[#1D4ED8] dark:text-[#FF3D8B]">
                   Sampel yang dipakai ({selectedMobileItem.sampleCount})
                 </div>
-                {selectedMobileItem.sampleCount < 4 && (
+                {selectedMobileItem.usedFallbackSamples ? (
+                  <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
+                    estimasi hari lain ({selectedMobileItem.sampleCount})
+                  </span>
+                ) : selectedMobileItem.sampleCount < 4 ? (
                   <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
                     hanya {selectedMobileItem.sampleCount} sampel
                   </span>
-                )}
+                ) : null}
               </div>
 
               {selectedMobileItem.samples.length === 0 ? (
@@ -2588,7 +2633,7 @@ export function PoBahanView({
                       </div>
                       <div className="flex items-center gap-2 tabular-nums">
                         <span className="font-black text-slate-900 dark:text-white">
-                          {formatKg1(s.usageKg)} kg
+                          {formatKgSmart(s.usageKg)} kg
                         </span>
                         <span
                           className={`px-1.5 py-0.5 rounded text-[10px] font-black ${
@@ -2605,7 +2650,7 @@ export function PoBahanView({
                   <div className="text-[11px] text-slate-600 dark:text-slate-300 pt-1">
                     Rata-rata berbobot:{' '}
                     <b className="text-slate-900 dark:text-white">
-                      {formatKg1(selectedMobileItem.weightedBaseAvgKg)} kg
+                      {formatKgSmart(selectedMobileItem.weightedBaseAvgKg)} kg
                     </b>
                   </div>
                 </div>
@@ -2615,21 +2660,21 @@ export function PoBahanView({
             <dl className="s3-fields">
               <div className="s3-field">
                 <dt>Stok sisa kemarin</dt>
-                <dd>{formatKg1(selectedMobileItem.stockKg)} kg</dd>
+                <dd>{formatKgSmart(selectedMobileItem.stockKg)} kg</dd>
               </div>
               <div className="s3-field">
                 <dt>Kiriman hari ini</dt>
-                <dd>{formatKg1(selectedMobileItem.incomingKg)} kg</dd>
+                <dd>{formatKgSmart(selectedMobileItem.incomingKg)} kg</dd>
               </div>
               <div className="s3-field">
                 <dt>Total tersedia hari ini</dt>
                 <dd className="text-[#1D4ED8] dark:text-[#FF3D8B] font-extrabold">
-                  {formatKg1(selectedMobileItem.totalAvailableTodayKg)} kg
+                  {formatKgSmart(selectedMobileItem.totalAvailableTodayKg)} kg
                 </dd>
               </div>
               <div className="s3-field">
                 <dt>Perkiraan terpakai hari ini</dt>
-                <dd>{formatKg1(selectedMobileItem.usedBetweenKg)} kg</dd>
+                <dd>{formatKgSmart(selectedMobileItem.usedBetweenKg)} kg</dd>
               </div>
               <div className="s3-field">
                 <dt>Perkiraan sisa besok</dt>
@@ -2640,20 +2685,20 @@ export function PoBahanView({
                       : 'text-[#15803D] dark:text-[#22C55E] font-bold'
                   }
                 >
-                  {formatKg1(selectedMobileItem.initialRemainingKg)} kg
+                  {formatKgSmart(selectedMobileItem.initialRemainingKg)} kg
                 </dd>
               </div>
               <div className="s3-field">
                 <dt>Target kebutuhan besok</dt>
-                <dd>{formatKg1(selectedMobileItem.targetNeedKg)} kg</dd>
+                <dd>{formatKgSmart(selectedMobileItem.targetNeedKg)} kg</dd>
               </div>
               <div className="s3-field">
                 <dt>Pemakaian data terakhir</dt>
-                <dd>{formatKg1(selectedMobileItem.lastUsageKg)} kg</dd>
+                <dd>{formatKgSmart(selectedMobileItem.lastUsageKg)} kg</dd>
               </div>
               <div className="s3-field">
                 <dt>Rata-rata pakai / hari (7h)</dt>
-                <dd>{formatKg1(selectedMobileItem.avg7UsageKg)} kg</dd>
+                <dd>{formatKgSmart(selectedMobileItem.avg7UsageKg)} kg</dd>
               </div>
             </dl>
           </div>
