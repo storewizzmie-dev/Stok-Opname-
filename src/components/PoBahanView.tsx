@@ -71,6 +71,7 @@ interface PoBahanViewProps {
   stockData: StockDataset;
   kedatanganItems: KedatanganItem[];
   externalSyncTick?: number;
+  onStoreUpdated?: () => void;
 }
 
 const MONTHS_SHORT_ID = [
@@ -155,6 +156,7 @@ export function PoBahanView({
   stockData,
   kedatanganItems,
   externalSyncTick = 0,
+  onStoreUpdated,
 }: PoBahanViewProps) {
   const [store, setStore] = useState<PoStoreData>(() => loadPoStoreFromStorage());
   const [settings, setSettings] = useState<PoSettings>(() =>
@@ -314,6 +316,7 @@ export function PoBahanView({
         workingStore = mergeIngestResult(workingStore, res);
         savePoStoreToStorage(workingStore);
         setStore(workingStore);
+        onStoreUpdated?.();
 
         setUploadStatuses((prev) =>
           prev.map((s) =>
@@ -336,7 +339,7 @@ export function PoBahanView({
     }
 
     setIsParsingBatch(false);
-  }, []);
+  }, [onStoreUpdated]);
 
   const handleWeeklyFiles = useCallback(async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter((f) =>
@@ -390,6 +393,7 @@ export function PoBahanView({
         workingStore = mergeIngestResult(workingStore, res);
         savePoStoreToStorage(workingStore);
         setStore(workingStore);
+        onStoreUpdated?.();
 
         if (res.kind === 'recap' && res.recap) {
           const ds = Object.keys(res.recap).sort();
@@ -445,7 +449,7 @@ export function PoBahanView({
     }
 
     setIsWeeklyParsing(false);
-  }, []);
+  }, [onStoreUpdated]);
 
   const handleCalculate = () => {
     if (!usageDatesDesc.length) {
@@ -545,7 +549,15 @@ export function PoBahanView({
 
   const handleResetAllData = () => {
     clearAllPoDataStorage();
-    setStore({ recap: {}, daily: {}, recipe: null, usage: null });
+    setStore({
+      recap: {},
+      daily: {},
+      recipe: null,
+      usage: null,
+      allRecipe: null,
+      allProductMeta: null,
+    });
+    onStoreUpdated?.();
     setSettings((prev) => ({ ...prev, lastWeeklyUpload: null }));
     setUploadStatuses([]);
     setWeeklyUploadStatuses([]);

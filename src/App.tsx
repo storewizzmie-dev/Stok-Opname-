@@ -86,6 +86,7 @@ import {
   saveKedatanganData,
 } from './components/KedatanganView';
 import { PoBahanView } from './components/PoBahanView';
+import { PemakaianBahanView } from './components/PemakaianBahanView';
 import {
   loadPoStoreFromStorage,
   mergeIngestResult,
@@ -143,6 +144,7 @@ type MenuTab =
   | 'labarugi'
   | 'kedatangan'
   | 'po'
+  | 'pemakaian'
   | 'pengaturan';
 type DailyFilter = 'all' | 'diff' | 'neg' | 'pos' | 'pas';
 type ProductFilter = 'all' | 'neg' | 'pos' | 'pas';
@@ -1006,6 +1008,12 @@ export default function App() {
       icon: <ShoppingCart className="w-5 h-5 md:w-4 md:h-4" />,
     },
     {
+      id: 'pemakaian',
+      label: 'Pemakaian Bahan',
+      mobileLabel: 'Pakai',
+      icon: <Layers className="w-5 h-5 md:w-4 md:h-4" />,
+    },
+    {
       id: 'pengaturan',
       label: 'Pengaturan',
       mobileLabel: 'Atur',
@@ -1030,13 +1038,14 @@ export default function App() {
       'labarugi',
       'kedatangan',
       'po',
+      'pemakaian',
       'pengaturan',
     ];
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= 7 && !e.metaKey && !e.ctrlKey) {
+      if (n >= 1 && n <= order.length && !e.metaKey && !e.ctrlKey) {
         const targetTab = order[n - 1];
         setActiveKeperluanPageId(null);
         setActiveBerandaKpiPage(null);
@@ -1098,6 +1107,7 @@ export default function App() {
                   labarugi: 'Laba & Rugi',
                   kedatangan: 'Info Barang Kedatangan',
                   po: 'Kalkulator PO Bahan',
+                  pemakaian: 'Pemakaian Bahan Harian',
                   pengaturan: 'Data & Pengaturan',
                 } as Record<string, string>)[activeTab]}
               </h1>
@@ -3378,6 +3388,16 @@ export default function App() {
             stockData={data}
             kedatanganItems={kedatanganItems}
             externalSyncTick={poSyncTick}
+            onStoreUpdated={() => setPoSyncTick((t) => t + 1)}
+          />
+        )}
+
+        {/* PAGE: PEMAKAIAN BAHAN (Riwayat Harian Bahan Non-PO) */}
+        {activeTab === 'pemakaian' && (
+          <PemakaianBahanView
+            externalSyncTick={poSyncTick}
+            onGoToPo={() => setActiveTab('po')}
+            onPoDataUpdated={() => setPoSyncTick((t) => t + 1)}
           />
         )}
         </motion.div>

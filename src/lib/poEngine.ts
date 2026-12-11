@@ -79,11 +79,71 @@ export interface PoItemDefinition {
   isDerivedFromSambal: boolean;
 }
 
+export interface PoProductMeta {
+  name: string;
+  category: string;
+  unit: string;
+  code: string;
+}
+
+export type OtherMaterialGroupId =
+  | 'packaging'
+  | 'dry'
+  | 'wip'
+  | 'meat_dbl'
+  | 'other';
+
+export interface PoOtherMaterialMenuContributor {
+  menuKey: string;
+  menuName: string;
+  menuCategory: string;
+  totalMenuQty: number;
+  totalMaterialQty: number;
+  qtyPerPortion: number;
+}
+
+export interface PoOtherMaterialDailyEntry {
+  date: string;
+  dayName: string;
+  qty: number;
+}
+
+export interface PoOtherMaterialSummary {
+  name: string;
+  category: string;
+  groupId: OtherMaterialGroupId;
+  unit: string;
+  code: string;
+  usageByDate: Record<string, number>;
+  dailyEntries: PoOtherMaterialDailyEntry[];
+  totalQty: number;
+  avgPeriodQty: number;
+  avg7Qty: number;
+  lastDate: string;
+  lastQty: number;
+  maxDay: { date: string; qty: number } | null;
+  minDay: { date: string; qty: number } | null;
+  topMenus: PoOtherMaterialMenuContributor[];
+}
+
+export interface PoOtherMaterialAnalytics {
+  allDates: string[];
+  rangeDates: string[];
+  latest7Dates: string[];
+  items: PoOtherMaterialSummary[];
+  hasRecap: boolean;
+  hasAllRecipe: boolean;
+  totalAllProductsCount: number;
+  excludedPoCount: number;
+}
+
 export interface PoStoreData {
   recap: PoRecapData;
   daily: PoDailySalesData;
   recipe: PoRecipeData | null;
   usage: PoMaterialUsageReport | null;
+  allRecipe?: PoRecipeData | null;
+  allProductMeta?: Record<string, PoProductMeta> | null;
 }
 
 export interface PoFileIngestResult {
@@ -93,6 +153,8 @@ export interface PoFileIngestResult {
   recap?: PoRecapData;
   daily?: PoDailySalesData;
   recipe?: PoRecipeData;
+  allRecipe?: PoRecipeData;
+  allProductMeta?: Record<string, PoProductMeta>;
   usage?: PoMaterialUsageReport;
   rowCount: number;
 }
@@ -232,6 +294,8 @@ export const PO_STORAGE_KEYS = {
   recipe: 'po_recipe',
   usage: 'po_usage',
   settings: 'po_settings',
+  allRecipe: 'po_all_recipe',
+  allProductMeta: 'po_all_meta',
 } as const;
 
 export function toIsoDate(d: Date): string {
@@ -609,6 +673,8 @@ export function parsePoExcelBuffer(
     if (h < 0) throw new Error('Header "Product" & "Product Code" tidak ditemukan.');
     const H = R[h].map((x) => cleanCellStr(x));
     const cProd = H.indexOf('Product');
+    const cProdCode = H.indexOf('Product Code');
+    const cProdCat = H.indexOf('Category');
     const cUnit = H.indexOf('Unit');
     const cMenu = H.indexOf('Menu');
     const cCat = H.indexOf('Menu Category');
@@ -616,18 +682,41 @@ export function parsePoExcelBuffer(
     const cQty = H.indexOf('Qty');
 
     const acc: Record<string, Record<string, { q: number; m: number }>> = {};
+    const allAcc: Record<string, Record<string, { q: number; m: number }>> = {};
+    const allProductMeta: Record<string, PoProductMeta> = {};
     let matchedRows = 0;
+    let totalRows = 0;
     for (let i = h + 1; i < R.length; i++) {
       const r = R[i];
       if (!r) continue;
       const p = cleanCellStr(r[cProd]);
+      const menuName = cleanCellStr(r[cMenu]);
+      if (!p || !menuName) continue;
+      const k = `${menuName}|${cleanCellStr(r[cCat])}`;
+      const rawQty = Number(r[cQty]) || 0;
+      const menuQty = Number(r[cMenuQty]) || 0;
+      if (menuQty <= 0) continue;
+
+      if (!allProductMeta[p]) {
+        allProductMeta[p] = {
+          name: p,
+          category: cProdCat >= 0 ? cleanCellStr(r[cProdCat]) || 'Lainnya' : 'Lainnya',
+          unit: cUnit >= 0 ? cleanCellStr(r[cUnit]) || 'Unit' : 'Unit',
+          code: cProdCode >= 0 ? cleanCellStr(r[cProdCode]) : '',
+        };
+      }
+      if (!allAcc[k]) allAcc[k] = {};
+      if (!allAcc[k][p]) allAcc[k][p] = { q: 0, m: 0 };
+      allAcc[k][p].q += rawQty;
+      allAcc[k][p].m += menuQty;
+      totalRows++;
+
       if (!trackedSet.has(p)) continue;
-      const k = `${cleanCellStr(r[cMenu])}|${cleanCellStr(r[cCat])}`;
       if (!acc[k]) acc[k] = {};
       if (!acc[k][p]) acc[k][p] = { q: 0, m: 0 };
       const unitMult = cUnit >= 0 ? normalizeUnitToKgMultiplier(r[cUnit]) : 1;
-      acc[k][p].q += (Number(r[cQty]) || 0) * unitMult;
-      acc[k][p].m += Number(r[cMenuQty]) || 0;
+      acc[k][p].q += rawQty * unitMult;
+      acc[k][p].m += menuQty;
       matchedRows++;
     }
 
@@ -641,13 +730,25 @@ export function parsePoExcelBuffer(
       }
     }
 
+    const allRecipe: PoRecipeData = {};
+    for (const k of Object.keys(allAcc)) {
+      allRecipe[k] = {};
+      for (const p of Object.keys(allAcc[k])) {
+        if (allAcc[k][p].m > 0) {
+          allRecipe[k][p] = Number((allAcc[k][p].q / allAcc[k][p].m).toFixed(6));
+        }
+      }
+    }
+
     onProgress?.(100, 'Selesai');
     return {
       kind: 'menu_material',
       fileName,
       recipe,
-      rowCount: matchedRows,
-      summary: `Resep per menu (${Object.keys(acc).length} menu)`,
+      allRecipe,
+      allProductMeta,
+      rowCount: totalRows || matchedRows,
+      summary: `Resep per menu (${Object.keys(allAcc).length} menu, ${Object.keys(allProductMeta).length} bahan)`,
     };
   }
 
@@ -764,6 +865,18 @@ export function mergeIngestResult(
         ...(prev.recipe ?? {}),
         ...result.recipe,
       },
+      allRecipe: result.allRecipe
+        ? {
+            ...(prev.allRecipe ?? {}),
+            ...result.allRecipe,
+          }
+        : prev.allRecipe ?? null,
+      allProductMeta: result.allProductMeta
+        ? {
+            ...(prev.allProductMeta ?? {}),
+            ...result.allProductMeta,
+          }
+        : prev.allProductMeta ?? null,
     };
   } else if (result.kind === 'material_usage' && result.usage) {
     next = {
@@ -1520,6 +1633,11 @@ export function loadPoStoreFromStorage(): PoStoreData {
     daily: readJson<PoDailySalesData>(PO_STORAGE_KEYS.daily, {}),
     recipe: readJson<PoRecipeData | null>(PO_STORAGE_KEYS.recipe, null),
     usage: readJson<PoMaterialUsageReport | null>(PO_STORAGE_KEYS.usage, null),
+    allRecipe: readJson<PoRecipeData | null>(PO_STORAGE_KEYS.allRecipe, null),
+    allProductMeta: readJson<Record<string, PoProductMeta> | null>(
+      PO_STORAGE_KEYS.allProductMeta,
+      null
+    ),
   };
 }
 
@@ -1536,6 +1654,22 @@ export function savePoStoreToStorage(store: PoStoreData): void {
       localStorage.setItem(PO_STORAGE_KEYS.usage, JSON.stringify(store.usage));
     } else {
       localStorage.removeItem(PO_STORAGE_KEYS.usage);
+    }
+    if (store.allRecipe) {
+      localStorage.setItem(
+        PO_STORAGE_KEYS.allRecipe,
+        JSON.stringify(store.allRecipe)
+      );
+    } else {
+      localStorage.removeItem(PO_STORAGE_KEYS.allRecipe);
+    }
+    if (store.allProductMeta) {
+      localStorage.setItem(
+        PO_STORAGE_KEYS.allProductMeta,
+        JSON.stringify(store.allProductMeta)
+      );
+    } else {
+      localStorage.removeItem(PO_STORAGE_KEYS.allProductMeta);
     }
   } catch {
     // Ignore storage quota errors gracefully
@@ -1600,6 +1734,8 @@ export function clearAllPoDataStorage(): void {
     localStorage.removeItem(PO_STORAGE_KEYS.daily);
     localStorage.removeItem(PO_STORAGE_KEYS.recipe);
     localStorage.removeItem(PO_STORAGE_KEYS.usage);
+    localStorage.removeItem(PO_STORAGE_KEYS.allRecipe);
+    localStorage.removeItem(PO_STORAGE_KEYS.allProductMeta);
   } catch {
     // Ignore storage errors
   }
@@ -1720,5 +1856,350 @@ export function extractIncomingFromKedatangan(
     matched,
     count: Object.keys(matched).length,
     datesCovered: Array.from(datesSet).sort(),
+  };
+}
+
+const PO_EXCLUDED_SET = new Set<string>(
+  [
+    ...TRACKED_PRODUCTS,
+    'Bawang Merah',
+    'Sereh',
+    'Jeruk Limau',
+    'Daun Jeruk',
+  ].map((s) => s.toLowerCase())
+);
+
+export function isExcludedPoProduct(productName: string): boolean {
+  return PO_EXCLUDED_SET.has(String(productName ?? '').trim().toLowerCase());
+}
+
+export const OTHER_MATERIAL_GROUP_LABELS: Record<OtherMaterialGroupId, string> = {
+  packaging: 'Kemasan & Amenities',
+  dry: 'Dry Store',
+  wip: 'WIP',
+  meat_dbl: 'Meat & DBL',
+  other: 'Lainnya',
+};
+
+export function classifyOtherMaterialGroup(
+  name: string,
+  category: string
+): OtherMaterialGroupId {
+  const catLower = String(category ?? '').trim().toLowerCase();
+  const nameLower = String(name ?? '').trim().toLowerCase();
+  if (
+    catLower === 'amenities' ||
+    /\b(bungkus|cup|kertas|dolley|sendok|plastik|sedotan|straw|lid|cone|wrapper|box|mika|kresek|kantong|tutup|seal|sumpit|garpu|tissue|tisu|keychain)\b/i.test(
+      nameLower
+    )
+  ) {
+    return 'packaging';
+  }
+  if (catLower === 'wip' || nameLower.startsWith('wip -')) {
+    return 'wip';
+  }
+  if (catLower === 'meat' || catLower === 'dbl' || nameLower.startsWith('dbl -')) {
+    return 'meat_dbl';
+  }
+  if (catLower === 'dry store') {
+    return 'dry';
+  }
+  return 'other';
+}
+
+const MONTHS_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+] as const;
+
+export function formatShortDayDateId(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+  if (!m) return isoDate || '-';
+  const monthIdx = Number(m[2]) - 1;
+  const dayNum = Number(m[3]);
+  const dayName = DAYS_ID[getDayOfWeekUtc(isoDate)] ?? '';
+  const monthLabel = MONTHS_SHORT_ID[monthIdx] ?? m[2];
+  return `${dayName}, ${dayNum} ${monthLabel}`;
+}
+
+export function formatCompactDayDateId(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+  if (!m) return isoDate || '-';
+  const monthIdx = Number(m[2]) - 1;
+  const dayNum = Number(m[3]);
+  const dayShort = (DAYS_ID[getDayOfWeekUtc(isoDate)] ?? '').slice(0, 3);
+  const monthLabel = MONTHS_SHORT_ID[monthIdx] ?? m[2];
+  return `${dayShort}, ${dayNum} ${monthLabel}`;
+}
+
+/**
+ * Format a quantity cleanly in its native POS unit (Pcs, KG, GR, L, Pack, PORSI, etc.)
+ */
+export function formatNativeUnitQty(qty: number, unit: string): string {
+  if (!Number.isFinite(qty) || Math.abs(qty) < 1e-9) return '0';
+  const u = String(unit ?? '').trim().toLowerCase();
+  const abs = Math.abs(qty);
+  const isNearInt = Math.abs(qty - Math.round(qty)) < 0.005;
+  const isDiscrete =
+    u === 'pcs' ||
+    u === 'btl' ||
+    u === 'botol' ||
+    u === 'porsi' ||
+    u.startsWith('porsi ') ||
+    u === 'cup' ||
+    u === 'buah' ||
+    u === 'biji' ||
+    u === 'lembar';
+
+  if (isDiscrete && isNearInt) {
+    return Math.round(qty).toLocaleString('id-ID');
+  }
+  if (abs >= 100 && isNearInt) {
+    return Math.round(qty).toLocaleString('id-ID');
+  }
+  let maxFrac = 2;
+  if (isDiscrete) maxFrac = 1;
+  else if (u === 'gr' || u === 'g' || u === 'ml') maxFrac = abs >= 10 ? 0 : 1;
+  else if (abs >= 100) maxFrac = 1;
+  else if (abs < 0.1) maxFrac = 3;
+
+  return qty.toLocaleString('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: maxFrac,
+  });
+}
+
+/**
+ * Compute daily usage and averages for ALL POS materials outside the 12 PO Bahan items
+ * using the shared Recap By Time + full Menu Material Usage recipe store.
+ */
+export function prepareOtherMaterialsAnalytics(
+  store: PoStoreData,
+  rangeDays: 7 | 14 | 'all' = 'all'
+): PoOtherMaterialAnalytics {
+  const allDates = Object.keys(store.recap).sort();
+  const hasRecap = allDates.length > 0;
+  const allRecipe = store.allRecipe ?? null;
+  const allMeta = store.allProductMeta ?? null;
+  const hasAllRecipe = Boolean(
+    allRecipe && Object.keys(allRecipe).length > 0
+  );
+
+  if (!hasRecap || !hasAllRecipe || !allRecipe) {
+    return {
+      allDates,
+      rangeDates: [],
+      latest7Dates: allDates.slice(-7),
+      items: [],
+      hasRecap,
+      hasAllRecipe,
+      totalAllProductsCount: allMeta ? Object.keys(allMeta).length : 0,
+      excludedPoCount: 0,
+    };
+  }
+
+  const latest7Dates = allDates.slice(-7);
+  const rangeDates =
+    rangeDays === 'all' ? allDates : allDates.slice(-rangeDays);
+  const rangeDateSet = new Set(rangeDates);
+  const latest7Set = new Set(latest7Dates);
+
+  // Build TA-aware fallback index so promo menus match their base menu WITHOUT
+  // crossing Dine-In <-> Take-Away boundaries (which would distort packaging counts).
+  const baseDineInByMenu: Record<string, Record<string, number>> = {};
+  const baseTaByMenu: Record<string, Record<string, number>> = {};
+  for (const [k, rec] of Object.entries(allRecipe)) {
+    const sepIdx = k.lastIndexOf('|');
+    const menuName = sepIdx >= 0 ? k.slice(0, sepIdx) : k;
+    const catName = sepIdx >= 0 ? k.slice(sepIdx + 1) : '';
+    const isTa = /\bTA$/i.test(catName);
+    if (isTa) {
+      if (!baseTaByMenu[menuName]) baseTaByMenu[menuName] = rec;
+    } else {
+      if (!baseDineInByMenu[menuName]) baseDineInByMenu[menuName] = rec;
+    }
+  }
+
+  const lookupAllRecipe = (k: string): Record<string, number> | null => {
+    if (allRecipe[k]) return allRecipe[k];
+    const sepIdx = k.lastIndexOf('|');
+    const menuName = sepIdx >= 0 ? k.slice(0, sepIdx) : k;
+    const catName = sepIdx >= 0 ? k.slice(sepIdx + 1) : '';
+    const isTa = /\bTA$/i.test(catName);
+    const samePostureMap = isTa ? baseTaByMenu : baseDineInByMenu;
+
+    const cleaned = menuName
+      .replace(/^\(Menu Murah\)\s*/i, '')
+      .replace(/^\[FREE\]\s*/i, '')
+      .trim();
+    if (cleaned && cleaned !== menuName) {
+      if (samePostureMap[cleaned]) return samePostureMap[cleaned];
+      if (samePostureMap[`Mie ${cleaned}`]) return samePostureMap[`Mie ${cleaned}`];
+    }
+    return null;
+  };
+
+  // Discover all product names present in recipes or metadata
+  const productSet = new Set<string>();
+  if (allMeta) {
+    for (const p of Object.keys(allMeta)) productSet.add(p);
+  }
+  for (const rec of Object.values(allRecipe)) {
+    for (const p of Object.keys(rec)) productSet.add(p);
+  }
+
+  let excludedPoCount = 0;
+  const nonPoProducts = new Set<string>();
+  for (const p of productSet) {
+    if (isExcludedPoProduct(p)) {
+      excludedPoCount++;
+    } else {
+      nonPoProducts.add(p);
+    }
+  }
+
+  // Accumulate per-date usage (for allDates needed by range + latest7) and per-menu contributions (for rangeDates)
+  const usageByProdDate: Record<string, Record<string, number>> = {};
+  const contribByProd: Record<
+    string,
+    Record<
+      string,
+      {
+        menuName: string;
+        menuCategory: string;
+        totalMenuQty: number;
+        totalMaterialQty: number;
+        qtyPerPortion: number;
+      }
+    >
+  > = {};
+
+  for (const d of allDates) {
+    const inRange = rangeDateSet.has(d);
+    const inLatest7 = latest7Set.has(d);
+    if (!inRange && !inLatest7) continue;
+
+    const daySales = store.recap[d];
+    for (const [k, menuQty] of Object.entries(daySales)) {
+      if (!menuQty) continue;
+      const rec = lookupAllRecipe(k);
+      if (!rec) continue;
+      const sepIdx = k.lastIndexOf('|');
+      const menuName = sepIdx >= 0 ? k.slice(0, sepIdx) : k;
+      const menuCategory = sepIdx >= 0 ? k.slice(sepIdx + 1) : '';
+
+      for (const [p, perPortion] of Object.entries(rec)) {
+        if (!nonPoProducts.has(p) || !perPortion) continue;
+        const used = menuQty * perPortion;
+        if (!usageByProdDate[p]) usageByProdDate[p] = {};
+        usageByProdDate[p][d] = (usageByProdDate[p][d] || 0) + used;
+
+        if (inRange) {
+          if (!contribByProd[p]) contribByProd[p] = {};
+          if (!contribByProd[p][k]) {
+            contribByProd[p][k] = {
+              menuName,
+              menuCategory,
+              totalMenuQty: 0,
+              totalMaterialQty: 0,
+              qtyPerPortion: perPortion,
+            };
+          }
+          contribByProd[p][k].totalMenuQty += menuQty;
+          contribByProd[p][k].totalMaterialQty += used;
+        }
+      }
+    }
+  }
+
+  const lastDate = allDates[allDates.length - 1];
+  const items: PoOtherMaterialSummary[] = [];
+
+  for (const p of nonPoProducts) {
+    const meta = allMeta?.[p];
+    const category = meta?.category || 'Lainnya';
+    const unit = meta?.unit || 'Unit';
+    const code = meta?.code || '';
+    const byDate = usageByProdDate[p] ?? {};
+
+    let totalQty = 0;
+    let maxDay: { date: string; qty: number } | null = null;
+    let minDay: { date: string; qty: number } | null = null;
+    const dailyEntries: PoOtherMaterialDailyEntry[] = [];
+
+    for (const d of rangeDates) {
+      const q = byDate[d] || 0;
+      totalQty += q;
+      dailyEntries.push({
+        date: d,
+        dayName: DAYS_ID[getDayOfWeekUtc(d)],
+        qty: q,
+      });
+      if (!maxDay || q > maxDay.qty) maxDay = { date: d, qty: q };
+      if (!minDay || q < minDay.qty) minDay = { date: d, qty: q };
+    }
+
+    let sum7 = 0;
+    for (const d of latest7Dates) {
+      sum7 += byDate[d] || 0;
+    }
+
+    // Only include products that had usage in the uploaded period or latest 7 days
+    if (totalQty <= 0 && sum7 <= 0) continue;
+
+    const avgPeriodQty = rangeDates.length > 0 ? totalQty / rangeDates.length : 0;
+    const avg7Qty = latest7Dates.length > 0 ? sum7 / latest7Dates.length : 0;
+    const lastQty = byDate[lastDate] || 0;
+
+    const contribs = Object.entries(contribByProd[p] ?? {})
+      .map(([menuKey, c]) => ({
+        menuKey,
+        menuName: c.menuName,
+        menuCategory: c.menuCategory,
+        totalMenuQty: c.totalMenuQty,
+        totalMaterialQty: c.totalMaterialQty,
+        qtyPerPortion: c.qtyPerPortion,
+      }))
+      .sort((a, b) => b.totalMaterialQty - a.totalMaterialQty)
+      .slice(0, 6);
+
+    items.push({
+      name: p,
+      category,
+      groupId: classifyOtherMaterialGroup(p, category),
+      unit,
+      code,
+      usageByDate: byDate,
+      dailyEntries,
+      totalQty,
+      avgPeriodQty,
+      avg7Qty,
+      lastDate,
+      lastQty,
+      maxDay,
+      minDay,
+      topMenus: contribs,
+    });
+  }
+
+  return {
+    allDates,
+    rangeDates,
+    latest7Dates,
+    items,
+    hasRecap,
+    hasAllRecipe,
+    totalAllProductsCount: productSet.size,
+    excludedPoCount,
   };
 }
