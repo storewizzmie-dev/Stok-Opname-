@@ -73,6 +73,31 @@ interface PoBahanViewProps {
   externalSyncTick?: number;
 }
 
+const MONTHS_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+] as const;
+
+function formatShortDayDateId(isoDate: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+  if (!m) return isoDate || '-';
+  const monthIdx = Number(m[2]) - 1;
+  const dayNum = Number(m[3]);
+  const dayName = DAYS_ID[getDayOfWeekUtc(isoDate)] ?? '';
+  const monthLabel = MONTHS_SHORT_ID[monthIdx] ?? m[2];
+  return `${dayName}, ${dayNum} ${monthLabel}`;
+}
+
 function parseExcelInWorker(
   file: File,
   onProgress: (pct: number, stage: string) => void
@@ -433,7 +458,7 @@ export function PoBahanView({
     if (!settings.stockDate || !settings.targetDate) {
       setInlineNotice({
         tone: 'warn',
-        text: 'Lengkapi tanggal stok dihitung dan tanggal pakai terlebih dahulu.',
+        text: 'Lengkapi tanggal sisa stok kemarin dan tanggal PO untuk besok terlebih dahulu.',
       });
       return;
     }
@@ -1213,15 +1238,15 @@ export function PoBahanView({
                         : 'text-slate-600 dark:text-slate-300'
                     }
                   >
-                    Jarak ke Tanggal Pakai
+                    Jarak ke Tanggal PO
                   </span>
                 </div>
                 <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white mt-1">
                   {weeklyStatus.daysUntilTarget === null
-                    ? 'Pilih tanggal pakai'
+                    ? 'Pilih tanggal PO untuk besok'
                     : weeklyStatus.daysUntilTarget >= 0
                     ? `Selisih ${weeklyStatus.daysUntilTarget} hari`
-                    : `${Math.abs(weeklyStatus.daysUntilTarget)} hari setelah tanggal pakai`}
+                    : `${Math.abs(weeklyStatus.daysUntilTarget)} hari setelah tanggal PO`}
                 </div>
                 <div
                   className={`text-[11px] font-semibold mt-0.5 ${
@@ -1232,7 +1257,7 @@ export function PoBahanView({
                 >
                   {weeklyStatus.isStale
                     ? 'Data sudah lama, upload minggu terbaru.'
-                    : `Ke tanggal pakai ${settings.targetDate || '-'}.`}
+                    : `Untuk PO besok ${settings.targetDate || '-'}.`}
                 </div>
               </div>
             </div>
@@ -1292,7 +1317,7 @@ export function PoBahanView({
         >
           <label className="block space-y-1">
             <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              Stok dihitung (setelah tutup)
+              Tanggal sisa stok kemarin
             </span>
             <input
               type="date"
@@ -1302,11 +1327,14 @@ export function PoBahanView({
               }
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
+            <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+              Sisa tutup toko kemarin (H-1)
+            </span>
           </label>
 
           <label className="block space-y-1">
             <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              Tanggal pakai yang dipesan
+              Tanggal PO untuk besok
             </span>
             <input
               type="date"
@@ -1316,6 +1344,9 @@ export function PoBahanView({
               }
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
+            <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+              Hari pemakaian bahan yang dipesan (H+1)
+            </span>
           </label>
 
           <label className="block space-y-1">
@@ -1894,7 +1925,10 @@ export function PoBahanView({
                       Cukup sampai
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Data terakhir / rata-rata 7h
+                      <div>Terakhir ({formatShortDayDateId(calcResult.lastDate)}) / rata-rata 7h</div>
+                      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                        Info pembanding
+                      </div>
                     </th>
                     <th className="text-left px-3 py-2.5 font-extrabold min-w-[240px]">
                       Alasan &amp; Sampel
@@ -2099,7 +2133,8 @@ export function PoBahanView({
                     .{' '}
                   </>
                 )}
-                Data terakhir = pemakaian tanggal <b>{calcResult.lastDate}</b>.
+                Info pembanding terakhir = pemakaian{' '}
+                <b>{formatShortDayDateId(calcResult.lastDate)}</b> ({calcResult.lastDate}).
               </div>
             </div>
           </MotionSection>
@@ -2692,15 +2727,25 @@ export function PoBahanView({
                 <dt>Target kebutuhan besok</dt>
                 <dd>{formatKgSmart(selectedMobileItem.targetNeedKg)} kg</dd>
               </div>
-              <div className="s3-field">
-                <dt>Pemakaian data terakhir</dt>
-                <dd>{formatKgSmart(selectedMobileItem.lastUsageKg)} kg</dd>
-              </div>
-              <div className="s3-field">
-                <dt>Rata-rata pakai / hari (7h)</dt>
-                <dd>{formatKgSmart(selectedMobileItem.avg7UsageKg)} kg</dd>
-              </div>
             </dl>
+
+            <div className="space-y-1.5 pt-1">
+              <div className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                Info Pembanding
+              </div>
+              <dl className="s3-fields">
+                <div className="s3-field">
+                  <dt>
+                    Pemakaian terakhir ({formatShortDayDateId(selectedMobileItem.lastDate)})
+                  </dt>
+                  <dd>{formatKgSmart(selectedMobileItem.lastUsageKg)} kg</dd>
+                </div>
+                <div className="s3-field">
+                  <dt>Rata-rata pakai / hari (7h)</dt>
+                  <dd>{formatKgSmart(selectedMobileItem.avg7UsageKg)} kg</dd>
+                </div>
+              </dl>
+            </div>
           </div>
         )}
       </Sheet>
