@@ -2692,60 +2692,90 @@ export function PoBahanView({
               )}
             </div>
 
-            <dl className="s3-fields">
-              <div className="s3-field">
-                <dt>Stok sisa kemarin</dt>
-                <dd>{formatKgSmart(selectedMobileItem.stockKg)} kg</dd>
-              </div>
-              <div className="s3-field">
-                <dt>Kiriman hari ini</dt>
-                <dd>{formatKgSmart(selectedMobileItem.incomingKg)} kg</dd>
-              </div>
-              <div className="s3-field">
-                <dt>Total tersedia hari ini</dt>
-                <dd className="text-[#1D4ED8] dark:text-[#FF3D8B] font-extrabold">
-                  {formatKgSmart(selectedMobileItem.totalAvailableTodayKg)} kg
-                </dd>
-              </div>
-              <div className="s3-field">
-                <dt>Perkiraan terpakai hari ini</dt>
-                <dd>{formatKgSmart(selectedMobileItem.usedBetweenKg)} kg</dd>
-              </div>
-              <div className="s3-field">
-                <dt>Perkiraan sisa besok</dt>
-                <dd
-                  className={
-                    selectedMobileItem.gapKg > 0
-                      ? 'text-[#EA580C] dark:text-[#FF8A1E] font-bold'
-                      : 'text-[#15803D] dark:text-[#22C55E] font-bold'
-                  }
-                >
-                  {formatKgSmart(selectedMobileItem.initialRemainingKg)} kg
-                </dd>
-              </div>
-              <div className="s3-field">
-                <dt>Target kebutuhan besok</dt>
-                <dd>{formatKgSmart(selectedMobileItem.targetNeedKg)} kg</dd>
-              </div>
-            </dl>
+            {(() => {
+              const activeStockDate = calcResult?.stockDate || settings.stockDate;
+              const activeTargetDate = calcResult?.targetDate || settings.targetDate;
+              const activeMidDates = calcResult?.midDates ?? [];
+              const stockDateLabel = formatShortDayDateId(activeStockDate);
+              const midDateLabel =
+                activeMidDates.length === 1
+                  ? formatShortDayDateId(activeMidDates[0])
+                  : activeMidDates.length > 1
+                  ? `${formatShortDayDateId(activeMidDates[0])} – ${formatShortDayDateId(
+                      activeMidDates[activeMidDates.length - 1]
+                    )}`
+                  : stockDateLabel;
+              const usedMidDateLabel =
+                activeMidDates.length === 0 ? 'Tidak ada jeda hari' : midDateLabel;
+              const targetDateLabel = formatShortDayDateId(activeTargetDate);
+              const lastDateLabel = formatShortDayDateId(selectedMobileItem.lastDate);
+              const dateSubClass =
+                'text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-tight';
 
-            <div className="space-y-1.5 pt-1">
-              <div className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Info Pembanding
-              </div>
-              <dl className="s3-fields">
-                <div className="s3-field">
-                  <dt>
-                    Pemakaian terakhir ({formatShortDayDateId(selectedMobileItem.lastDate)})
-                  </dt>
-                  <dd>{formatKgSmart(selectedMobileItem.lastUsageKg)} kg</dd>
-                </div>
-                <div className="s3-field">
-                  <dt>Rata-rata pakai / hari (7h)</dt>
-                  <dd>{formatKgSmart(selectedMobileItem.avg7UsageKg)} kg</dd>
-                </div>
-              </dl>
-            </div>
+              return (
+                <>
+                  <dl className="s3-fields">
+                    <div className="s3-field">
+                      <dt>Stok sisa kemarin</dt>
+                      <div className={dateSubClass}>{stockDateLabel}</div>
+                      <dd>{formatKgSmart(selectedMobileItem.stockKg)} kg</dd>
+                    </div>
+                    <div className="s3-field">
+                      <dt>Kiriman hari ini</dt>
+                      <div className={dateSubClass}>{midDateLabel}</div>
+                      <dd>{formatKgSmart(selectedMobileItem.incomingKg)} kg</dd>
+                    </div>
+                    <div className="s3-field">
+                      <dt>Total tersedia hari ini</dt>
+                      <div className={dateSubClass}>{midDateLabel}</div>
+                      <dd className="text-[#1D4ED8] dark:text-[#FF3D8B] font-extrabold">
+                        {formatKgSmart(selectedMobileItem.totalAvailableTodayKg)} kg
+                      </dd>
+                    </div>
+                    <div className="s3-field">
+                      <dt>Perkiraan terpakai hari ini</dt>
+                      <div className={dateSubClass}>{usedMidDateLabel}</div>
+                      <dd>{formatKgSmart(selectedMobileItem.usedBetweenKg)} kg</dd>
+                    </div>
+                    <div className="s3-field">
+                      <dt>Perkiraan sisa besok</dt>
+                      <div className={dateSubClass}>{targetDateLabel}</div>
+                      <dd
+                        className={
+                          selectedMobileItem.gapKg > 0
+                            ? 'text-[#EA580C] dark:text-[#FF8A1E] font-bold'
+                            : 'text-[#15803D] dark:text-[#22C55E] font-bold'
+                        }
+                      >
+                        {formatKgSmart(selectedMobileItem.initialRemainingKg)} kg
+                      </dd>
+                    </div>
+                    <div className="s3-field">
+                      <dt>Target kebutuhan besok</dt>
+                      <div className={dateSubClass}>{targetDateLabel}</div>
+                      <dd>{formatKgSmart(selectedMobileItem.targetNeedKg)} kg</dd>
+                    </div>
+                  </dl>
+
+                  <div className="space-y-1.5 pt-1">
+                    <div className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Info Pembanding
+                    </div>
+                    <dl className="s3-fields">
+                      <div className="s3-field">
+                        <dt>Pemakaian terakhir</dt>
+                        <div className={dateSubClass}>{lastDateLabel}</div>
+                        <dd>{formatKgSmart(selectedMobileItem.lastUsageKg)} kg</dd>
+                      </div>
+                      <div className="s3-field">
+                        <dt>Rata-rata pakai / hari (7h)</dt>
+                        <dd>{formatKgSmart(selectedMobileItem.avg7UsageKg)} kg</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
       </Sheet>
