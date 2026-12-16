@@ -87,6 +87,7 @@ import {
 } from './components/KedatanganView';
 import { PoBahanView } from './components/PoBahanView';
 import { PemakaianBahanView } from './components/PemakaianBahanView';
+import { WaveBottomNavbar } from './components/WaveBottomNavbar';
 import {
   loadPoStoreFromStorage,
   mergeIngestResult,
@@ -325,8 +326,6 @@ export default function App() {
   );
   const [navResetTick, setNavResetTick] = useState(0);
   const [poSyncTick, setPoSyncTick] = useState(0);
-  const [isIslandHovered, setIsIslandHovered] = useState<boolean>(false);
-  const [isMobileIslandOpen, setIsMobileIslandOpen] = useState<boolean>(false);
   const [viewScope, setViewScope] = useState<ViewScope>('range');
   const [selectedMonth, setSelectedMonth] = useState<string>('');
   const [selectedPnlMonth, setSelectedPnlMonth] = useState<string>('');
@@ -970,54 +969,55 @@ export default function App() {
     label: string;
     mobileLabel: string;
     icon: React.ReactNode;
+    activeIcon?: React.ReactNode;
   }[] = [
     {
       id: 'beranda',
       label: 'Beranda',
-      mobileLabel: 'Home',
-      icon: <Home className="w-5 h-5 md:w-4 md:h-4" />,
+      mobileLabel: 'Beranda',
+      icon: <Home className="w-5 h-5" />,
     },
     {
       id: 'harian',
       label: 'Harian',
       mobileLabel: 'Harian',
-      icon: <CalendarDays className="w-5 h-5 md:w-4 md:h-4" />,
+      icon: <CalendarDays className="w-5 h-5" />,
     },
     {
       id: 'barang',
-      label: 'Cek Barang',
-      mobileLabel: 'Barang',
-      icon: <PackageSearch className="w-5 h-5 md:w-4 md:h-4" />,
+      label: 'All Item',
+      mobileLabel: 'All Item',
+      icon: <Package className="w-5 h-5" />,
     },
     {
       id: 'labarugi',
-      label: 'Laba Rugi',
+      label: 'Laba',
       mobileLabel: 'Laba',
-      icon: <Coins className="w-5 h-5 md:w-4 md:h-4" />,
+      icon: <Coins className="w-5 h-5" />,
     },
     {
       id: 'kedatangan',
       label: 'Kedatangan',
-      mobileLabel: 'Kedatangan',
-      icon: <Truck className="w-5 h-5 md:w-4 md:h-4" />,
+      mobileLabel: 'Datang',
+      icon: <Truck className="w-5 h-5" />,
     },
     {
       id: 'po',
       label: 'PO Bahan',
       mobileLabel: 'PO',
-      icon: <ShoppingCart className="w-5 h-5 md:w-4 md:h-4" />,
+      icon: <ShoppingCart className="w-5 h-5" />,
     },
     {
       id: 'pemakaian',
-      label: 'Pemakaian Bahan',
+      label: 'Pakai',
       mobileLabel: 'Pakai',
-      icon: <Layers className="w-5 h-5 md:w-4 md:h-4" />,
+      icon: <Layers className="w-5 h-5" />,
     },
     {
       id: 'pengaturan',
       label: 'Pengaturan',
       mobileLabel: 'Atur',
-      icon: <Settings className="w-5 h-5 md:w-4 md:h-4" />,
+      icon: <Settings className="w-5 h-5" />,
     },
   ];
 
@@ -1077,7 +1077,7 @@ export default function App() {
       <LenisGsapProvider
       activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}-${activeBagianPageCategory ?? 'main'}-${activePrioritasPageProduct ?? 'main'}-${activeBerandaPnlMetric ?? 'main'}`}
     >
-      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-10 transition-colors">
+      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-28 md:pb-32 transition-colors">
       {/* Unified Hidden File Input: Stock Opname & Profit Loss Consolidation */}
       <input
         ref={fileInputRef}
@@ -1092,7 +1092,7 @@ export default function App() {
       />
 
       <div>
-      {/* ===== Command bar (Desktop flush at top; hidden on mobile so top floating pill has no extra bar) ===== */}
+      {/* ===== Command bar (Desktop flush at top) ===== */}
       {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
       <header className="wz-topbar">
         <div className="flex items-center gap-3 min-w-0">
@@ -1130,7 +1130,7 @@ export default function App() {
       </header>
       )}
 
-      <main className="wz-main max-w-[1560px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-13 md:pt-5 pb-3.5 sm:pb-5 space-y-4">
+      <main className="wz-main max-w-[1560px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-5 pb-3.5 sm:pb-5 space-y-4">
         {status && (
           <div
             role="status"
@@ -3418,150 +3418,22 @@ export default function App() {
         onCancel={handleCancelPnlPeriod}
       />
 
-      {/* Mobile click-outside catcher when mobile Dynamic Island is expanded */}
-      {isMobileIslandOpen && (
-        <div
-          className="fixed inset-0 z-[47] md:hidden"
-          onClick={() => setIsMobileIslandOpen(false)}
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Unified Dynamic Island Floating Pill Navigation (Top of Screen: Mode HP & Mode Laptop) */}
-      <div className="wz-island-wrap">
-        {/* Mode HP (< 768px): Hidden as Circular Logo by default, Smoothly Expands on Click/Tap, No Theme Toggle */}
-        <motion.nav
-          layout
-          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-          aria-label="Menu utama"
-          className={`wz-dynamic-island md:hidden ${!isMobileIslandOpen ? 'is-collapsed' : ''}`}
-        >
-          {isMobileIslandOpen ? (
-            <div className="wz-island-track">
-              {navItems.map((item) => {
-                const isActive = activeTab === item.id;
-                return (
-                  <motion.button
-                    layout
-                    key={item.id}
-                    type="button"
-                    aria-label={item.label}
-                    onClick={() => {
-                      resetBerandaSubPages();
-                      if (item.id === 'harian' || item.id === 'barang') {
-                        setNavResetTick((prev) => prev + 1);
-                        setViewScope(item.id === 'harian' ? 'month' : 'range');
-                      } else if (item.id === 'kedatangan') {
-                        setNavResetTick((prev) => prev + 1);
-                      }
-                      setActiveTab(item.id);
-                      setIsMobileIslandOpen(false);
-                    }}
-                    className={`wz-island-item ${isActive ? 'is-active' : ''}`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="dynamic-island-active-pill-mobile"
-                        className="wz-island-pill"
-                        transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                      />
-                    )}
-                    <span className="wz-island-icon relative z-10">{item.icon}</span>
-                    <span className="wz-island-label relative z-10">{item.mobileLabel}</span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          ) : (
-            <motion.button
-              layout
-              type="button"
-              onClick={() => setIsMobileIslandOpen(true)}
-              className="wz-island-mini-trigger"
-              title="Ketuk untuk membuka menu"
-              aria-label="Ketuk untuk membuka menu"
-            >
-              <span className="wz-island-icon">
-                {navItems.find((n) => n.id === activeTab)?.icon}
-              </span>
-            </motion.button>
-          )}
-        </motion.nav>
-
-        {/* Mode Laptop (>= 768px): Hidden as Circular Logo by default, Smoothly Expands on Cursor Hover */}
-        <motion.nav
-          layout
-          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-          aria-label="Menu utama desktop"
-          onMouseEnter={() => setIsIslandHovered(true)}
-          onMouseLeave={() => setIsIslandHovered(false)}
-          className={`wz-dynamic-island hidden md:inline-flex ${!isIslandHovered ? 'is-collapsed' : ''}`}
-        >
-          {isIslandHovered ? (
-            <>
-              <div className="wz-island-track">
-                {navItems.map((item, idx) => {
-                  const isActive = activeTab === item.id;
-                  return (
-                    <motion.button
-                      layout
-                      key={item.id}
-                      type="button"
-                      aria-label={item.label}
-                      onClick={() => {
-                        resetBerandaSubPages();
-                        if (item.id === 'harian' || item.id === 'barang') {
-                          setNavResetTick((prev) => prev + 1);
-                          setViewScope(item.id === 'harian' ? 'month' : 'range');
-                        } else if (item.id === 'kedatangan') {
-                          setNavResetTick((prev) => prev + 1);
-                        }
-                        setActiveTab(item.id);
-                      }}
-                      className={`wz-island-item ${isActive ? 'is-active' : ''}`}
-                    >
-                      {isActive && (
-                        <motion.span
-                          layoutId="dynamic-island-active-pill-desktop"
-                          className="wz-island-pill"
-                          transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                        />
-                      )}
-                      <span className="wz-island-icon relative z-10">{item.icon}</span>
-                      <span className="wz-island-label relative z-10">{item.label}</span>
-                      <kbd className="wz-island-kbd relative z-10 hidden lg:inline-block">{idx + 1}</kbd>
-                    </motion.button>
-                  );
-                })}
-              </div>
-
-              <div className="wz-island-divider" />
-
-              <div className="wz-island-actions">
-                <button
-                  type="button"
-                  onClick={() => setIsDark((prev) => !prev)}
-                  className="wz-island-action-btn"
-                  title={isDark ? 'Mode Terang' : 'Mode Gelap'}
-                  aria-label={isDark ? 'Mode Terang' : 'Mode Gelap'}
-                >
-                  {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                </button>
-              </div>
-            </>
-          ) : (
-            <motion.div
-              layout
-              className="wz-island-mini-trigger"
-              title="Arahkan kursor untuk membuka Dynamic Island"
-            >
-              <span className="wz-island-icon">
-                {navItems.find((n) => n.id === activeTab)?.icon}
-              </span>
-            </motion.div>
-          )}
-        </motion.nav>
-      </div>
+      {/* Floating Bottom Pill Navigation with Sliding Trapezoid Spotlight */}
+      <WaveBottomNavbar
+        items={navItems}
+        activeId={activeTab}
+        onSelect={(id) => {
+          const targetId = id as MenuTab;
+          resetBerandaSubPages();
+          if (targetId === 'harian' || targetId === 'barang') {
+            setNavResetTick((prev) => prev + 1);
+            setViewScope(targetId === 'harian' ? 'month' : 'range');
+          } else if (targetId === 'kedatangan') {
+            setNavResetTick((prev) => prev + 1);
+          }
+          setActiveTab(targetId);
+        }}
+      />
 
       {/* Global Date Range Pop-up Modal (Copied from Menu Pengaturan Period Picker) */}
       {activeMonth && (

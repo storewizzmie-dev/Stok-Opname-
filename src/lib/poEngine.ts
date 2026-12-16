@@ -1943,13 +1943,29 @@ export function formatCompactDayDateId(isoDate: string): string {
 }
 
 /**
+ * Format an exact POS ratio/quantity without forced rounding (up to 6 significant
+ * decimal places, stripping IEEE-754 floating-point noise and trailing zeros).
+ * E.g. 0.02 -> "0,02", 0.0025 -> "0,0025", 1 -> "1".
+ */
+export function formatExactPosQty(qty: number): string {
+  if (!Number.isFinite(qty) || Math.abs(qty) < 1e-9) return '0';
+  const cleaned = Number(qty.toFixed(6));
+  if (Math.abs(cleaned) < 1e-9) return '0';
+  return cleaned.toLocaleString('id-ID', {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 6,
+  });
+}
+
+/**
  * Format a quantity cleanly in its native POS unit (Pcs, KG, GR, L, Pack, PORSI, etc.)
  */
 export function formatNativeUnitQty(qty: number, unit: string): string {
   if (!Number.isFinite(qty) || Math.abs(qty) < 1e-9) return '0';
+  const cleaned = Number(qty.toFixed(6));
   const u = String(unit ?? '').trim().toLowerCase();
-  const abs = Math.abs(qty);
-  const isNearInt = Math.abs(qty - Math.round(qty)) < 0.005;
+  const abs = Math.abs(cleaned);
+  const isNearInt = Math.abs(cleaned - Math.round(cleaned)) < 0.0005;
   const isDiscrete =
     u === 'pcs' ||
     u === 'btl' ||
@@ -1962,18 +1978,18 @@ export function formatNativeUnitQty(qty: number, unit: string): string {
     u === 'lembar';
 
   if (isDiscrete && isNearInt) {
-    return Math.round(qty).toLocaleString('id-ID');
+    return Math.round(cleaned).toLocaleString('id-ID');
   }
   if (abs >= 100 && isNearInt) {
-    return Math.round(qty).toLocaleString('id-ID');
+    return Math.round(cleaned).toLocaleString('id-ID');
   }
-  let maxFrac = 2;
-  if (isDiscrete) maxFrac = 1;
-  else if (u === 'gr' || u === 'g' || u === 'ml') maxFrac = abs >= 10 ? 0 : 1;
-  else if (abs >= 100) maxFrac = 1;
-  else if (abs < 0.1) maxFrac = 3;
+  let maxFrac = 3;
+  if (isDiscrete) maxFrac = 2;
+  else if (u === 'gr' || u === 'g' || u === 'ml') maxFrac = abs >= 10 ? 1 : 2;
+  else if (abs >= 100) maxFrac = 2;
+  else if (abs < 0.1) maxFrac = 6;
 
-  return qty.toLocaleString('id-ID', {
+  return cleaned.toLocaleString('id-ID', {
     minimumFractionDigits: 0,
     maximumFractionDigits: maxFrac,
   });
@@ -2170,8 +2186,7 @@ export function prepareOtherMaterialsAnalytics(
         totalMaterialQty: c.totalMaterialQty,
         qtyPerPortion: c.qtyPerPortion,
       }))
-      .sort((a, b) => b.totalMaterialQty - a.totalMaterialQty)
-      .slice(0, 6);
+      .sort((a, b) => b.totalMaterialQty - a.totalMaterialQty);
 
     items.push({
       name: p,

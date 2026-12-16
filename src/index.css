@@ -605,11 +605,10 @@ h1, h2, h3, .font-display { font-family: var(--font-display) !important; letter-
   transform: translateX(120%);
 }
 
-/* Solid 3D Glossy Glass Dynamic Island Floating Pill (Top of Screen: Mode HP & Mode Laptop) */
-.wz-island-wrap {
+/* Floating Bottom Pill Navbar with Glowing Bottom Rim & Sliding Trapezoid Spotlight */
+.wz-bottom-nav-wrap {
   position: fixed;
-  top: 0.5rem;
-  bottom: auto;
+  bottom: max(0.75rem, env(safe-area-inset-bottom, 0.75rem));
   left: 0;
   right: 0;
   z-index: 48;
@@ -619,212 +618,277 @@ h1, h2, h3, .font-display { font-family: var(--font-display) !important; letter-
   pointer-events: none;
 }
 
-.wz-dynamic-island {
+.wz-bottom-nav-shell {
   pointer-events: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
+  position: relative;
   max-width: 100%;
-  padding: 0.32rem 0.42rem;
+  /* Top headroom (8px) lets the glowing overhead tube lamp and its halo sit cleanly above the pill */
+  height: calc(4.1rem + 8px);
+}
+
+.wz-bottom-nav-pill-bg {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  bottom: 0;
   border-radius: 9999px;
-  background: var(--glass-panel-strong) !important;
-  border: 1.5px solid var(--glass-border) !important;
-  box-shadow: var(--glass-shadow-modal) !important;
+  background: #FFFFFF;
+  border: 1px solid rgba(191, 219, 254, 0.55);
+  box-shadow:
+    0 12px 28px -5px rgba(29, 99, 255, 0.30),
+    0 5px 14px -3px rgba(37, 99, 235, 0.22),
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+  z-index: 1;
+  pointer-events: none;
 }
 
-.wz-dynamic-island.is-collapsed {
-  padding: 0.26rem !important;
+.dark .wz-bottom-nav-pill-bg {
+  background: #101D42;
+  border-color: rgba(96, 165, 250, 0.24);
+  box-shadow:
+    0 14px 32px -4px rgba(3, 7, 18, 0.78),
+    0 6px 18px -4px rgba(37, 99, 235, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
-@media (max-width: 767px) {
-  .wz-dynamic-island.hidden {
-    display: none !important;
-  }
+.wz-bottom-nav-rim-overlay {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 -3.5px 0 0 #1D63FF,
+    inset 0 -5px 8px -4px rgba(29, 99, 255, 0.55);
+  z-index: 4;
+  pointer-events: none;
 }
 
-.wz-island-track {
-  display: flex;
-  align-items: center;
-  gap: 0.2rem;
+.dark .wz-bottom-nav-rim-overlay {
+  box-shadow:
+    inset 0 -3.5px 0 0 #3B82F6,
+    inset 0 -6px 10px -4px rgba(59, 130, 246, 0.65);
+}
+
+.wz-bottom-nav-scroll {
+  position: relative;
+  z-index: 2;
+  height: 100%;
   overflow-x: auto;
+  overflow-y: hidden;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* Round bottom corners tightly to match pill ends while keeping top corners open for spotlight cap */
+  border-radius: 16px 16px 34px 34px;
 }
-.wz-island-track::-webkit-scrollbar {
+
+.wz-bottom-nav-scroll::-webkit-scrollbar {
   display: none;
 }
 
-.wz-island-item {
+.wz-bottom-nav-track {
   position: relative;
+  display: inline-flex;
+  align-items: stretch;
+  min-width: 100%;
+  height: 100%;
+  padding: 8px 1.15rem 0;
+}
+
+.wz-bottom-nav-spotlight {
+  position: absolute;
+  top: 0;
+  bottom: 2px;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.wz-bottom-nav-spotlight-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.wz-spot-light {
+  display: inline;
+}
+
+.wz-spot-dark {
+  display: none;
+}
+
+.dark .wz-spot-light {
+  display: none;
+}
+
+.dark .wz-spot-dark {
+  display: inline;
+}
+
+.wz-bottom-nav-item {
+  position: relative;
+  z-index: 3;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 0.16rem;
-  padding: 0.34rem 0.5rem;
-  border-radius: 9999px;
-  font-size: 0.62rem;
-  font-weight: 800;
-  color: #1E293B;
+  gap: 0.2rem;
+  min-width: 4.2rem;
+  height: 100%;
+  padding: 0.35rem 0.45rem 0.48rem;
+  color: #0F172A;
+  background: transparent;
+  border: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.2s, transform 0.15s;
-  border: 1px solid transparent;
-}
-.dark .wz-island-item {
-  color: #FFFFFF;
-}
-.wz-island-item:hover {
-  color: #2563EB;
-}
-.dark .wz-island-item:hover {
-  color: #FF3D8B;
-}
-.wz-island-item.is-active {
-  color: #FFFFFF !important;
+  flex-shrink: 0;
+  transition: color 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
 }
 
-.wz-island-pill {
-  position: absolute;
-  inset: 0;
+.dark .wz-bottom-nav-item {
+  color: #E2E8F0;
+}
+
+.wz-bottom-nav-item:focus-visible {
+  outline: 2px solid #2563EB;
+  outline-offset: -4px;
   border-radius: 9999px;
-  background: var(--gradient-ember);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, 0.55),
-    0 2px 0 var(--glass-3d-lip),
-    0 6px 14px -3px rgba(15, 23, 42, 0.45);
-  z-index: 1;
 }
 
-.wz-island-icon {
+.dark .wz-bottom-nav-item:focus-visible {
+  outline-color: #60A5FA;
+}
+
+.wz-bottom-nav-hover-glow {
+  position: absolute;
+  inset: 6px 4px 8px;
+  border-radius: 14px;
+  background: rgba(191, 219, 254, 0.28);
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.dark .wz-bottom-nav-hover-glow {
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.wz-bottom-nav-item:hover .wz-bottom-nav-hover-glow,
+.wz-bottom-nav-item:active .wz-bottom-nav-hover-glow {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.wz-bottom-nav-item.is-active .wz-bottom-nav-hover-glow {
+  opacity: 0;
+}
+
+.wz-bottom-nav-icon {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-}
-.wz-island-icon svg {
-  width: 1rem;
-  height: 1rem;
+  color: #0F172A;
+  transition: color 0.2s ease;
 }
 
-.wz-island-label {
+.dark .wz-bottom-nav-icon {
+  color: #CBD5E1;
+}
+
+.wz-bottom-nav-item.is-active .wz-bottom-nav-icon {
+  color: #090D16;
+}
+
+.dark .wz-bottom-nav-item.is-active .wz-bottom-nav-icon {
+  color: #FFFFFF;
+}
+
+.wz-bottom-nav-icon svg {
+  width: 1.24rem;
+  height: 1.24rem;
+  stroke-width: 1.95;
+  transition: stroke-width 0.2s ease;
+}
+
+.wz-bottom-nav-item.is-active .wz-bottom-nav-icon svg {
+  stroke-width: 2.25;
+}
+
+.wz-bottom-nav-label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.65rem;
+  font-weight: 500;
   line-height: 1.1;
   letter-spacing: -0.01em;
+  color: #1E293B;
+  transition: color 0.2s ease, font-weight 0.2s ease;
 }
 
-.wz-island-kbd {
-  font: 700 0.6rem/1 "JetBrains Mono", monospace;
-  padding: 0.16rem 0.34rem;
-  border-radius: 9999px;
-  background: rgba(37, 99, 235, 0.1);
-  border: 1px solid rgba(37, 99, 235, 0.25);
-  color: #1D4ED8;
+.dark .wz-bottom-nav-label {
+  color: #CBD5E1;
 }
-.dark .wz-island-kbd {
-  background: rgba(255, 255, 255, 0.14);
-  border-color: rgba(255, 255, 255, 0.25);
+
+.wz-bottom-nav-item.is-active .wz-bottom-nav-label {
+  color: #090D16;
+  font-weight: 700;
+}
+
+.dark .wz-bottom-nav-item.is-active .wz-bottom-nav-label {
   color: #FFFFFF;
-}
-.wz-island-item.is-active .wz-island-kbd {
-  background: rgba(255, 255, 255, 0.22);
-  border-color: rgba(255, 255, 255, 0.45);
-  color: #FFFFFF;
-}
-
-.wz-island-divider {
-  width: 1.5px;
-  height: 1.65rem;
-  border-radius: 9999px;
-  background: var(--glass-border);
-  flex-shrink: 0;
-  margin: 0 0.1rem;
-}
-
-.wz-island-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.22rem;
-  flex-shrink: 0;
-}
-
-.wz-island-action-btn {
-  width: 2.1rem;
-  height: 2.1rem;
-  border-radius: 9999px;
-  display: grid;
-  place-items: center;
-  background: var(--glass-sunk);
-  border: 1px solid var(--glass-border);
-  box-shadow: var(--glass-shadow-sm);
-  color: #1D4ED8;
-  cursor: pointer;
-  transition: all 0.18s;
-}
-.dark .wz-island-action-btn {
-  color: #FFFFFF;
-}
-.wz-island-action-btn:hover {
-  border-color: var(--ember);
-  color: var(--ember);
-  transform: translateY(-1px);
-}
-
-.wz-island-mini-trigger {
-  width: 2.3rem;
-  height: 2.3rem;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-radius: 9999px;
-  background: var(--gradient-ember);
-  color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    inset 0 2px 1px rgba(255, 255, 255, 0.55),
-    0 2px 0 var(--glass-3d-lip),
-    0 6px 14px -3px rgba(15, 23, 42, 0.45);
-  cursor: pointer;
-}
-
-.wz-island-mini-trigger .wz-island-icon svg {
-  width: 1.12rem;
-  height: 1.12rem;
+  font-weight: 700;
 }
 
 @media (min-width: 768px) {
-  .wz-island-wrap {
-    top: 0.65rem;
-    bottom: auto;
+  .wz-bottom-nav-wrap {
+    bottom: 1rem;
+    padding: 0 1rem;
   }
-  .wz-dynamic-island.md\:hidden {
-    display: none !important;
+  .wz-bottom-nav-shell {
+    height: calc(4.45rem + 9px);
   }
-  .wz-dynamic-island.md\:inline-flex {
-    display: inline-flex !important;
+  .wz-bottom-nav-pill-bg,
+  .wz-bottom-nav-rim-overlay {
+    top: 9px;
   }
-  .wz-dynamic-island {
-    padding: 0.38rem 0.5rem;
-    gap: 0.42rem;
+  .wz-bottom-nav-scroll {
+    border-radius: 18px 18px 36px 36px;
   }
-  .wz-dynamic-island.is-collapsed {
-    padding: 0.26rem !important;
+  .wz-bottom-nav-track {
+    padding: 9px 1.25rem 0;
+    gap: 0.15rem;
   }
-  .wz-island-track {
-    gap: 0.28rem;
+  .wz-bottom-nav-item {
+    min-width: 5.2rem;
+    padding: 0.42rem 0.65rem 0.55rem;
+    gap: 0.25rem;
   }
-  .wz-island-item {
-    flex-direction: row;
-    gap: 0.42rem;
-    padding: 0.45rem 0.85rem;
-    font-size: 0.78rem;
+  .wz-bottom-nav-icon svg {
+    width: 1.36rem;
+    height: 1.36rem;
   }
-  .wz-island-icon svg {
-    width: 1rem;
-    height: 1rem;
+  .wz-bottom-nav-label {
+    font-size: 0.74rem;
   }
-  .wz-island-action-btn {
-    width: 2.2rem;
-    height: 2.2rem;
+}
+
+@media (min-width: 1024px) {
+  .wz-bottom-nav-track {
+    padding: 9px 1.5rem 0;
+  }
+  .wz-bottom-nav-item {
+    min-width: 5.75rem;
   }
 }
 

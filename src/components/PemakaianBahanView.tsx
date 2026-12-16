@@ -14,6 +14,7 @@ import { Sheet } from './v2/Sheet';
 import {
   OTHER_MATERIAL_GROUP_LABELS,
   formatCompactDayDateId,
+  formatExactPosQty,
   formatNativeUnitQty,
   formatShortDayDateId,
   loadPoStoreFromStorage,
@@ -102,6 +103,8 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
   const [rangeOption, setRangeOption] = useState<RangeOption>(7);
   const [sortBy, setSortBy] = useState<SortOption>('usage_desc');
   const [selectedItem, setSelectedItem] = useState<PoOtherMaterialSummary | null>(null);
+  const [showAllMenus, setShowAllMenus] = useState(false);
+  const [menuSearchQuery, setMenuSearchQuery] = useState('');
   const [copied, setCopied] = useState(false);
   const [copyFallbackText, setCopyFallbackText] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -179,6 +182,11 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
     if (!selectedItem) return null;
     return analytics.items.find((i) => i.name === selectedItem.name) ?? selectedItem;
   }, [analytics.items, selectedItem]);
+
+  useEffect(() => {
+    setShowAllMenus(false);
+    setMenuSearchQuery('');
+  }, [selectedItem?.name]);
 
   const handleQuickUpload = useCallback(
     async (fileList: FileList | File[]) => {
@@ -867,48 +875,111 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               </div>
             </div>
 
-            {/* Top contributing menus */}
-            {activeDetailItem.topMenus.length > 0 && (
-              <div className="space-y-2">
-                <div className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Menu Penyumbang Teratas ({analytics.rangeDates.length}h)
-                </div>
-                <div className="rounded-2xl border border-[#DBEAFE] dark:border-[#243B7A] bg-white dark:bg-[#13224A] divide-y divide-slate-100 dark:divide-[#1E3369]">
-                  {activeDetailItem.topMenus.map((m) => (
-                    <div
-                      key={m.menuKey}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 dark:text-white truncate">
-                          {m.menuName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {m.menuCategory}
-                          <span aria-hidden="true"> · </span>
-                          {formatNativeUnitQty(
-                            m.qtyPerPortion,
-                            activeDetailItem.unit
-                          )}{' '}
-                          {activeDetailItem.unit}/porsi
-                          <span aria-hidden="true"> · </span>
-                          {m.totalMenuQty.toLocaleString('id-ID')} porsi
-                        </div>
-                      </div>
-                      <div className="font-extrabold text-slate-900 dark:text-white shrink-0 tabular-nums">
-                        {formatNativeUnitQty(
-                          m.totalMaterialQty,
-                          activeDetailItem.unit
-                        )}{' '}
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                          {activeDetailItem.unit}
-                        </span>
-                      </div>
+            {/* All contributing menus with exact unrounded POS per-portion ratio */}
+            {activeDetailItem.topMenus.length > 0 && (() => {
+              const allMenus = activeDetailItem.topMenus;
+              const qMenu = menuSearchQuery.trim().toLowerCase();
+              const matchedMenus = qMenu
+                ? allMenus.filter(
+                    (m) =>
+                      m.menuName.toLowerCase().includes(qMenu) ||
+                      m.menuCategory.toLowerCase().includes(qMenu)
+                  )
+                : allMenus;
+              const visibleMenus =
+                showAllMenus || qMenu ? matchedMenus : matchedMenus.slice(0, 6);
+              const hasMoreMenus = allMenus.length > 6;
+
+              return (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2 px-1">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Menu Pemakai ({allMenus.length} menu · {analytics.rangeDates.length}h)
                     </div>
-                  ))}
+                    {hasMoreMenus && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAllMenus((prev) => {
+                            if (prev) setMenuSearchQuery('');
+                            return !prev;
+                          });
+                        }}
+                        className="text-[11px] font-bold text-[#1D4ED8] dark:text-[#FF3D8B] hover:underline cursor-pointer whitespace-nowrap"
+                      >
+                        {showAllMenus
+                          ? 'Tampilkan ringkas'
+                          : `Lihat semua (${allMenus.length})`}
+                      </button>
+                    )}
+                  </div>
+
+                  {showAllMenus && allMenus.length > 8 && (
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={menuSearchQuery}
+                        onChange={(e) => setMenuSearchQuery(e.target.value)}
+                        placeholder="Cari menu pemakai..."
+                        className="w-full pl-8 pr-8 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                      />
+                      {menuSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setMenuSearchQuery('')}
+                          aria-label="Hapus pencarian menu"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  <div
+                    className={`rounded-2xl border border-[#DBEAFE] dark:border-[#243B7A] bg-white dark:bg-[#13224A] divide-y divide-slate-100 dark:divide-[#1E3369] ${
+                      showAllMenus ? 'max-h-80 overflow-y-auto' : ''
+                    }`}
+                  >
+                    {visibleMenus.length === 0 ? (
+                      <div className="px-3.5 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                        Menu tidak ditemukan.
+                      </div>
+                    ) : (
+                      visibleMenus.map((m) => (
+                        <div
+                          key={m.menuKey}
+                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-900 dark:text-white truncate">
+                              {m.menuName}
+                            </div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                              {m.menuCategory}
+                              <span aria-hidden="true"> · </span>
+                              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                {formatExactPosQty(m.qtyPerPortion)}{' '}
+                                {activeDetailItem.unit}/porsi
+                              </span>
+                              <span aria-hidden="true"> · </span>
+                              {m.totalMenuQty.toLocaleString('id-ID')} porsi
+                            </div>
+                          </div>
+                          <div className="font-extrabold text-slate-900 dark:text-white shrink-0 tabular-nums">
+                            {formatExactPosQty(m.totalMaterialQty)}{' '}
+                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                              {activeDetailItem.unit}
+                            </span>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
       </Sheet>
