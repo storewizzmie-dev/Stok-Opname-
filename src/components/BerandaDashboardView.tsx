@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ArrowRight,
-  ArrowUp,
   CalendarRange,
+  CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   FileText,
-  Info,
+  HelpCircle,
   Package,
   Upload,
 } from 'lucide-react';
@@ -117,6 +119,8 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
   onUploadClick,
   onOpenInfo,
 }) => {
+  const [showAllTopItems, setShowAllTopItems] = useState(false);
+
   const isPurposeNeg = purposeRankMode === 'neg';
   const isRankNeg = rankMode === 'neg';
   const barShades = isPurposeNeg ? NEG_BAR_SHADES : POS_BAR_SHADES;
@@ -141,6 +145,30 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
   const pnlPct = (value: number) =>
     pnlReport && pnlReport.netSales > 0 ? (value / pnlReport.netSales) * 100 : 0;
 
+  // Plain-language top focus info for everyday users
+  const topNegBucket = sortedKeperluanBuckets.find(
+    (b) => b.negItemsCount > 0 && Math.abs(b.negVal) > 0.5
+  );
+  const topUrgentItem = rankedItems[0] ?? null;
+  const visibleRankedItems = showAllTopItems ? rankedItems : rankedItems.slice(0, 5);
+
+  // Easy-to-read accuracy health label
+  const accuracyStatus =
+    accPctNum >= 80
+      ? {
+          label: 'Sangat Rapi',
+          tone: 'text-[#28794F] dark:text-[#4ADE80]',
+        }
+      : accPctNum >= 50
+      ? {
+          label: 'Cukup Rapi',
+          tone: 'text-[#B45309] dark:text-[#FBBF24]',
+        }
+      : {
+          label: 'Perlu Dicek Ulang',
+          tone: 'text-[#B4301E] dark:text-[#F87171]',
+        };
+
   return (
     <div className="space-y-5">
       {/* Mobile-only compact header bar (PC uses the sticky Stokku topbar above) */}
@@ -163,17 +191,260 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
         </button>
       </div>
 
+      {/* ================= RINGKASAN CEPAT (1-KALIMAT MUDAH DIPAHAMI) ================= */}
+      <section className="stokku-panel px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#7A746B] dark:text-[#A8A29E]">
+            <span>Ringkasan Cepat</span>
+            <span aria-hidden="true">·</span>
+            <span className="truncate">{periodLabel}</span>
+          </div>
+          {negProductsCount > 0 ? (
+            <p className="text-[13.5px] sm:text-[14.5px] leading-relaxed text-[#211F1C] dark:text-[#F8F5EF]">
+              Ada{' '}
+              <strong className="font-extrabold text-[#B4301E] dark:text-[#F87171]">
+                {negProductsCount} barang kurang
+              </strong>{' '}
+              senilai{' '}
+              <strong className="font-mono tabular-nums font-extrabold text-[#B4301E] dark:text-[#F87171]">
+                {formatRupiah(Math.abs(totalNeg), false)}
+              </strong>
+              {posProductsCount > 0 && (
+                <>
+                  {' '}
+                  dan{' '}
+                  <strong className="font-bold text-[#28794F] dark:text-[#4ADE80]">
+                    {posProductsCount} barang lebih
+                  </strong>
+                </>
+              )}
+              .
+              {topNegBucket && (
+                <>
+                  {' '}
+                  Paling banyak di{' '}
+                  <strong className="font-bold">{topNegBucket.title}</strong>
+                  {topUrgentItem && isRankNeg ? (
+                    <>
+                      , mulai cek dari{' '}
+                      <strong className="font-bold">{topUrgentItem.name}</strong>.
+                    </>
+                  ) : (
+                    '.'
+                  )}
+                </>
+              )}
+            </p>
+          ) : (
+            <p className="text-[13.5px] sm:text-[14.5px] leading-relaxed text-[#211F1C] dark:text-[#F8F5EF] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#28794F] dark:text-[#4ADE80] shrink-0" />
+              <span>
+                Semua stok aman — tidak ada barang kurang pada periode ini.
+              </span>
+            </p>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {topUrgentItem && (
+            <button
+              type="button"
+              onClick={() => onOpenPrioritas(topUrgentItem.name)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B22D1B] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <span>Cek Barang #1</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => onOpenInfo('overview')}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border border-[#DFD8CC] dark:border-[#342F2A] bg-white dark:bg-[#231F1C] text-[#3C3833] dark:text-[#E7E2DA] hover:bg-[#FAF7F2] dark:hover:bg-[#2C2723] text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <HelpCircle className="w-3.5 h-3.5 text-[#7A746B]" />
+            <span>Cara Baca</span>
+          </button>
+        </div>
+      </section>
+
       {/* Main 2-Column Editorial Grid: Left (1fr) + Right Summary Rail (316px on lg+) */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_316px] xl:grid-cols-[minmax(0,1fr)_332px] gap-5 items-start">
-        {/* ================= LEFT COLUMN: RINCIAN PER KEPERLUAN + BARANG PRIORITAS ================= */}
+        {/* ================= LEFT COLUMN: SUMBER SELISIH + BARANG YANG PERLU DICEK ================= */}
         <div className="space-y-5 min-w-0">
-          {/* PANEL 1: RINCIAN PER KEPERLUAN */}
+          {/* PANEL 1: BARANG PRIORITAS DICEK DULUAN (LANGSUNG ACTIONABLE) */}
+          <section className="stokku-panel overflow-hidden">
+            {/* Header */}
+            <div className="px-4 sm:px-6 pt-5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAE4DB] dark:border-[#2C2723]">
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-[16px] sm:text-[17px] text-[#211F1C] dark:text-[#F8F5EF] leading-tight">
+                  Barang yang Perlu Dicek Duluan
+                </h2>
+                <p className="text-xs text-[#77736D] dark:text-[#A8A29E] mt-0.5">
+                  {isRankNeg
+                    ? 'Urutan barang dengan nilai kekurangan terbesar — klik nama barang untuk lihat detailnya'
+                    : 'Urutan barang dengan nilai kelebihan terbesar — klik nama barang untuk lihat detailnya'}
+                </p>
+              </div>
+
+              <div className="inline-flex items-center rounded-[10px] bg-[#F1EDE5] dark:bg-[#26221F] p-1 self-start sm:self-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onChangeRankMode('neg')}
+                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    isRankNeg
+                      ? 'bg-[#C93622] text-white shadow-xs'
+                      : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white'
+                  }`}
+                >
+                  Stok Kurang
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeRankMode('pos')}
+                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                    !isRankNeg
+                      ? 'bg-[#28794F] text-white shadow-xs'
+                      : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white'
+                  }`}
+                >
+                  Stok Lebih
+                </button>
+              </div>
+            </div>
+
+            {/* Table Column Header */}
+            <div className="grid grid-cols-[26px_minmax(0,1fr)_88px_108px_16px] sm:grid-cols-[32px_minmax(0,1fr)_150px_132px_18px] items-center gap-2.5 px-4 sm:px-6 pt-3 pb-2 text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+              <span>No</span>
+              <span>Nama Barang</span>
+              <span>Sumbangan</span>
+              <span className="text-right">
+                {isRankNeg ? 'Nilai Kurang' : 'Nilai Lebih'}
+              </span>
+              <span />
+            </div>
+
+            {/* Compact Rows (Top 5 default, expandable to Top 10) */}
+            {visibleRankedItems.length === 0 ? (
+              <div className="px-6 py-10 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
+                Tidak ada barang {isRankNeg ? 'kurang' : 'lebih'} pada periode ini.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#F0EBE2] dark:divide-[#292420]">
+                {visibleRankedItems.map((item, idx) => {
+                  const val = isRankNeg ? item.negVal : item.posVal;
+                  const exactPct = (Math.abs(val) / totalRankedAbs) * 100;
+                  const sharePct = Math.min(100, Math.max(1, Math.round(exactPct)));
+                  const barPct = Math.min(100, Math.max(6, Math.round(exactPct)));
+                  const isTopOne = idx === 0;
+
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => onOpenPrioritas(item.name)}
+                      className={`w-full text-left grid grid-cols-[26px_minmax(0,1fr)_88px_108px_16px] sm:grid-cols-[32px_minmax(0,1fr)_150px_132px_18px] items-center gap-2.5 px-4 sm:px-6 py-3 transition-colors cursor-pointer group ${
+                        isTopOne
+                          ? isRankNeg
+                            ? 'bg-[#FFF5F2] hover:bg-[#FFECE6] dark:bg-[#2A1715] dark:hover:bg-[#331C19]'
+                            : 'bg-[#F0FAF4] hover:bg-[#E4F6EB] dark:bg-[#13291E] dark:hover:bg-[#173225]'
+                          : 'hover:bg-[#FAF7F2] dark:hover:bg-[#24201C]'
+                      }`}
+                    >
+                      <span
+                        className={`w-6 h-6 rounded-full grid place-items-center text-[11px] font-mono font-extrabold tabular-nums ${
+                          isTopOne
+                            ? isRankNeg
+                              ? 'bg-[#C93622] text-white'
+                              : 'bg-[#28794F] text-white'
+                            : 'bg-[#F0EAE0] text-[#5B554E] dark:bg-[#2B2622] dark:text-[#D6D0C7]'
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+
+                      <div className="min-w-0">
+                        <div className="text-[13px] sm:text-[13.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] truncate group-hover:text-[#C93622] dark:group-hover:text-white transition-colors">
+                          {item.name}
+                        </div>
+                        <div className="text-[11px] text-[#7A746B] dark:text-[#9E9890] truncate">
+                          Area: {item.category}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex-1 h-1.5 rounded-full bg-[#ECE7DF] dark:bg-[#2E2925] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full ${
+                              isRankNeg ? 'bg-[#C93622]' : 'bg-[#28794F]'
+                            }`}
+                            style={{ width: `${barPct}%` }}
+                          />
+                        </div>
+                        <span className="text-[11px] font-mono tabular-nums font-semibold text-[#69635C] dark:text-[#A8A29E] shrink-0 w-9 text-right">
+                          {sharePct}%
+                        </span>
+                      </div>
+
+                      <span
+                        className={`text-right font-mono tabular-nums text-[13px] sm:text-[13.5px] font-extrabold whitespace-nowrap ${
+                          isRankNeg
+                            ? 'text-[#B4301E] dark:text-[#F87171]'
+                            : 'text-[#28794F] dark:text-[#4ADE80]'
+                        }`}
+                      >
+                        {isRankNeg ? '-' : '+'}
+                        {formatRupiah(Math.abs(val), false)}
+                      </span>
+
+                      <ChevronRight className="w-4 h-4 text-[#9B958C] group-hover:translate-x-0.5 transition-transform justify-self-end" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Footer with Expand 5 <-> 10 toggle + View All */}
+            <div className="px-4 sm:px-6 py-3.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#7A746B] dark:text-[#A8A29E] bg-[#FCFBF8] dark:bg-[#191614]">
+              {rankedItems.length > 5 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllTopItems((prev) => !prev)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#3C3833] dark:text-[#E7E2DA] hover:text-[#C93622] dark:hover:text-[#F87171] transition-colors cursor-pointer"
+                >
+                  {showAllTopItems ? (
+                    <>
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      <span>Tampilkan 5 teratas saja</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="w-3.5 h-3.5" />
+                      <span>Tampilkan {rankedItems.length} teratas</span>
+                    </>
+                  )}
+                </button>
+              ) : (
+                <span>Klik baris barang untuk cek penyebab selisihnya</span>
+              )}
+
+              <button
+                type="button"
+                onClick={() => onOpenPrioritas(rankedItems[0]?.name || '__ALL__')}
+                className="inline-flex items-center gap-1 font-bold text-[#211F1C] dark:text-[#F8F5EF] underline underline-offset-4 hover:text-[#C93622] dark:hover:text-[#F87171] transition-colors cursor-pointer"
+              >
+                <span>Lihat semua {totalUniqueProducts} barang</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </section>
+
+          {/* PANEL 2: ASAL SELISIH PER JENIS BARANG (RINCIAN PER KEPERLUAN) */}
           <section className="stokku-panel overflow-hidden">
             {/* Panel Header */}
             <div className="px-4 sm:px-6 pt-5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAE4DB] dark:border-[#2C2723]">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div
-                  className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${
+                  className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                     isPurposeNeg
                       ? 'bg-[#FCE9E6] text-[#C93622] dark:bg-[#3A1A17] dark:text-[#F87171]'
                       : 'bg-[#E8F4EC] text-[#28794F] dark:bg-[#143023] dark:text-[#4ADE80]'
@@ -182,55 +453,45 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                   <Package className="w-5 h-5 stroke-[2]" />
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="font-display font-extrabold text-[16px] sm:text-[17px] text-[#211F1C] dark:text-[#F8F5EF] leading-tight">
-                      Rincian per Keperluan
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => onOpenInfo('overview')}
-                      className="text-[#9B958C] hover:text-[#211F1C] dark:hover:text-white transition-colors cursor-pointer p-0.5"
-                      aria-label="Info Rincian per Keperluan"
-                    >
-                      <Info className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  <h2 className="font-display font-extrabold text-[16px] sm:text-[17px] text-[#211F1C] dark:text-[#F8F5EF] leading-tight">
+                    Asal Selisih per Jenis Barang
+                  </h2>
                   <p className="text-xs text-[#77736D] dark:text-[#A8A29E] mt-0.5">
                     {isPurposeNeg
-                      ? 'Dari mana stok minus berasal, diurutkan dari terbesar'
-                      : 'Dari mana stok lebih berasal, diurutkan dari terbesar'}
+                      ? 'Kelompok barang yang paling banyak kurang (diurutkan dari terbesar)'
+                      : 'Kelompok barang yang paling banyak lebih (diurutkan dari terbesar)'}
                   </p>
                 </div>
               </div>
 
-              {/* Minus / Lebih Segmented Tabs */}
+              {/* Kurang / Lebih Segmented Tabs */}
               <div className="inline-flex items-center rounded-[10px] bg-[#F1EDE5] dark:bg-[#26221F] p-1 self-start sm:self-auto shrink-0">
                 <button
                   type="button"
                   onClick={() => onChangePurposeRankMode('neg')}
-                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     isPurposeNeg
                       ? 'bg-[#C93622] text-white shadow-xs'
                       : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white'
                   }`}
                 >
-                  Minus
+                  Stok Kurang
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangePurposeRankMode('pos')}
-                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer ${
+                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                     !isPurposeNeg
                       ? 'bg-[#28794F] text-white shadow-xs'
                       : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white'
                   }`}
                 >
-                  Lebih
+                  Stok Lebih
                 </button>
               </div>
             </div>
 
-            {/* Proportion Bar + Legend */}
+            {/* Proportion Bar + Plain Legend */}
             <div className="px-4 sm:px-6 pt-4 pb-2">
               <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-[#F3E5E1] dark:bg-[#2A2420]">
                 {activeKeperluanSegments.length === 0 ? (
@@ -260,10 +521,12 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                   {activeKeperluanSegments.map((seg) => (
                     <span key={seg.id} className="inline-flex items-center gap-1.5">
                       <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        className="w-2.5 h-2.5 rounded-[3px] shrink-0"
                         style={{ backgroundColor: seg.color }}
                       />
-                      <span>{seg.label}</span>
+                      <span>
+                        {seg.label} ({Math.round(seg.pct)}%)
+                      </span>
                     </span>
                   ))}
                 </div>
@@ -271,12 +534,12 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
             </div>
 
             {/* Table Column Header */}
-            <div className="grid grid-cols-[32px_minmax(0,1fr)_52px_52px_112px_18px] sm:grid-cols-[36px_minmax(0,1fr)_64px_64px_138px_20px] items-center gap-2 px-4 sm:px-6 pt-3 pb-2 text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
-              <span>#</span>
-              <span>Keperluan</span>
-              <span className="text-center">Barang</span>
-              <span className="text-center">Porsi</span>
-              <span className="text-right">Nilai</span>
+            <div className="grid grid-cols-[32px_minmax(0,1fr)_58px_54px_112px_18px] sm:grid-cols-[36px_minmax(0,1fr)_72px_68px_138px_20px] items-center gap-2 px-4 sm:px-6 pt-3 pb-2 text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+              <span>No</span>
+              <span>Jenis Barang</span>
+              <span className="text-center">Jumlah</span>
+              <span className="text-center">Persen</span>
+              <span className="text-right">Total Nilai</span>
               <span />
             </div>
 
@@ -306,7 +569,7 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                     key={bucket.id}
                     type="button"
                     onClick={() => onOpenKeperluan(bucket.id)}
-                    className={`w-full text-left grid grid-cols-[32px_minmax(0,1fr)_52px_52px_112px_18px] sm:grid-cols-[36px_minmax(0,1fr)_64px_64px_138px_20px] items-center gap-2 px-4 sm:px-6 py-3.5 min-h-[70px] transition-colors cursor-pointer group ${
+                    className={`w-full text-left grid grid-cols-[32px_minmax(0,1fr)_58px_54px_112px_18px] sm:grid-cols-[36px_minmax(0,1fr)_72px_68px_138px_20px] items-center gap-2 px-4 sm:px-6 py-3.5 min-h-[68px] transition-colors cursor-pointer group ${
                       isFirstHighlight
                         ? isPurposeNeg
                           ? 'bg-[#FFF3EF] hover:bg-[#FFEAE3] dark:bg-[#2B1715] dark:hover:bg-[#341B19]'
@@ -331,35 +594,35 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                       {idx + 1}
                     </span>
 
-                    {/* Title + Indication */}
+                    {/* Title + Plain Possible Cause */}
                     <div className="min-w-0 pr-1">
                       <div className="text-[13px] sm:text-[13.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] truncate group-hover:text-[#C93622] dark:group-hover:text-white transition-colors">
                         {bucket.title}
                       </div>
                       <div className="text-[11px] text-[#7A746B] dark:text-[#9E9890] truncate mt-0.5">
-                        {isPurposeNeg ? bucket.indicationNeg : bucket.indicationPos}
+                        Dugaan: {isPurposeNeg ? bucket.indicationNeg : bucket.indicationPos}
                       </div>
                     </div>
 
-                    {/* Barang & Porsi OR 'Tidak ada selisih' pill */}
+                    {/* Jumlah & Persen OR Aman (Rp 0) */}
                     {hasDiff ? (
                       <>
-                        <span className="text-center font-mono tabular-nums text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-                          {count}
+                        <span className="text-center font-mono tabular-nums text-[12.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] whitespace-nowrap">
+                          {count} item
                         </span>
                         <span className="text-center font-mono tabular-nums text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
                           {pct}%
                         </span>
                       </>
                     ) : (
-                      <span className="col-span-2 justify-self-center inline-flex items-center px-2.5 py-1 rounded-full bg-[#E8F4EC] dark:bg-[#173224] text-[#28794F] dark:text-[#4ADE80] text-[10.5px] font-bold whitespace-nowrap">
-                        Tidak ada selisih
+                      <span className="col-span-2 justify-self-center text-[11.5px] font-bold text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
+                        Aman (tidak ada selisih)
                       </span>
                     )}
 
                     {/* Value */}
                     <span
-                      className={`text-right font-mono tabular-nums text-[13px] sm:text-[14.5px] font-extrabold whitespace-nowrap ${
+                      className={`text-right font-mono tabular-nums text-[13px] sm:text-[14px] font-extrabold whitespace-nowrap ${
                         !hasDiff
                           ? 'text-[#7A746B] dark:text-[#8C867E] font-bold'
                           : isPurposeNeg
@@ -382,150 +645,24 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
 
             {/* Panel Footer */}
             <div className="px-4 sm:px-6 py-3.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#7A746B] dark:text-[#A8A29E] bg-[#FCFBF8] dark:bg-[#191614]">
-              <span className="inline-flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#3B82F6] shrink-0" />
-                <span>Klik keperluan untuk melihat daftar barangnya</span>
-              </span>
+              <span>Klik jenis barang untuk melihat daftar lengkapnya</span>
               <button
                 type="button"
                 onClick={() => onOpenKpiPage(purposeRankMode)}
                 className="inline-flex items-center gap-1 font-bold text-[#211F1C] dark:text-[#F8F5EF] underline underline-offset-4 hover:text-[#C93622] dark:hover:text-[#F87171] transition-colors cursor-pointer"
               >
                 <span>
-                  Lihat semua barang {isPurposeNeg ? 'minus' : 'lebih'}
+                  Lihat semua barang {isPurposeNeg ? 'kurang' : 'lebih'}
                 </span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </section>
-
-          {/* PANEL 2: BARANG PRIORITAS DICEK (TOP 10) */}
-          <section className="stokku-panel overflow-hidden">
-            {/* Header */}
-            <div className="px-4 sm:px-6 pt-5 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAE4DB] dark:border-[#2C2723]">
-              <div className="min-w-0">
-                <h2 className="font-display font-extrabold text-[16px] sm:text-[17px] text-[#211F1C] dark:text-[#F8F5EF] leading-tight">
-                  Barang Prioritas Dicek
-                </h2>
-                <p className="text-xs text-[#77736D] dark:text-[#A8A29E] mt-0.5">
-                  Top 10 barang dengan selisih terbesar untuk cek stok lebih dulu
-                </p>
-              </div>
-
-              <div className="inline-flex items-center rounded-[10px] bg-[#F1EDE5] dark:bg-[#26221F] p-1 self-start sm:self-auto shrink-0">
-                <button
-                  type="button"
-                  onClick={() => onChangeRankMode('neg')}
-                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer ${
-                    isRankNeg
-                      ? 'bg-[#211E1B] text-white dark:bg-[#C93622] shadow-xs'
-                      : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white'
-                  }`}
-                >
-                  Minus
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onChangeRankMode('pos')}
-                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-bold transition-all cursor-pointer ${
-                    !isRankNeg
-                      ? 'bg-[#28794F] text-white shadow-xs'
-                      : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white'
-                  }`}
-                >
-                  Lebih
-                </button>
-              </div>
-            </div>
-
-            {/* Table Column Header */}
-            <div className="grid grid-cols-[26px_minmax(0,1fr)_96px_104px] sm:grid-cols-[32px_minmax(0,1fr)_165px_132px] items-center gap-2.5 px-4 sm:px-6 pt-3 pb-2 text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
-              <span>#</span>
-              <span>Barang</span>
-              <span>Porsi &amp; Keterangan</span>
-              <span className="text-right">Nilai</span>
-            </div>
-
-            {/* Top 10 Compact Rows */}
-            {rankedItems.length === 0 ? (
-              <div className="px-6 py-10 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
-                Tidak ada barang selisih pada kategori ini.
-              </div>
-            ) : (
-              <div className="divide-y divide-[#F0EBE2] dark:divide-[#292420]">
-                {rankedItems.map((item, idx) => {
-                  const val = isRankNeg ? item.negVal : item.posVal;
-                  const exactPct = (Math.abs(val) / totalRankedAbs) * 100;
-                  const sharePct = Math.min(100, Math.max(1, Math.round(exactPct)));
-                  const barPct = Math.min(100, Math.max(5, Math.round(exactPct)));
-
-                  return (
-                    <button
-                      key={item.name}
-                      type="button"
-                      onClick={() => onOpenPrioritas(item.name)}
-                      className="w-full text-left grid grid-cols-[26px_minmax(0,1fr)_96px_104px] sm:grid-cols-[32px_minmax(0,1fr)_165px_132px] items-center gap-2.5 px-4 sm:px-6 py-2.5 hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] transition-colors cursor-pointer group"
-                    >
-                      <span className="text-xs font-mono font-semibold text-[#7A746B] dark:text-[#9E9890] tabular-nums">
-                        {idx + 1}
-                      </span>
-
-                      <span className="text-[13px] font-semibold text-[#211F1C] dark:text-[#F8F5EF] truncate group-hover:text-[#C93622] dark:group-hover:text-white transition-colors">
-                        {item.name}
-                      </span>
-
-                      <div className="flex items-center gap-2 min-w-0">
-                        <div className="flex-1 h-1.5 rounded-full bg-[#ECE7DF] dark:bg-[#2E2925] overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              isRankNeg ? 'bg-[#C93622]' : 'bg-[#28794F]'
-                            }`}
-                            style={{ width: `${barPct}%` }}
-                          />
-                        </div>
-                        <span className="text-[11px] font-mono tabular-nums text-[#7A746B] dark:text-[#A8A29E] shrink-0 w-9 text-right">
-                          {isRankNeg ? '-' : '+'}
-                          {sharePct}%
-                        </span>
-                      </div>
-
-                      <span
-                        className={`text-right font-mono tabular-nums text-[13px] font-extrabold whitespace-nowrap ${
-                          isRankNeg
-                            ? 'text-[#B4301E] dark:text-[#F87171]'
-                            : 'text-[#28794F] dark:text-[#4ADE80]'
-                        }`}
-                      >
-                        {isRankNeg ? '-' : '+'}
-                        {formatRupiah(Math.abs(val), false)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Footer */}
-            <div className="px-4 sm:px-6 py-3.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[#7A746B] dark:text-[#A8A29E] bg-[#FCFBF8] dark:bg-[#191614]">
-              <span className="inline-flex items-center gap-1.5">
-                <Info className="w-3.5 h-3.5 text-[#7A746B] shrink-0" />
-                <span>Klik barang untuk melihat detail stok barangnya</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpenPrioritas(rankedItems[0]?.name || '__ALL__')}
-                className="inline-flex items-center gap-1 font-bold text-[#211F1C] dark:text-[#F8F5EF] underline underline-offset-4 hover:text-[#C93622] dark:hover:text-[#F87171] transition-colors cursor-pointer"
-              >
-                <span>Lihat semua {totalUniqueProducts} barang</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </section>
         </div>
 
-        {/* ================= RIGHT SUMMARY RAIL ================= */}
+        {/* ================= RIGHT SUMMARY RAIL (ANGKA UTAMA MUDAH DIBACA) ================= */}
         <aside className="space-y-4 min-w-0">
-          {/* CARD R1: STOK MINUS & STOK LEBIH COMBINED */}
+          {/* CARD R1: STOK KURANG & STOK LEBIH */}
           <section className="stokku-panel p-5">
             <button
               type="button"
@@ -533,16 +670,19 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
               className="w-full text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#6D675F] dark:text-[#A8A29E] group-hover:text-[#211F1C] dark:group-hover:text-white transition-colors">
-                  Stok Minus
+                <span className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF] group-hover:text-[#B4301E] dark:group-hover:text-[#F87171] transition-colors">
+                  Stok Kurang (Minus)
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#F9E4DF] dark:bg-[#3A1C19] text-[#B4301E] dark:text-[#FCA5A5] text-[11px] font-bold">
-                  {negProductsCount} barang
+                <span className="text-[11.5px] font-bold text-[#B4301E] dark:text-[#FCA5A5] whitespace-nowrap">
+                  {negProductsCount} barang →
                 </span>
               </div>
-              <div className="mt-1.5 font-display font-extrabold font-mono tabular-nums text-[25px] leading-tight tracking-tight text-[#B4301E] dark:text-[#F87171]">
+              <div className="mt-1 font-display font-extrabold font-mono tabular-nums text-[25px] leading-tight tracking-tight text-[#B4301E] dark:text-[#F87171]">
                 -{formatRupiah(Math.abs(totalNeg), false)}
               </div>
+              <p className="mt-1 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+                Fisik di gudang lebih sedikit dari catatan sistem
+              </p>
             </button>
 
             <div className="h-px bg-[#EAE4DB] dark:bg-[#2C2723] my-4" />
@@ -553,16 +693,19 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
               className="w-full text-left group cursor-pointer"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#6D675F] dark:text-[#A8A29E] group-hover:text-[#211F1C] dark:group-hover:text-white transition-colors">
-                  Stok Lebih
+                <span className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF] group-hover:text-[#28794F] dark:group-hover:text-[#4ADE80] transition-colors">
+                  Stok Lebih (Surplus)
                 </span>
-                <span className="px-2 py-0.5 rounded-md bg-[#E6F4EB] dark:bg-[#163324] text-[#28794F] dark:text-[#86EFAC] text-[11px] font-bold">
-                  {posProductsCount} barang
+                <span className="text-[11.5px] font-bold text-[#28794F] dark:text-[#86EFAC] whitespace-nowrap">
+                  {posProductsCount} barang →
                 </span>
               </div>
-              <div className="mt-1.5 font-display font-extrabold font-mono tabular-nums text-[25px] leading-tight tracking-tight text-[#28794F] dark:text-[#4ADE80]">
+              <div className="mt-1 font-display font-extrabold font-mono tabular-nums text-[25px] leading-tight tracking-tight text-[#28794F] dark:text-[#4ADE80]">
                 +{formatRupiah(Math.abs(totalPos), false)}
               </div>
+              <p className="mt-1 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+                Fisik di gudang lebih banyak dari catatan sistem
+              </p>
             </button>
           </section>
 
@@ -572,10 +715,10 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
             onClick={() => onOpenKpiPage('net')}
             className="stokku-net-card w-full text-left p-5 relative overflow-hidden cursor-pointer group transition-transform hover:-translate-y-0.5"
           >
-            {/* Subtle decorative rising trend bars matching reference */}
+            {/* Subtle decorative rising trend bars matching Stokku look */}
             <svg
               aria-hidden="true"
-              className="absolute right-4 top-4 w-16 h-16 opacity-35 pointer-events-none"
+              className="absolute right-4 top-4 w-16 h-16 opacity-30 pointer-events-none"
               viewBox="0 0 64 64"
               fill="none"
             >
@@ -593,21 +736,21 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
 
             <div className="relative z-10">
               <div className="text-xs font-semibold text-[#E5DFD8]">
-                Selisih bersih
+                Gabungan Selisih (Lebih - Kurang)
               </div>
-              <div className="mt-1.5 font-display font-extrabold font-mono tabular-nums text-[27px] leading-tight tracking-tight text-white">
+              <div className="mt-1.5 font-display font-extrabold font-mono tabular-nums text-[26px] leading-tight tracking-tight text-white">
                 {netTotal < -0.5 ? '-' : netTotal > 0.5 ? '+' : ''}
                 {formatRupiah(Math.abs(netTotal), false)}
               </div>
-              <p className="mt-2 text-[11.5px] leading-relaxed text-[#E2DBD3]/90 max-w-[240px]">
+              <p className="mt-2 text-[11.5px] leading-relaxed text-[#E2DBD3]/90 max-w-[250px]">
                 {netTotal >= 0
-                  ? 'Stok lebih menutupi kerugian, bukan berarti untung'
-                  : 'Total stok minus melebihi stok lebih pada periode ini'}
+                  ? 'Terlihat plus karena stok lebih menutup stok kurang — barang yang kurang tetap perlu dicek.'
+                  : 'Nilai barang yang kurang lebih besar dibanding stok lebih pada periode ini.'}
               </p>
             </div>
           </button>
 
-          {/* CARD R3: AKURASI STOK PAS */}
+          {/* CARD R3: KERAPIAN / BARANG YANG PAS */}
           <button
             type="button"
             onClick={() => onOpenKpiPage('pas')}
@@ -615,36 +758,38 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
           >
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-                Akurasi stok pas
+                Barang yang Jumlahnya Pas
               </span>
               <span className="font-display font-extrabold font-mono tabular-nums text-[21px] text-[#211F1C] dark:text-[#F8F5EF]">
                 {accExact}%
               </span>
             </div>
 
-            <div className="mt-3.5 h-3 w-full rounded-full bg-[#EAE5DC] dark:bg-[#2C2723] overflow-hidden">
+            <div className="mt-3 h-2.5 w-full rounded-full bg-[#EAE5DC] dark:bg-[#2C2723] overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#1E6A42] to-[#34A86B] transition-all duration-500"
                 style={{ width: `${Math.min(100, Math.max(4, accPctNum))}%` }}
               />
             </div>
 
-            <div className="mt-3 flex items-center gap-1.5 text-[11.5px] font-medium text-[#6D675F] dark:text-[#A8A29E]">
-              <ArrowUp className="w-3.5 h-3.5 text-[#28794F] dark:text-[#4ADE80] shrink-0" />
-              <span>
-                {pasProductCount} dari {totalUniqueProducts} barang pas
+            <div className="mt-3 flex items-center justify-between gap-2 text-[11.5px]">
+              <span className="font-medium text-[#6D675F] dark:text-[#A8A29E]">
+                {pasProductCount} dari {totalUniqueProducts} barang sesuai
+              </span>
+              <span className={`font-bold whitespace-nowrap ${accuracyStatus.tone}`}>
+                {accuracyStatus.label}
               </span>
             </div>
           </button>
 
-          {/* CARD R4: RINCIAN PER BAGIAN */}
+          {/* CARD R4: SELISIH PER AREA GUDANG / BAGIAN */}
           <section className="stokku-panel p-5">
             <div>
               <h3 className="font-display font-extrabold text-[15px] text-[#211F1C] dark:text-[#F8F5EF]">
-                Rincian per Bagian
+                Area Paling Banyak Selisih
               </h3>
               <p className="text-[11.5px] text-[#7A746B] dark:text-[#9E9890] mt-0.5">
-                Sebaran selisih stok di setiap divisi/bagian
+                Klik nama area untuk melihat daftar barang di area tersebut
               </p>
             </div>
 
@@ -662,8 +807,8 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
               ))}
             </div>
 
-            {/* Division List */}
-            <div className="mt-4 space-y-1">
+            {/* Area List with both Rp value & % */}
+            <div className="mt-3.5 space-y-1">
               {categorySlices.map((slice, idx) => (
                 <button
                   key={slice.category}
@@ -683,37 +828,39 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                       {slice.category}
                     </span>
                   </span>
-                  <span className="font-mono tabular-nums text-[13px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF] shrink-0">
-                    {slice.pct}%
+                  <span className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
+                    {Math.abs(slice.negVal) > 0.5 && (
+                      <span className="text-[11.5px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+                        -{formatRupiah(Math.abs(slice.negVal), false)}
+                      </span>
+                    )}
+                    <span className="text-[12.5px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF] w-9 text-right">
+                      {slice.pct}%
+                    </span>
                   </span>
                 </button>
               ))}
-            </div>
-
-            <div className="mt-3.5 pt-3 border-t border-[#EAE4DB] dark:border-[#2C2723] flex items-center gap-1.5 text-[11px] text-[#7A746B] dark:text-[#9E9890]">
-              <Info className="w-3.5 h-3.5 shrink-0" />
-              <span>Klik bagian untuk melihat detail barangnya</span>
             </div>
           </section>
         </aside>
       </div>
 
-      {/* ================= BOTTOM FULL-WIDTH BANNER: LAPORAN LABA RUGI BULANAN ================= */}
-      <section className="stokku-panel p-4 sm:px-6 sm:py-4.5">
+      {/* ================= BOTTOM FULL-WIDTH BANNER: RINGKASAN LABA RUGI BULANAN ================= */}
+      <section className="stokku-panel p-4 sm:px-6 sm:py-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="w-10 h-10 rounded-[11px] bg-[#211E1B] dark:bg-[#2C2622] text-white flex items-center justify-center shrink-0 shadow-xs">
               <FileText className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <h2 className="font-display font-extrabold text-[15px] text-[#211F1C] dark:text-[#F8F5EF]">
-                  Laporan Laba Rugi bulanan
+                  Ringkasan Laba Rugi Bulanan
                 </h2>
                 {pnlReport && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#F1EDE5] dark:bg-[#2A2521] text-[11px] font-bold text-[#5C564E] dark:text-[#D6D0C7]">
-                    {formatMonthId(pnlReport.monthKey)}
-                    {pnlMonthCount > 1 ? ` · ${pnlMonthCount} periode` : ''}
+                  <span className="text-xs font-semibold text-[#7A746B] dark:text-[#A8A29E]">
+                    · {formatMonthId(pnlReport.monthKey)}
+                    {pnlMonthCount > 1 ? ` (${pnlMonthCount} periode)` : ''}
                   </span>
                 )}
               </div>
@@ -721,8 +868,8 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                 {pnlReport
                   ? `Periode ${formatPnlPeriodRange(pnlReport)}${
                       pnlReport.branchName ? ` · ${pnlReport.branchName}` : ''
-                    } — Net Sales, COGS, Gross Profit, Biaya Operasional, dan Net Profit siap dicek.`
-                  : 'Dapatkan laporan laba rugi bulanan secara otomatis dari data transaksi Anda. Total COGS, Gross Profit, Biaya Operasional, dan Net Profit tersedia dalam satu laporan.'}
+                    } — klik angka di bawah untuk melihat rincian tiap pos.`
+                  : 'Unggah file Excel Laba Rugi untuk langsung melihat total penjualan, modal bahan, biaya operasional, dan untung bersih bulan ini.'}
               </p>
             </div>
           </div>
@@ -731,14 +878,14 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onOpenProfitLoss(pnlReport?.id)}
-              className="px-4 py-2.5 rounded-[10px] border border-[#DDD6CA] dark:border-[#3A342F] bg-white dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] text-xs font-bold hover:bg-[#FAF7F2] dark:hover:bg-[#2E2925] transition-colors cursor-pointer"
+              className="px-4 py-2.5 rounded-[10px] border border-[#DDD6CA] dark:border-[#3A342F] bg-white dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] text-xs font-bold hover:bg-[#FAF7F2] dark:hover:bg-[#2E2925] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Lihat Laba Rugi
+              Buka Laba Rugi
             </button>
             <button
               type="button"
               onClick={onUploadClick}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#C93622] hover:bg-[#B22D1B] text-white text-xs font-bold shadow-[0_6px_16px_-4px_rgba(201,54,34,0.45)] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#C93622] hover:bg-[#B22D1B] text-white text-xs font-bold shadow-[0_6px_16px_-4px_rgba(201,54,34,0.45)] transition-colors cursor-pointer whitespace-nowrap"
             >
               <Upload className="w-3.5 h-3.5" />
               <span>Unggah File</span>
@@ -746,44 +893,44 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
           </div>
         </div>
 
-        {/* If a P&L report is loaded, keep quick clickable metric summary strip cleanly integrated */}
+        {/* Plain-Indonesian P&L Strip (Penjualan, Modal Bahan, Untung Kotor, Biaya Operasional, Untung/Rugi Bersih) */}
         {pnlReport && (
           <div className="mt-4 pt-4 border-t border-[#EAE4DB] dark:border-[#2C2723] grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
             {(
               [
                 {
                   key: 'netSales',
-                  label: 'Net Sales',
+                  label: 'Penjualan Bersih',
                   value: formatSignedRupiah(pnlReport.netSales),
-                  sub: 'Acuan 100%',
+                  sub: 'Net Sales (100%)',
                   tone: 'text-[#211F1C] dark:text-[#F8F5EF]',
                 },
                 {
                   key: 'totalCogs',
-                  label: 'Total COGS',
+                  label: 'Modal Bahan (COGS)',
                   value: formatSignedRupiah(pnlReport.totalCogs),
-                  sub: `${formatPercentId(pnlPct(pnlReport.totalCogs))} Net Sales`,
+                  sub: `${formatPercentId(pnlPct(pnlReport.totalCogs))} dari penjualan`,
                   tone: 'text-[#211F1C] dark:text-[#F8F5EF]',
                 },
                 {
                   key: 'grossProfit',
-                  label: 'Gross Profit',
+                  label: 'Untung Kotor',
                   value: formatSignedRupiah(pnlReport.grossProfit),
-                  sub: `${formatPercentId(pnlPct(pnlReport.grossProfit))} Net Sales`,
+                  sub: `${formatPercentId(pnlPct(pnlReport.grossProfit))} dari penjualan`,
                   tone: 'text-[#211F1C] dark:text-[#F8F5EF]',
                 },
                 {
                   key: 'totalOpex',
                   label: 'Biaya Operasional',
                   value: formatSignedRupiah(pnlReport.totalOpex),
-                  sub: `${formatPercentId(pnlPct(pnlReport.totalOpex))} Net Sales`,
+                  sub: `${formatPercentId(pnlPct(pnlReport.totalOpex))} dari penjualan`,
                   tone: 'text-[#211F1C] dark:text-[#F8F5EF]',
                 },
                 {
                   key: 'netProfit',
-                  label: pnlReport.netProfit < 0 ? 'Net Loss' : 'Net Profit',
+                  label: pnlReport.netProfit < 0 ? 'Rugi Bersih' : 'Untung Bersih',
                   value: formatSignedRupiah(pnlReport.netProfit),
-                  sub: `${formatPercentId(pnlPct(pnlReport.netProfit))} Net Sales`,
+                  sub: `${formatPercentId(pnlPct(pnlReport.netProfit))} dari penjualan`,
                   tone:
                     pnlReport.netProfit < 0
                       ? 'text-[#B4301E] dark:text-[#F87171]'
