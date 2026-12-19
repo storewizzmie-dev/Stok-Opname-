@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import {
-  ArrowDownRight, ArrowUpRight, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList,
-  Info, MapPin, PackageSearch, Search, SlidersHorizontal,
+  ArrowDownRight, ArrowLeft, ArrowUpRight, Box, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList,
+  HelpCircle, History, Info, MapPin, PackageSearch, Search, SlidersHorizontal,
 } from 'lucide-react';
 import {
   buildSelisihFormulaBreakdown, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
@@ -537,6 +537,325 @@ function isAllowedInHarian(productName: string): boolean {
   return HARIAN_ALLOWED_SET.has(normalizeHarianItemKey(productName));
 }
 
+const SHORT_MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+function formatShortDateTab(d: string): string {
+  const parts = d.split('-');
+  if (parts.length !== 3) return d;
+  const day = Number(parts[2]);
+  const monthIdx = Number(parts[1]) - 1;
+  return `${day} ${SHORT_MONTHS_ID[monthIdx] ?? parts[1]}`;
+}
+
+function getItemInitials(name: string): string {
+  const cleaned = name
+    .replace(/^(wip|dbl)\s*[-–—]\s*/i, '')
+    .replace(/[^a-zA-Z0-9\s]/g, ' ')
+    .trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0]?.slice(0, 2) || 'ST').toUpperCase();
+}
+
+function HarianDetailCards({
+  rec,
+  isDay,
+  isOverride,
+  activeMonth,
+  productHistoryRecs,
+  hasProdStat,
+  onClearOverride,
+  onSelectHistoryRec,
+  onOpenHistoryChart,
+}: {
+  rec: Rec;
+  isDay: boolean;
+  isOverride: boolean;
+  activeMonth: string;
+  productHistoryRecs: Rec[];
+  hasProdStat: boolean;
+  onClearOverride: () => void;
+  onSelectHistoryRec: (r: Rec) => void;
+  onOpenHistoryChart: () => void;
+}) {
+  const [showFormulaSteps, setShowFormulaSteps] = useState(false);
+  const r = rec.row;
+  const raw = rec.raw;
+  const f = useMemo(() => buildSelisihFormulaBreakdown(rec.meta), [rec.meta]);
+  const pack = formatCompactContainerDiff(r[4], r[1], r[0]);
+  const recTone = tone(r[6], r[4]);
+  const initials = getItemInitials(r[0]);
+  const statusText = raw[15] || 'Authorized';
+  const dateSub = isOverride || isDay ? formatDateId(rec.date) : `Akumulasi ${formatMonthId(activeMonth)}`;
+  const skuSub = raw[13] ? `${raw[13]} · ${dateSub}` : dateSub;
+  const displayVal = recTone === 'neg' && Math.abs(r[6]) <= 0.5 ? '−Rp 0' : rpFull(r[6]);
+
+  const avatarToneCls =
+    recTone === 'neg'
+      ? 'bg-[#FCECE9] text-[#B4301E] dark:bg-[#3A1C19] dark:text-[#FCA5A5]'
+      : recTone === 'pos'
+      ? 'bg-[#E6F5EC] text-[#28794F] dark:bg-[#153122] dark:text-[#86EFAC]'
+      : 'bg-[#F1EDE5] text-[#5C564E] dark:bg-[#2A2521] dark:text-[#D6D0C7]';
+
+  const heroBoxCls =
+    recTone === 'neg'
+      ? 'bg-[#FFF1EE] border-[#F8DCD6] dark:bg-[#2E1816] dark:border-[#4A2521]'
+      : recTone === 'pos'
+      ? 'bg-[#ECF9F1] border-[#CDECD9] dark:bg-[#132B1F] dark:border-[#1E4732]'
+      : 'bg-[#F6F3EC] border-[#E7E1D6] dark:bg-[#25211D] dark:border-[#35302B]';
+
+  const valToneCls =
+    recTone === 'neg'
+      ? 'text-[#B4301E] dark:text-[#F87171]'
+      : recTone === 'pos'
+      ? 'text-[#28794F] dark:text-[#4ADE80]'
+      : 'text-[#211F1C] dark:text-[#F8F5EF]';
+
+  const subToneCls =
+    recTone === 'neg'
+      ? 'text-[#9A3426] dark:text-[#FCA5A5]'
+      : recTone === 'pos'
+      ? 'text-[#236945] dark:text-[#86EFAC]'
+      : 'text-[#6D675F] dark:text-[#A8A29E]';
+
+  return (
+    <div className="space-y-4">
+      {isOverride && !isDay && (
+        <button
+          type="button"
+          onClick={onClearOverride}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:text-[#C93622] dark:hover:text-white transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Kembali ke akumulasi {formatMonthId(activeMonth)}</span>
+        </button>
+      )}
+
+      {/* CARD 1: ITEM HEADER + NILAI SELISIH HIGHLIGHT */}
+      <section className="stokku-panel p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 ${avatarToneCls}`}>
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-display font-extrabold text-[15.5px] leading-snug text-[#211F1C] dark:text-[#F8F5EF] break-words">
+                {r[0]}
+              </h2>
+              <p className="text-[11.5px] text-[#7A746B] dark:text-[#9E9890] mt-0.5 truncate">
+                {skuSub}
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-[#E6F6EC] dark:bg-[#163324] text-[#1F7A4C] dark:text-[#4ADE80] text-[11px] font-bold shrink-0">
+            {statusText}
+          </span>
+        </div>
+
+        <div className={`mt-4 rounded-xl border p-4 ${heroBoxCls}`}>
+          <div className="text-[11.5px] font-semibold text-[#7A746B] dark:text-[#B5AFA6]">
+            Nilai selisih
+          </div>
+          <div className={`mt-1 font-mono tabular-nums text-[24px] sm:text-[26px] font-extrabold leading-tight tracking-tight ${valToneCls}`}>
+            {displayVal}
+          </div>
+          <p className={`mt-1.5 text-[12px] font-medium leading-relaxed ${subToneCls}`}>
+            {formatSignedQty(r[4])} {r[1]}
+            {pack ? ` · ${pack}` : ''} dari catatan sistem
+          </p>
+        </div>
+      </section>
+
+      {/* CARD 2: STOK BREAKDOWN + KONVERSI KEMASAN */}
+      <section className="stokku-panel p-5">
+        <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
+          Stok
+        </h3>
+
+        <div className="mt-3.5 space-y-2.5 text-[13.5px]">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">Sistem</span>
+            <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+              {formatQty(r[2])} {r[1]}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">Fisik</span>
+            <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+              {formatQty(r[3])} {r[1]}
+            </span>
+          </div>
+          <div className="pt-2.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-3">
+            <span className="font-bold text-[#211F1C] dark:text-[#F8F5EF]">Selisih</span>
+            <span className={`font-mono tabular-nums font-extrabold ${valToneCls}`}>
+              {formatSignedQty(r[4])} {r[1]}
+            </span>
+          </div>
+        </div>
+
+        {(f.specText || f.conversionSteps.length > 0 || f.wasConvertedFromFile) && (
+          <div className="mt-4 rounded-xl bg-[#F5F2EB] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28] px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[12px] text-[#5C564E] dark:text-[#D0C9C0]">
+              <span className="inline-flex items-center gap-2 min-w-0">
+                <Box className="w-3.5 h-3.5 text-[#7A746B] shrink-0" />
+                <span className="truncate font-medium">
+                  Konversi kemasan: {f.specText || `${raw[1]} → ${r[1]}`}
+                </span>
+              </span>
+              {f.conversionSteps.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowFormulaSteps((v) => !v)}
+                  className="text-[11px] font-bold text-[#C93622] dark:text-[#FCA5A5] hover:underline shrink-0 cursor-pointer"
+                >
+                  {showFormulaSteps ? 'Tutup' : 'Rumus'}
+                </button>
+              )}
+            </div>
+
+            {showFormulaSteps && (
+              <div className="mt-2.5 pt-2.5 border-t border-[#E4DDD2] dark:border-[#342F2A] space-y-2 text-[11.5px]">
+                {f.wasConvertedFromFile && (
+                  <p className="text-[#5C564E] dark:text-[#C5BFB6]">
+                    Di Excel tercatat <strong className="font-mono">{formatSignedQty(f.originalDiffQty)} {f.originalUnit}</strong>, dikonversi ke <strong className="font-mono">{formatSignedQty(r[4])} {r[1]}</strong>.
+                  </p>
+                )}
+                {f.conversionSteps.map((st, idx) => (
+                  <div key={idx} className="space-y-0.5">
+                    <div className="flex items-center justify-between gap-2 font-mono text-[#211F1C] dark:text-[#F8F5EF]">
+                      <span>{st.formulaText}</span>
+                      <strong>= {st.resultText}</strong>
+                    </div>
+                    <p className="text-[11px] text-[#7A746B] dark:text-[#9E9890]">{st.explanationText}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* CARD 3: INFO BARANG */}
+      <section className="stokku-panel p-5">
+        <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
+          Info barang
+        </h3>
+
+        <dl className="mt-3 divide-y divide-[#F0EBE2] dark:divide-[#292420] text-[13px]">
+          {[
+            { label: 'Grup produk', value: raw[14] || raw[12] || '—' },
+            { label: 'Kategori', value: raw[8] || '—' },
+            { label: 'Keperluan', value: raw[12] || '—' },
+            { label: 'Harga satuan', value: `${formatRupiah(r[5], false)} / ${r[1]}`, num: true },
+            { label: 'No. Stock Opname', value: raw[10] || '—', num: true },
+            { label: 'Satuan Excel', value: `${raw[1] || r[1]} (${formatSignedQty(raw[4])})`, num: true },
+            { label: 'Cabang / Lokasi', value: [raw[9], raw[11]].filter(Boolean).join(' · ') || '—' },
+          ].map((row) => (
+            <div key={row.label} className="py-2.5 flex items-baseline justify-between gap-3">
+              <dt className="text-[#7A746B] dark:text-[#A8A29E] font-medium shrink-0">
+                {row.label}
+              </dt>
+              <dd
+                className={`text-right font-bold text-[#211F1C] dark:text-[#F8F5EF] break-words min-w-0 ${
+                  row.num ? 'font-mono tabular-nums' : ''
+                }`}
+              >
+                {row.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        {raw[7] && (
+          <div className="mt-3 rounded-xl bg-[#FAF7F2] dark:bg-[#231F1C] border border-[#EAE4DB] dark:border-[#2F2A25] px-3 py-2.5 text-[12px] text-[#5C564E] dark:text-[#C5BFB6] flex items-start gap-2">
+            <ClipboardList className="w-3.5 h-3.5 mt-0.5 shrink-0 text-[#7A746B]" />
+            <span>{raw[7]}</span>
+          </div>
+        )}
+      </section>
+
+      {/* CARD 4 (ONLY WHEN MULTIPLE DATES EXIST): CATATAN PER TANGGAL + GRAFIK RIWAYAT */}
+      {!isDay && !isOverride && productHistoryRecs.length > 0 && (
+        <section className="stokku-panel p-5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
+              Catatan per tanggal
+            </h3>
+            <span className="text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+              {productHistoryRecs.length} hari
+            </span>
+          </div>
+
+          <div className="mt-3 divide-y divide-[#F0EBE2] dark:divide-[#292420]">
+            {productHistoryRecs.slice().reverse().map((hr, idx) => {
+              const hrTone = tone(hr.row[6], hr.row[4]);
+              const hrValCls =
+                hrTone === 'neg'
+                  ? 'text-[#B4301E] dark:text-[#F87171]'
+                  : hrTone === 'pos'
+                  ? 'text-[#28794F] dark:text-[#4ADE80]'
+                  : 'text-[#6D675F] dark:text-[#A8A29E]';
+              return (
+                <button
+                  key={`${hr.date}-${idx}`}
+                  type="button"
+                  onClick={() => onSelectHistoryRec(hr)}
+                  className="w-full py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] -mx-2 px-2 rounded-lg transition-colors cursor-pointer group"
+                >
+                  <div className="min-w-0">
+                    <div className="text-[12.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] group-hover:text-[#C93622] dark:group-hover:text-white transition-colors">
+                      {formatShortDateTab(hr.date)}
+                      <span className="ml-1.5 text-[11px] font-medium text-[#7A746B] dark:text-[#9E9890]">
+                        ({dow(hr.date)})
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-[#7A746B] dark:text-[#9E9890]">
+                      Sistem {formatQty(hr.row[2])} → Fisik {formatQty(hr.row[3])} {hr.row[1]}
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <div className={`text-[12.5px] font-mono tabular-nums font-extrabold ${hrValCls}`}>
+                      {hrTone === 'neg' && Math.abs(hr.row[6]) <= 0.5 ? '−Rp 0' : rp(hr.row[6])}
+                    </div>
+                    <div className={`text-[11px] font-mono tabular-nums font-semibold ${hrValCls}`}>
+                      {formatSignedQty(hr.row[4])} {hr.row[1]}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {hasProdStat && (
+            <button
+              type="button"
+              onClick={onOpenHistoryChart}
+              className="mt-3.5 w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#DFD8CC] dark:border-[#342F2A] bg-[#FAF8F4] dark:bg-[#231F1C] hover:border-[#C93622]/45 text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] transition-colors cursor-pointer"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>Lihat grafik &amp; riwayat barang ini</span>
+            </button>
+          )}
+        </section>
+      )}
+
+      {(isDay || isOverride) && hasProdStat && (
+        <button
+          type="button"
+          onClick={onOpenHistoryChart}
+          className="stokku-panel w-full px-4 py-3 flex items-center justify-between gap-2 text-[12.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622]/45 transition-colors cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2">
+            <History className="w-4 h-4 text-[#C93622]" />
+            <span>Lihat grafik &amp; riwayat barang ini</span>
+          </span>
+          <ChevronRight className="w-4 h-4 text-[#9B958C]" />
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function HarianV2(p: StockViewProps) {
   const isDay = p.viewScope === 'day';
   const harianScope: ViewScope = isDay ? 'day' : 'month';
@@ -554,9 +873,8 @@ export function HarianV2(p: StockViewProps) {
   const dates = useMemo(() => (isDay ? [p.activeDay] : s.activeDates), [isDay, p.activeDay, s.activeDates]);
   const recs = useRecords(harianData, dates);
   const allRecs = useRecords(harianData, s.allMonthDates);
-  const maxNeg = Math.max(1, ...s.dailyStats.map((d) => Math.abs(d.negVal)));
 
-  const [filter, setFilter] = useState<Filt>('all');
+  const [filter, setFilter] = useState<Filt>('neg');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState<Sort>('minus');
   const [limit, setLimit] = useState(60);
@@ -565,7 +883,8 @@ export function HarianV2(p: StockViewProps) {
   const [overrideRec, setOverrideRec] = useState<Rec | null>(null);
   const [showHistoryInDetail, setShowHistoryInDetail] = useState(false);
   const [desktop, setDesktop] = useState(false);
-  const detailPaneRef = useRef<HTMLElement | null>(null);
+  const detailPaneRef = useRef<HTMLDivElement | null>(null);
+  const dateStripRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -582,7 +901,9 @@ export function HarianV2(p: StockViewProps) {
     setSheetOpen(false);
   }, [p.activeDay, p.viewScope, p.activeMonth]);
 
-  useEffect(() => { setFilter('all'); }, [p.resetKey]);
+  useEffect(() => {
+    setFilter('neg');
+  }, [p.resetKey]);
 
   const items: Item[] = useMemo(() => {
     if (isDay) {
@@ -655,7 +976,6 @@ export function HarianV2(p: StockViewProps) {
         const diffQty = agg ? agg.diffQty : (ps.qtyByUnit[unit] ?? 0);
         const latest = agg?.latestRec ?? null;
 
-        // Synthesize a period Rec so clicking an item in month ("Semua") mode also displays the full RecordDetail card (Nilai Selisih, Sistem/Fisik, Rumus Konversi Pack, Metadata table)
         let synthRec: Rec | undefined;
         if (latest && agg) {
           const unitPrice = ps.lastUnitPrice || latest.row[5] || Number(latest.raw[5]) || 0;
@@ -665,7 +985,7 @@ export function HarianV2(p: StockViewProps) {
             agg.rawSys,
             agg.rawFis,
             agg.rawDiffQty,
-             Number(latest.raw[5]) || unitPrice,
+            Number(latest.raw[5]) || unitPrice,
             ps.netVal,
             latest.raw[7] || `Akumulasi ${agg.daysCount} hari opname pada ${formatMonthId(p.activeMonth)}`,
             ps.category || latest.raw[8] || '',
@@ -741,8 +1061,12 @@ export function HarianV2(p: StockViewProps) {
     };
   }, [items]);
 
+  // If the currently selected tab is 'neg' but has 0 items while items exist, gracefully show 'all'
+  const effectiveFilter: Filt =
+    filter === 'neg' && counts.neg === 0 && counts.all > 0 ? 'all' : filter;
+
   const shown = items
-    .filter((i) => passF(filter, i.val, i.qty))
+    .filter((i) => passF(effectiveFilter, i.val, i.qty))
     .filter((i) => !q || `${i.name} ${i.code} ${i.cat} ${i.sub}`.toLowerCase().includes(q.toLowerCase()))
     .sort(sorter(sort));
 
@@ -775,9 +1099,16 @@ export function HarianV2(p: StockViewProps) {
     }
   };
 
-  const harianLabel = isDay ? formatDateId(p.activeDay) : formatMonthId(p.activeMonth);
-  const dataKey = `${p.activeMonth}-${harianScope}-${isDay ? p.activeDay : 'month'}`;
-  const listKey = `${dataKey}-${filter}-${sort}`;
+  const accuracy = s.totalRowsCount
+    ? Number(((s.totalPasRowsCount / s.totalRowsCount) * 100).toFixed(2)).toLocaleString('id-ID')
+    : '0';
+  const diffRowsCount = Math.max(0, s.totalRowsCount - s.totalPasRowsCount);
+  const netToneCls =
+    s.netTotal < -0.5
+      ? 'text-[#B4301E] dark:text-[#F87171]'
+      : s.netTotal > 0.5
+      ? 'text-[#28794F] dark:text-[#4ADE80]'
+      : 'text-[#211F1C] dark:text-[#F8F5EF]';
 
   const detailEyebrow = activeRec
     ? overrideRec || isDay
@@ -785,19 +1116,24 @@ export function HarianV2(p: StockViewProps) {
       : `${formatMonthId(p.activeMonth)} · ${activeRec.raw[8] || selectedItem?.cat || ''}`
     : '';
 
-  const renderDetailContent = () => {
+  const renderRightInspector = () => {
     if (!activeRec) {
-      return <div className="s3-empty">Pilih barang di daftar untuk melihat rincian.</div>;
+      return (
+        <div className="stokku-panel p-8 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
+          Pilih barang di sebelah kiri untuk melihat rincian stoknya.
+        </div>
+      );
     }
     if (showHistoryInDetail && activeProdStat) {
       return (
-        <div className="space-y-4">
+        <div className="stokku-panel p-5 space-y-4">
           <button
             type="button"
-            className="s3-more !mt-0"
             onClick={() => setShowHistoryInDetail(false)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:text-[#C93622] dark:hover:text-white transition-colors cursor-pointer"
           >
-            ← Kembali ke rincian perhitungan
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Kembali ke rincian barang</span>
           </button>
           <ProductDetail
             ps={activeProdStat}
@@ -805,182 +1141,392 @@ export function HarianV2(p: StockViewProps) {
             onOpenRec={(r) => {
               setOverrideRec(r);
               setShowHistoryInDetail(false);
-              if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
             }}
           />
         </div>
       );
     }
     return (
-      <div className="space-y-4">
-        {overrideRec && !isDay && (
-          <button
-            type="button"
-            className="s3-more !mt-0"
-            onClick={() => setOverrideRec(null)}
-          >
-            ← Kembali ke akumulasi {formatMonthId(p.activeMonth)}
-          </button>
-        )}
-        <RecordDetail rec={activeRec} />
-        {!isDay && !overrideRec && productHistoryRecs.length > 0 && (
-          <div>
-            <div className="s3-eyebrow mb-2">Catatan per tanggal · ketuk untuk rincian tanggal</div>
-            <ul className="s3-ledger">
-              {productHistoryRecs.slice().reverse().map((r, i) => {
-                const rTone = tone(r.row[6], r.row[4]);
-                const rPack = formatCompactContainerDiff(r.row[4], r.row[1], r.row[0]);
-                return (
-                  <li key={r.date + i}>
-                    <button
-                      type="button"
-                      className="s3-line"
-                      onClick={() => {
-                        setOverrideRec(r);
-                        if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
-                      }}
-                    >
-                      <span className={`s3-line-edge s3-bg-${rTone}`} />
-                      <span className="s3-line-date"><b>{dayNum(r.date)}</b><small>{dow(r.date)}</small></span>
-                      <span className="s3-line-main">
-                        <b className="s3-mono text-xs">{r.raw[10] || 'Tanpa nomor'}</b>
-                        <small>Sistem {formatQty(r.row[2])} → Fisik {formatQty(r.row[3])} {r.row[1]}</small>
-                      </span>
-                      <span className="s3-line-val">
-                        <b className={`s3-t-${rTone}`}>{formatSignedQty(r.row[4])} {r.row[1]}</b>
-                        <small className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 0.5 ? '−Rp 0' : rp(r.row[6])}</small>
-                        {rPack && (
-                          <small className={`s3-pack ${rTone === 'neg' ? 's3-t-neg font-semibold' : rTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>
-                            {rPack}
-                          </small>
-                        )}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        )}
-        {activeProdStat && (
-          <button
-            type="button"
-            className="s3-more mt-3"
-            onClick={() => {
-              setShowHistoryInDetail(true);
-              if (detailPaneRef.current) detailPaneRef.current.scrollTop = 0;
-            }}
-          >
-            Lihat grafik &amp; riwayat barang ini <ChevronRight className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+      <HarianDetailCards
+        rec={activeRec}
+        isDay={isDay}
+        isOverride={Boolean(overrideRec)}
+        activeMonth={p.activeMonth}
+        productHistoryRecs={productHistoryRecs}
+        hasProdStat={Boolean(activeProdStat)}
+        onClearOverride={() => setOverrideRec(null)}
+        onSelectHistoryRec={(r) => setOverrideRec(r)}
+        onOpenHistoryChart={() => setShowHistoryInDetail(true)}
+      />
     );
   };
 
   return (
     <motion.div
-      className="s3-page"
-      initial={{ opacity: 0, y: 10 }}
+      className="space-y-4"
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.32, ease }}
+      transition={{ duration: 0.25, ease }}
     >
-      <DateTape {...p} summary={s} data={harianData} maxNeg={maxNeg} monthPickerOnly />
-
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={dataKey}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -6 }}
-          transition={{ duration: 0.24, ease }}
+      {/* Mobile-only compact header bar (PC uses existing sticky Stokku topbar) */}
+      <div className="flex lg:hidden items-center justify-between gap-2.5 pt-0.5">
+        <div className="min-w-0">
+          <h1 className="font-display font-extrabold text-xl tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+            Harian
+          </h1>
+          <p className="text-xs text-[#77736D] dark:text-[#A8A29E] truncate">
+            {isDay ? formatDateId(p.activeDay) : formatMonthId(p.activeMonth)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={p.onOpenRangePicker}
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-[#211E1B] dark:bg-[#C93622] text-white text-xs font-semibold shadow-xs cursor-pointer shrink-0 active:scale-95 transition-transform"
         >
-          <SummaryTicket
-            s={s}
-            label={harianLabel}
-            extra={
-              p.onOpenInfo && (
-                <button type="button" className="s3-link" onClick={() => p.onOpenInfo?.('harian')}>
-                  <Info className="w-3.5 h-3.5" /> Cara membaca halaman ini
-                </button>
-              )
-            }
-          />
-        </motion.div>
-      </AnimatePresence>
+          <CalendarRange className="w-3.5 h-3.5" />
+          <span>Ubah Tanggal</span>
+        </button>
+      </div>
 
-      <div className="s3-cols s3-cols-explorer">
-        <section className="s3-card s3-list-card s3-sticky-list">
-          <div className="s3-list-sticky">
-            <header className="s3-list-head">
-              <div>
-                <div className="s3-eyebrow">{isDay ? 'Baris Excel' : 'Akumulasi per barang'}</div>
-                <h3 className="s3-h3">Rincian barang</h3>
-              </div>
-              <span className="s3-hint">{shown.length} tampil</span>
-            </header>
-            <Seg
-              id="harian-f"
-              value={filter}
-              onChange={setFilter}
-              full
-              options={[['neg', 'Minus', counts.neg], ['pos', 'Lebih', counts.pos], ['pas', 'Pas', counts.pas], ['all', 'Semua', counts.all]] as const}
-            />
-            <ItemToolbar q={q} setQ={setQ} sort={sort} setSort={setSort} placeholder="Cari nama, kode, kategori…" />
-          </div>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={listKey}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.24, ease }}
+      {/* ================= ROW 1: HORIZONTAL DATE TABS ================= */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          ref={dateStripRef}
+          className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full scrollbar-none"
+        >
+          <button
+            type="button"
+            onClick={() => p.onSetScope('month')}
+            className={`px-3.5 py-1.5 rounded-[10px] text-[12.5px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              !isDay
+                ? 'bg-[#FFFEFA] dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] border border-[#DDD5C9] dark:border-[#3A342F] shadow-[0_1px_3px_rgba(33,30,27,0.06)]'
+                : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
+            }`}
+          >
+            Semua tanggal
+          </button>
+
+          {s.allMonthDates.map((d) => {
+            const active = isDay && d === p.activeDay;
+            return (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  p.onSelectDay(d);
+                  p.onSetScope('day');
+                }}
+                className={`px-3 py-1.5 rounded-[10px] text-[12.5px] font-semibold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#FFFEFA] dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] font-bold border border-[#DDD5C9] dark:border-[#3A342F] shadow-[0_1px_3px_rgba(33,30,27,0.06)]'
+                    : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
+                }`}
+              >
+                {formatShortDateTab(d)}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {p.allMonths.length > 1 && (
+            <select
+              value={p.activeMonth}
+              onChange={(e) => {
+                p.onSelectMonth(e.target.value);
+                p.onSetScope('month');
+              }}
+              aria-label="Pilih bulan"
+              className="px-3 py-1.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] outline-none cursor-pointer"
             >
-              <ul className="s3-items">
-                {shown.slice(0, limit).map((it, i) => (
-                  <div key={it.key} className={desktop && selectedItem?.key === it.key ? 's3-item-on' : ''}>
-                    <ItemLine
-                      it={it}
-                      i={i}
-                      swapValAndQty
-                      onOpen={() => handleSelectItem(it)}
-                    />
-                  </div>
-                ))}
-              </ul>
-              {!shown.length && <div className="s3-empty">Tidak ada barang untuk saringan ini.</div>}
-              {shown.length > limit && (
-                <button type="button" className="s3-more" onClick={() => setLimit(limit + 60)}>
-                  Tampilkan {Math.min(60, shown.length - limit)} lagi
-                </button>
-              )}
-            </motion.div>
-          </AnimatePresence>
+              {p.allMonths.map((m) => (
+                <option key={m} value={m}>
+                  {formatMonthId(m)}
+                </option>
+              ))}
+            </select>
+          )}
+          {p.onOpenInfo && (
+            <button
+              type="button"
+              onClick={() => p.onOpenInfo?.('harian')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-[10px] text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/60 dark:hover:bg-[#24201C] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <HelpCircle className="w-3.5 h-3.5" />
+              <span>Cara baca</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* ================= ROW 2: 5-COLUMN UNIFIED KPI STRIP CARD ================= */}
+      <section className="stokku-panel overflow-hidden">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#EAE4DB] dark:divide-[#2C2723]">
+          {/* Col 1: Selisih bersih */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Selisih bersih
+            </div>
+            <div className={`mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight break-words ${netToneCls}`}>
+              {rpFull(s.netTotal)}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+              Minus + lebih
+            </div>
+          </div>
+
+          {/* Col 2: Total minus */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Total minus
+            </div>
+            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] break-words">
+              {s.totalNeg < -0.5 ? `−${formatRupiah(Math.abs(s.totalNeg), false)}` : 'Rp 0'}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+              Fisik kurang dari sistem
+            </div>
+          </div>
+
+          {/* Col 3: Total lebih */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Total lebih
+            </div>
+            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] break-words">
+              {s.totalPos > 0.5 ? `+${formatRupiah(Math.abs(s.totalPos), false)}` : 'Rp 0'}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+              Fisik lebih dari sistem
+            </div>
+          </div>
+
+          {/* Col 4: Akurasi stok */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Akurasi stok
+            </div>
+            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+              {accuracy}%
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+              {diffRowsCount.toLocaleString('id-ID')} catatan punya selisih
+            </div>
+          </div>
+
+          {/* Col 5: Barang dicek */}
+          <div className="p-4 sm:p-5 min-w-0 col-span-2 sm:col-span-1">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Barang dicek
+            </div>
+            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+              {items.length}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+              {s.activeDates.length} hari · {counts.pas} barang pas
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= ROW 3: MASTER-DETAIL WORKSPACE ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_375px] xl:grid-cols-[minmax(0,1.3fr)_415px] gap-5 items-start">
+        {/* LEFT PANEL: FILTER TABS + SEARCH + CLEAN ITEM TABLE */}
+        <section className="stokku-panel overflow-hidden min-w-0">
+          {/* Status Filter Tabs (Minus / Lebih / Pas / Semua) */}
+          <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#EAE4DB] dark:border-[#2C2723] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    ['neg', 'Minus', counts.neg],
+                    ['pos', 'Lebih', counts.pos],
+                    ['pas', 'Pas', counts.pas],
+                    ['all', 'Semua', counts.all],
+                  ] as const
+                ).map(([key, label, count]) => {
+                  const isActive = effectiveFilter === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFilter(key)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap ${
+                        isActive
+                          ? 'bg-[#F0ECE4] dark:bg-[#2B2622] text-[#211F1C] dark:text-[#F8F5EF] font-extrabold'
+                          : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+                      }`}
+                    >
+                      <span>{label}</span>
+                      <span className="font-mono tabular-nums text-[11.5px] opacity-75">
+                        {count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className="text-[11.5px] font-medium text-[#7A746B] dark:text-[#9E9890]">
+                {shown.length} barang
+              </span>
+            </div>
+
+            {/* Clean Search + Sort Toolbar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-[10px] border border-[#E5DFD5] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#1A1715] focus-within:border-[#C93622]/60 transition-colors">
+                <Search className="w-3.5 h-3.5 text-[#8A837A] shrink-0" />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cari nama barang, kode SKU, atau kategori..."
+                  className="w-full bg-transparent outline-none text-[12.5px] text-[#211F1C] dark:text-[#F8F5EF] placeholder:text-[#948E85]"
+                />
+              </label>
+
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+                aria-label="Urutkan barang"
+                className="px-3 py-2 rounded-[10px] border border-[#E5DFD5] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#1A1715] text-[12px] font-semibold text-[#211F1C] dark:text-[#F8F5EF] outline-none cursor-pointer shrink-0"
+              >
+                <option value="minus">Minus terbesar</option>
+                <option value="plus">Lebih terbesar</option>
+                <option value="abs">Selisih terbesar</option>
+                <option value="name">Nama A–Z</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Table Column Headers */}
+          <div className="grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+            <span>Barang</span>
+            <span className="hidden sm:block">Kategori</span>
+            <span className="text-right">Stok / Selisih</span>
+            <span className="text-right">Nilai</span>
+          </div>
+
+          {/* Item Rows */}
+          {shown.length === 0 ? (
+            <div className="px-6 py-12 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
+              Tidak ada barang untuk saringan ini.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#F0EBE2] dark:divide-[#28231F]">
+              {shown.slice(0, limit).map((it) => {
+                const t = tone(it.val, it.qty);
+                const isSelected = desktop && selectedItem?.key === it.key;
+                const valText = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rpFull(it.val);
+                const initials = getItemInitials(it.name);
+
+                const avatarCls =
+                  t === 'neg'
+                    ? 'bg-[#FCECE9] text-[#B4301E] dark:bg-[#3A1C19] dark:text-[#FCA5A5]'
+                    : t === 'pos'
+                    ? 'bg-[#E6F5EC] text-[#28794F] dark:bg-[#153122] dark:text-[#86EFAC]'
+                    : 'bg-[#F1EDE5] text-[#5C564E] dark:bg-[#2A2521] dark:text-[#D6D0C7]';
+
+                const valCls =
+                  t === 'neg'
+                    ? 'text-[#B4301E] dark:text-[#F87171]'
+                    : t === 'pos'
+                    ? 'text-[#28794F] dark:text-[#4ADE80]'
+                    : 'text-[#6D675F] dark:text-[#A8A29E]';
+
+                return (
+                  <button
+                    key={it.key}
+                    type="button"
+                    onClick={() => handleSelectItem(it)}
+                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer group ${
+                      isSelected
+                        ? 'bg-[#FFF5F2] dark:bg-[#2A1B18]'
+                        : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+                    }`}
+                  >
+                    {/* Col 1: Monogram Avatar + Name + SKU */}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center text-[11.5px] font-extrabold shrink-0 ${avatarCls}`}
+                      >
+                        {initials}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[13px] sm:text-[13.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] truncate group-hover:text-[#C93622] dark:group-hover:text-white transition-colors">
+                          {it.name}
+                        </div>
+                        <div className="text-[11px] font-mono text-[#7A746B] dark:text-[#9E9890] truncate mt-0.5">
+                          {it.code || it.cat || '—'}
+                          <span className="sm:hidden">{it.cat ? ` · ${it.cat}` : ''}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Col 2: Kategori (desktop/tablet) */}
+                    <div className="hidden sm:block min-w-0">
+                      <span className="inline-block max-w-full truncate px-2 py-0.5 rounded-md bg-[#F3EFE7] dark:bg-[#28231F] text-[11px] font-semibold text-[#5C564E] dark:text-[#C5BFB6]">
+                        {it.cat || '—'}
+                      </span>
+                    </div>
+
+                    {/* Col 3: Stok Sistem + Selisih Qty */}
+                    <div className="text-right min-w-0">
+                      <div className="text-[12.5px] font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF] truncate">
+                        {it.sys !== null ? `${formatQty(it.sys)} ${it.unit}` : it.qtyText}
+                      </div>
+                      <div className={`text-[11px] font-mono tabular-nums font-semibold truncate mt-0.5 ${valCls}`}>
+                        {it.qtyText}
+                      </div>
+                    </div>
+
+                    {/* Col 4: Nilai Rupiah + Pack */}
+                    <div className="text-right min-w-0">
+                      <div className={`text-[12.5px] sm:text-[13px] font-mono tabular-nums font-extrabold whitespace-nowrap ${valCls}`}>
+                        {valText}
+                      </div>
+                      {it.packText && (
+                        <div className="text-[10.5px] font-medium text-[#7A746B] dark:text-[#9E9890] truncate mt-0.5">
+                          {it.packText}
+                        </div>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {shown.length > limit && (
+            <div className="p-3.5 border-t border-[#EAE4DB] dark:border-[#2C2723] bg-[#FCFBF8] dark:bg-[#191614]">
+              <button
+                type="button"
+                onClick={() => setLimit(limit + 60)}
+                className="w-full py-2 rounded-lg text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:bg-[#F0ECE4] dark:hover:bg-[#26221F] transition-colors cursor-pointer"
+              >
+                Tampilkan {Math.min(60, shown.length - limit)} barang lagi
+              </button>
+            </div>
+          )}
         </section>
 
+        {/* RIGHT PANEL: STICKY 3-CARD INSPECTOR (DESKTOP >= 1024px) */}
         {desktop && (
-          <section ref={detailPaneRef} className="s3-card s3-detail-pane" data-lenis-prevent>
+          <div ref={detailPaneRef} className="lg:sticky lg:top-[84px] min-w-0">
             <AnimatePresence mode="wait">
-              {activeRec ? (
-                <motion.div
-                  key={`${activeRec.row[0]}-${activeRec.date}-${overrideRec ? 'ov' : 'base'}-${showHistoryInDetail ? 'hist' : 'rec'}`}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.24, ease }}
-                >
-                  <div className="s3-eyebrow">{detailEyebrow}</div>
-                  <h2 className="s3-sheet-title mb-4">{activeRec.row[0]}</h2>
-                  {renderDetailContent()}
-                </motion.div>
-              ) : (
-                <div className="s3-empty">Pilih barang di daftar.</div>
-              )}
+              <motion.div
+                key={`${activeRec?.row[0] ?? 'empty'}-${activeRec?.date ?? ''}-${overrideRec ? 'ov' : 'base'}-${showHistoryInDetail ? 'hist' : 'rec'}`}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.18, ease }}
+              >
+                {renderRightInspector()}
+              </motion.div>
             </AnimatePresence>
-          </section>
+          </div>
         )}
       </div>
 
+      {/* MOBILE / TABLET DETAIL SHEET (< 1024px) */}
       <Sheet
         open={!desktop && sheetOpen && !!activeRec}
         onClose={() => {
@@ -991,7 +1537,7 @@ export function HarianV2(p: StockViewProps) {
         eyebrow={detailEyebrow}
         title={activeRec?.row[0]}
       >
-        {renderDetailContent()}
+        {renderRightInspector()}
       </Sheet>
     </motion.div>
   );
