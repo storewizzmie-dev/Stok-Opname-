@@ -88,6 +88,8 @@ import {
 import { PoBahanView } from './components/PoBahanView';
 import { PemakaianBahanView } from './components/PemakaianBahanView';
 import { WaveBottomNavbar } from './components/WaveBottomNavbar';
+import { DesktopSidebar } from './components/DesktopSidebar';
+import { BerandaDashboardView } from './components/BerandaDashboardView';
 import {
   loadPoStoreFromStorage,
   mergeIngestResult,
@@ -1073,11 +1075,31 @@ export default function App() {
       activeBerandaPnlMetric
   );
 
+  const handleSelectNavTab = (id: string) => {
+    const targetId = id as MenuTab;
+    resetBerandaSubPages();
+    if (targetId === 'harian' || targetId === 'barang') {
+      setNavResetTick((prev) => prev + 1);
+      setViewScope(targetId === 'harian' ? 'month' : 'range');
+    } else if (targetId === 'kedatangan') {
+      setNavResetTick((prev) => prev + 1);
+    }
+    setActiveTab(targetId);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const currentPeriodChipLabel =
+    viewScope === 'day' && activeDay
+      ? formatDateId(activeDay)
+      : activeRange.start && activeRange.end
+      ? formatDateRangeFullLabel(activeRange.start, activeRange.end)
+      : '';
+
   return (
       <LenisGsapProvider
       activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}-${activeBagianPageCategory ?? 'main'}-${activePrioritasPageProduct ?? 'main'}-${activeBerandaPnlMetric ?? 'main'}`}
     >
-      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-28 md:pb-32 transition-colors">
+      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-28 lg:pb-0 transition-colors">
       {/* Unified Hidden File Input: Stock Opname & Profit Loss Consolidation */}
       <input
         ref={fileInputRef}
@@ -1091,46 +1113,91 @@ export default function App() {
         }}
       />
 
-      <div>
-      {/* ===== Command bar (Desktop flush at top) ===== */}
+      <div className="stokku-app-shell min-h-screen">
+      {/* PC / Desktop Charcoal Left Sidebar Navigation (>= 1024px) */}
+      <DesktopSidebar
+        items={navItems}
+        activeId={activeTab}
+        onSelect={handleSelectNavTab}
+        branchName={berandaPnlReport?.branchName}
+      />
+
+      <div className="min-w-0 flex flex-col min-h-screen">
+      {/* ===== PC Desktop Editorial Topbar (>= 1024px) ===== */}
       {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
-      <header className="wz-topbar">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="wz-logo shrink-0">S</span>
-          <div className="min-w-0">
-            <div className="wz-crumb">{navItems.find((n) => n.id === activeTab)?.label}</div>
-            {activeTab !== 'beranda' && (
-              <h1 className="wz-page-title truncate">
-                {({
-                  harian: 'Opname Harian',
-                  barang: 'Cek per Barang',
-                  labarugi: 'Laba & Rugi',
-                  kedatangan: 'Info Barang Kedatangan',
-                  po: 'Kalkulator PO Bahan',
-                  pemakaian: 'Pemakaian Bahan Harian',
-                  pengaturan: 'Data & Pengaturan',
-                } as Record<string, string>)[activeTab]}
-              </h1>
-            )}
-          </div>
+      <header className="hidden lg:flex stokku-topbar items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <h1 className="font-display font-extrabold text-[19px] tracking-tight text-[#211F1C] dark:text-[#F8F5EF] truncate">
+            {({
+              beranda: 'Beranda',
+              harian: 'Harian',
+              barang: 'All Item',
+              labarugi: 'Laba & Rugi',
+              kedatangan: 'Kedatangan',
+              po: 'PO Bahan',
+              pemakaian: 'Pemakaian Bahan',
+              pengaturan: 'Pengaturan',
+            } as Record<string, string>)[activeTab] || 'Beranda'}
+          </h1>
+
+          {currentPeriodChipLabel && (
+            <button
+              type="button"
+              onClick={() => setIsRangePickerOpen(true)}
+              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[9px] border border-[#DFD8CC] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-semibold text-[#3C3833] dark:text-[#E7E2DA] hover:border-[#C93622]/50 transition-colors cursor-pointer shrink-0 shadow-[0_1px_2px_rgba(33,30,27,0.04)]"
+            >
+              <CalendarDays className="w-3.5 h-3.5 text-[#77736D] dark:text-[#A8A29E]" />
+              <span>{currentPeriodChipLabel}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#948E85]" />
+            </button>
+          )}
         </div>
 
-        <div className="hidden md:flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Mode Gelap Toggle Pill */}
           <button
             type="button"
+            role="switch"
+            aria-checked={isDark}
             onClick={() => setIsDark((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[10px] border border-[#E2DCD1] dark:border-[#322D28] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-semibold text-[#2E2A26] dark:text-[#EFEAE2] hover:border-[#CBC3B6] dark:hover:border-[#46403A] transition-colors cursor-pointer"
             title={isDark ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
-            aria-label={isDark ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
           >
-            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-            <span>{isDark ? 'Mode Terang' : 'Mode Gelap'}</span>
+            <span>Mode Gelap</span>
+            <span
+              className={`w-8 h-[18px] rounded-full p-0.5 inline-flex items-center transition-colors ${
+                isDark ? 'bg-[#C93622] justify-end' : 'bg-[#D7D1C7] justify-start'
+              }`}
+            >
+              <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs" />
+            </span>
           </button>
+
+          {/* Primary Ubah Tanggal Action Button */}
+          {activeMonth ? (
+            <button
+              type="button"
+              onClick={() => setIsRangePickerOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[#211E1B] hover:bg-[#322D29] dark:bg-[#C93622] dark:hover:bg-[#B22D1B] text-white text-[12.5px] font-bold shadow-[0_6px_16px_-4px_rgba(33,30,27,0.28)] transition-colors cursor-pointer"
+            >
+              <CalendarRange className="w-3.5 h-3.5" />
+              <span>Ubah Tanggal</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B22D1B] text-white text-[12.5px] font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              <span>Unggah File</span>
+            </button>
+          )}
         </div>
       </header>
       )}
 
-      <main className="wz-main max-w-[1560px] w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-5 pb-3.5 sm:pb-5 space-y-4">
+      <main className="wz-main max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-7 pt-4 lg:pt-6 pb-6 lg:pb-10 space-y-5 flex-1">
         {status && (
           <div
             role="status"
@@ -2428,824 +2495,101 @@ export default function App() {
                       ? Math.abs(summary.totalNeg)
                       : Math.abs(summary.totalPos)) || 1;
 
+                  const accPctNum = summary.totalRowsCount
+                    ? (summary.totalPasRowsCount / summary.totalRowsCount) * 100
+                    : 0;
+                  const accExact = summary.totalRowsCount
+                    ? Number(accPctNum.toFixed(2)).toLocaleString('id-ID')
+                    : '0';
+
+                  const openKpiPage = (page: BerandaKpiPageType) => {
+                    resetBerandaSubPages();
+                    setActiveBerandaKpiPage(page);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  };
+
                   return (
-                    <div className="space-y-4">
-                      {/* V2 BERANDA HERO & 4 COMPACT KPI CARDS (ANGKA REAL TANPA PENGGENAPAN) */}
-                      {(() => {
-                        const accExact = summary.totalRowsCount
-                          ? Number(
-                              (
-                                (summary.totalPasRowsCount /
-                                  summary.totalRowsCount) *
-                                100
-                              ).toFixed(2)
-                            ).toLocaleString('id-ID')
-                          : '0';
-                        const sign = (v: number) =>
-                          v < -0.5 ? '−' : v > 0.5 ? '+' : '';
-                        const openKpiPage = (page: BerandaKpiPageType) => {
-                          resetBerandaSubPages();
-                          setActiveBerandaKpiPage(page);
-                          window.scrollTo({ top: 0, behavior: 'smooth' });
-                        };
-                        return (
-                          <>
-                            <section className="v2-hero">
-                              <div className="v2-hero-glow" />
-                              <div className="relative flex items-center justify-between gap-3">
-                                <div className="min-w-0">
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={() => openKpiPage('net')}
-                                      title="Ketuk untuk buka halaman rincian selisih stok bersih"
-                                      className={`v2-hero-num text-left cursor-pointer hover:opacity-85 transition-opacity ${
-                                        summary.netTotal < -0.5
-                                          ? 'v2-t-neg'
-                                          : 'v2-t-pos'
-                                      }`}
-                                    >
-                                      {sign(summary.netTotal)}
-                                      {formatRupiah(
-                                        Math.abs(summary.netTotal),
-                                        false
-                                      )}
-                                    </button>
-                                    <InfoButton
-                                      guideKey="overview"
-                                      onOpen={setActiveInfoKey}
-                                    />
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => openKpiPage('net')}
-                                    className="v2-hero-sub truncate text-left hover:underline cursor-pointer flex items-center gap-1"
-                                  >
-                                    <span>
-                                      Selisih stok bersih ·{' '}
-                                      {viewScope === 'day'
-                                        ? formatDateId(activeDay)
-                                        : formatDateRangeFullLabel(
-                                            activeRange.start,
-                                            activeRange.end
-                                          )}
-                                    </span>
-                                    <ChevronRight className="w-3.5 h-3.5 shrink-0 inline" />
-                                  </button>
-                                </div>
-                                <div className="v2-controls shrink-0">
-                                  <button
-                                    type="button"
-                                    className="v2-ghost"
-                                    onClick={() => setIsRangePickerOpen(true)}
-                                  >
-                                    <CalendarRange className="w-3.5 h-3.5" />{' '}
-                                    Ubah Tanggal
-                                  </button>
-                                </div>
-                              </div>
-                            </section>
-
-                            <div className="v2-kpis">
-                              <button
-                                type="button"
-                                className="v2-kpi v2-neg text-left cursor-pointer hover:border-rose-400 transition-colors"
-                                onClick={() => openKpiPage('neg')}
-                              >
-                                <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon">
-                                    <TrendingDown />
-                                  </div>
-                                  <div className="v2-kpi-label">
-                                    Stok Minus
-                                  </div>
-                                </div>
-                                <div className="v2-kpi-value">
-                                  −{formatRupiah(Math.abs(summary.totalNeg), false)}
-                                </div>
-                                <div className="v2-kpi-sub">
-                                  {negOnlyProducts.length} barang minus
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                className="v2-kpi v2-pos text-left cursor-pointer hover:border-emerald-400 transition-colors"
-                                onClick={() => openKpiPage('pos')}
-                              >
-                                <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon">
-                                    <TrendingUp />
-                                  </div>
-                                  <div className="v2-kpi-label">
-                                    Stok Lebih
-                                  </div>
-                                </div>
-                                <div className="v2-kpi-value">
-                                  +{formatRupiah(Math.abs(summary.totalPos), false)}
-                                </div>
-                                <div className="v2-kpi-sub">
-                                  {posOnlyProducts.length} barang lebih
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                className={`v2-kpi ${
-                                  summary.netTotal < -0.5 ? 'v2-neg' : 'v2-pos'
-                                } text-left cursor-pointer hover:border-pink-400 transition-colors`}
-                                onClick={() => openKpiPage('net')}
-                              >
-                                <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon">
-                                    <Scale />
-                                  </div>
-                                  <div className="v2-kpi-label">
-                                    Hasil Gabungan
-                                  </div>
-                                </div>
-                                <div className="v2-kpi-value">
-                                  {sign(summary.netTotal)}
-                                  {formatRupiah(Math.abs(summary.netTotal), false)}
-                                </div>
-                                <div className="v2-kpi-sub">
-                                  stok lebih + minus
-                                </div>
-                              </button>
-                              <button
-                                type="button"
-                                className="v2-kpi v2-acc text-left cursor-pointer hover:border-sky-400 transition-colors"
-                                onClick={() => openKpiPage('pas')}
-                              >
-                                <div className="v2-kpi-head">
-                                  <div className="v2-kpi-icon">
-                                    <Check />
-                                  </div>
-                                  <div className="v2-kpi-label">
-                                    Akurasi Stok Pas
-                                  </div>
-                                </div>
-                                <div className="v2-kpi-value">{accExact}%</div>
-                                <div className="v2-kpi-sub">
-                                  {summary.pasProductCount} barang pas
-                                </div>
-                              </button>
-                            </div>
-                          </>
-                        );
-                      })()}
-
-                      {/* RINCIAN PER KEPERLUAN */}
-                      <section className="grid grid-cols-1 gap-3.5 items-stretch">
-                        <MotionSection className="surface-3d rounded-2xl bg-white dark:bg-[#18130F] border border-[#BFDBFE] dark:border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between gap-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  resetBerandaSubPages();
-                                  setActiveKeperluanPageId(
-                                    sortedKeperluanBuckets[0]?.id || 'food'
-                                  );
-                                  window.scrollTo({
-                                    top: 0,
-                                    behavior: 'smooth',
-                                  });
-                                }}
-                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-white hover:underline cursor-pointer text-left"
-                              >
-                                RINCIAN PER KEPERLUAN
-                              </button>
-                              <p className="text-[11px] text-[#334155] dark:text-white mt-0.5">
-                                Deteksi cepat sumber selisih: bahan makanan (waste/porsi) vs kemasan (salah input/hilang).
-                              </p>
-                            </div>
-
-                            <div className="inline-flex items-center rounded-full border border-[#BFDBFE] dark:border-[#3F3F46] bg-[#EFF6FF] dark:bg-[#17120E] p-0.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setPurposeRankMode('neg')}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
-                                  purposeRankMode === 'neg'
-                                    ? 'bg-rose-600 text-white shadow-xs'
-                                    : 'text-[#334155] dark:text-white'
-                                }`}
-                              >
-                                Minus
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setPurposeRankMode('pos')}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
-                                  purposeRankMode === 'pos'
-                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'text-[#334155] dark:text-white'
-                                }`}
-                              >
-                                Lebih
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="space-y-2.5 my-auto">
-                            {sortedKeperluanBuckets.map((bucket) => {
-                              const activeVal =
-                                purposeRankMode === 'neg'
-                                  ? bucket.negVal
-                                  : bucket.posVal;
-                              const activeItems =
-                                purposeRankMode === 'neg'
-                                  ? bucket.negItems
-                                  : bucket.posItems;
-                              const pct =
-                                Math.abs(activeVal) > 0.5
-                                  ? Math.min(
-                                      100,
-                                      Math.max(
-                                        3,
-                                        Math.round(
-                                          (Math.abs(activeVal) /
-                                            totalKeperluanModeAbs) *
-                                            100
-                                        )
-                                      )
-                                    )
-                                  : 0;
-                              return (
-                                <button
-                                  key={bucket.id}
-                                  type="button"
-                                  onClick={() => {
-                                    resetBerandaSubPages();
-                                    setActiveKeperluanPageId(bucket.id);
-                                    window.scrollTo({
-                                      top: 0,
-                                      behavior: 'smooth',
-                                    });
-                                  }}
-                                  className="btn-3d-soft group w-full text-left rounded-xl p-3.5 space-y-2.5 transition-all cursor-pointer"
-                                >
-                                  <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5">
-                                        <span
-                                          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                            purposeRankMode === 'neg'
-                                              ? 'bg-rose-600 dark:bg-rose-400'
-                                              : 'bg-emerald-600 dark:bg-emerald-400'
-                                          }`}
-                                        />
-                                        <span className="text-xs sm:text-sm font-extrabold text-[#0F172A] group-hover:text-[#1D4ED8] dark:text-white dark:group-hover:text-white truncate">
-                                          {bucket.title}
-                                        </span>
-                                        <ChevronRight className="w-3.5 h-3.5 text-[#2563EB] dark:text-white opacity-85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                                      </div>
-                                      <div className="text-[11px] font-medium text-[#334155] dark:text-white mt-1">
-                                        {purposeRankMode === 'neg'
-                                          ? bucket.indicationNeg
-                                          : bucket.indicationPos}
-                                      </div>
-                                    </div>
-
-                                    <div className="text-right shrink-0 font-mono tabular-nums tracking-wide space-y-0.5">
-                                      <div
-                                        className={`text-xs sm:text-sm font-black ${
-                                          purposeRankMode === 'neg'
-                                            ? 'text-rose-600 dark:text-rose-400'
-                                            : 'text-emerald-600 dark:text-emerald-400'
-                                        }`}
-                                      >
-                                        {purposeRankMode === 'neg'
-                                          ? `-${formatRupiah(bucket.negVal)}`
-                                          : `+${formatRupiah(bucket.posVal)}`}
-                                      </div>
-                                      <div className="text-[11px] font-bold text-[#334155] dark:text-white">
-                                        {activeItems.length} barang ({pct}%)
-                                      </div>
-                                    </div>
-                                  </div>
-
-                                  {/* Horizontal Progress Bar */}
-                                  <div className="w-full h-2.5 rounded-full track-3d overflow-hidden">
-                                    <div
-                                      className={`h-full rounded-full transition-all duration-300 ${
-                                        purposeRankMode === 'neg'
-                                          ? 'bg-rose-600 dark:bg-rose-400'
-                                          : 'bg-emerald-600 dark:bg-emerald-400'
-                                      }`}
-                                      style={{
-                                        width: `${pct}%`,
-                                      }}
-                                    />
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              resetBerandaSubPages();
-                              setActiveKeperluanPageId(
-                                sortedKeperluanBuckets[0]?.id || 'food'
-                              );
-                              window.scrollTo({
-                                top: 0,
-                                behavior: 'smooth',
-                              });
-                            }}
-                            className="w-full pt-2 border-t border-[#DBEAFE] dark:border-[#3F3F46] flex items-center justify-between text-[11px] text-[#334155] dark:text-white hover:text-[#1D4ED8] dark:hover:text-white cursor-pointer"
-                          >
-                            <span>Ketuk keperluan untuk buka halaman rinciannya</span>
-                            <span className="font-mono font-bold inline-flex items-center gap-1">
-                              <span>4 Kelompok Keperluan</span>
-                              <ArrowRight className="w-3 h-3" />
-                            </span>
-                          </button>
-                        </MotionSection>
-                      </section>
-
-                      {/* ROW 3: RINCIAN PER BAGIAN (6 cols) + BARANG PRIORITAS DICEK (6 cols) */}
-                      <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
-                        {/* Col 1 (6 cols): RINCIAN PER BAGIAN (Reference Layout with Navy Card/Buttons, Pure White Text, Orange Minus & Subtle Hot Pink Accent in Dark Mode) */}
-                        <MotionSection
-                          className="surface-3d lg:col-span-6 relative overflow-hidden rounded-3xl p-4 sm:p-6 flex flex-col justify-between border border-[#BFDBFE] dark:border-[#2E4A8F]"
-                        >
-                          {/* Top Header: 3-Bar Icon Badge + Title & Subtitle + Info Button */}
-                          <div className="relative z-10 flex items-start justify-between gap-3 mb-3">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                resetBerandaSubPages();
-                                setBagianPageMode('neg');
-                                setActiveBagianPageCategory(
-                                  categorySlices[0]?.category || 'Dry Store'
-                                );
-                                window.scrollTo({
-                                  top: 0,
-                                  behavior: 'smooth',
-                                });
-                              }}
-                              className="flex items-center gap-3.5 text-left group cursor-pointer min-w-0"
-                            >
-                              {/* 3D Glossy Bar-Chart Icon Tile */}
-                              <span
-                                className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform group-hover:scale-105"
-                                style={{
-                                  background: isDark
-                                    ? 'linear-gradient(145deg, #FF66A3 0%, #FF3D8B 55%, #D81B68 100%)'
-                                    : 'linear-gradient(145deg, #60A5FA 0%, #2563EB 55%, #1D4ED8 100%)',
-                                  boxShadow: isDark
-                                    ? 'inset 0 2px 2px rgba(255, 255, 255, 0.42), inset 0 -2px 4px rgba(0, 0, 0, 0.35), 0 8px 18px -4px rgba(255, 61, 139, 0.45)'
-                                    : 'inset 0 2px 2px rgba(255, 255, 255, 0.5), inset 0 -2px 4px rgba(0, 0, 0, 0.25), 0 8px 18px -4px rgba(37, 99, 235, 0.4)',
-                                  border: isDark
-                                    ? '1px solid #FF85B8'
-                                    : '1px solid #93C5FD',
-                                }}
-                              >
-                                <svg
-                                  className="w-6 h-6 text-white"
-                                  viewBox="0 0 24 24"
-                                  fill="currentColor"
-                                >
-                                  <rect x="4" y="13" width="3.8" height="7" rx="1.6" />
-                                  <rect x="10.1" y="9.5" width="3.8" height="10.5" rx="1.6" />
-                                  <rect x="16.2" y="5" width="3.8" height="15" rx="1.6" />
-                                </svg>
-                              </span>
-
-                              <div className="min-w-0">
-                                <span className="block text-base sm:text-xl font-extrabold tracking-tight text-[#0F172A] dark:text-white group-hover:underline truncate">
-                                  Rincian Per Bagian
-                                </span>
-                                <span className="block text-xs sm:text-sm font-medium text-[#334155] dark:text-white mt-0.5 truncate">
-                                  Total kurang dari seluruh bagian
-                                </span>
-                              </div>
-                            </button>
-
-                            <InfoButton
-                              guideKey="categories"
-                              onOpen={setActiveInfoKey}
-                            />
-                          </div>
-
-                          {/* Middle Content: Left 3D SVG Donut Chart + Right 5 Pill Capsules */}
-                          <div className="relative z-10 my-auto py-2 grid grid-cols-12 gap-3 sm:gap-5 items-center">
-                            {/* Left: 3D SVG Donut Chart with Recessed Center */}
-                            <div className="col-span-5 sm:col-span-5 flex items-center justify-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  resetBerandaSubPages();
-                                  setBagianPageMode('neg');
-                                  setActiveBagianPageCategory(
-                                    categorySlices[0]?.category || 'Dry Store'
-                                  );
-                                  window.scrollTo({
-                                    top: 0,
-                                    behavior: 'smooth',
-                                  });
-                                }}
-                                title="Ketuk untuk buka halaman Rincian Per Bagian"
-                                className="relative w-36 h-36 sm:w-48 sm:h-48 flex items-center justify-center hover:scale-[1.03] transition-transform cursor-pointer"
-                              >
-                                <svg
-                                  viewBox="0 0 220 220"
-                                  className="w-full h-full overflow-visible drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)]"
-                                >
-                                  <defs>
-                                    {categorySlices.map((s, idx) => (
-                                      <linearGradient
-                                        key={`dgrad-${idx}`}
-                                        id={`berandaDonutGrad-${idx}`}
-                                        x1="0%"
-                                        y1="0%"
-                                        x2="100%"
-                                        y2="100%"
-                                      >
-                                        <stop offset="0%" stopColor={s.gradStart} />
-                                        <stop offset="100%" stopColor={s.gradEnd} />
-                                      </linearGradient>
-                                    ))}
-                                  </defs>
-
-                                  {/* Outer subtle bezel ring */}
-                                  <circle
-                                    cx="110"
-                                    cy="110"
-                                    r="99"
-                                    fill="none"
-                                    stroke={
-                                      isDark
-                                        ? 'rgba(255, 255, 255, 0.16)'
-                                        : 'rgba(37, 99, 235, 0.14)'
-                                    }
-                                    strokeWidth="2"
-                                  />
-
-                                  {/* Donut Sectors */}
-                                  {categorySlices.map((s, idx) => (
-                                    <path
-                                      key={`slice-${s.category}`}
-                                      d={buildDonutArcPath(
-                                        s.startDeg,
-                                        s.endDeg,
-                                        97,
-                                        64
-                                      )}
-                                      fill={`url(#berandaDonutGrad-${idx})`}
-                                      stroke={isDark ? '#0F1B3D' : '#FFFFFF'}
-                                      strokeWidth="2"
-                                      strokeLinejoin="round"
-                                    />
-                                  ))}
-
-                                  {/* Glossy Specular Highlight Ring along Outer Edge */}
-                                  <circle
-                                    cx="110"
-                                    cy="110"
-                                    r="95.5"
-                                    fill="none"
-                                    stroke="rgba(255, 255, 255, 0.28)"
-                                    strokeWidth="1.2"
-                                    pointerEvents="none"
-                                  />
-
-                                  {/* Inner Deep Navy Recessed Bezel Shadow Ring */}
-                                  <circle
-                                    cx="110"
-                                    cy="110"
-                                    r="64"
-                                    fill={isDark ? '#0A1229' : '#FFFFFF'}
-                                    stroke={
-                                      isDark
-                                        ? '#14234C'
-                                        : 'rgba(191, 219, 254, 0.9)'
-                                    }
-                                    strokeWidth="5"
-                                  />
-                                </svg>
-
-                                {/* Center Content Overlay inside the Donut Hole */}
-                                <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3 pointer-events-none">
-                                  {/* Down Arrow Circle Icon (Orange for Total Kurang in Dark Mode) */}
-                                  <span
-                                    className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center mb-1"
-                                    style={{
-                                      background: isDark
-                                        ? 'rgba(255, 138, 30, 0.22)'
-                                        : 'rgba(37, 99, 235, 0.10)',
-                                      border: isDark
-                                        ? '1.5px solid #FF8A1E'
-                                        : '1.5px solid rgba(59, 130, 246, 0.45)',
-                                      boxShadow: isDark
-                                        ? '0 0 10px rgba(255, 138, 30, 0.35)'
-                                        : 'none',
-                                    }}
-                                  >
-                                    <svg
-                                      className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#FF8A1E]"
-                                      viewBox="0 0 24 24"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="2.5"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                    >
-                                      <path d="M12 5v14" />
-                                      <path d="m18 13-6 6-6-6" />
-                                    </svg>
-                                  </span>
-
-                                  <span className="text-[10px] sm:text-xs font-medium text-[#334155] dark:text-white leading-tight">
-                                    Total Kurang
-                                  </span>
-
-                                  <span className="text-[10px] sm:text-[13px] font-extrabold font-mono text-rose-600 dark:text-[#FF8A1E] tabular-nums tracking-tight leading-tight mt-0.5">
-                                    -Rp{' '}
-                                    {Math.round(
-                                      Math.abs(summary.totalNeg)
-                                    ).toLocaleString('id-ID')}
-                                  </span>
-
-                                  <span
-                                    className="w-7 sm:w-9 h-[2px] rounded-full mt-1.5"
-                                    style={{
-                                      background: isDark
-                                        ? 'linear-gradient(90deg, transparent, #FF8A1E, transparent)'
-                                        : 'linear-gradient(90deg, transparent, #2563EB, transparent)',
-                                    }}
-                                  />
-                                </div>
-                              </button>
-                            </div>
-
-                            {/* Right: 5 Rounded Grey Pill Capsules with 3D Glossy Spheres */}
-                            <div className="col-span-7 sm:col-span-7 space-y-2">
-                              {categorySlices.map((slice) => (
-                                <button
-                                  key={slice.category}
-                                  type="button"
-                                  onClick={() => {
-                                    resetBerandaSubPages();
-                                    setBagianPageMode('neg');
-                                    setActiveBagianPageCategory(slice.category);
-                                    window.scrollTo({
-                                      top: 0,
-                                      behavior: 'smooth',
-                                    });
-                                  }}
-                                  className="btn-3d-soft w-full flex items-center justify-between gap-2 px-3 sm:px-4 py-2 sm:py-2.5 rounded-full transition-all cursor-pointer group hover:translate-x-0.5"
-                                >
-                                  <span className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                                    <span
-                                      className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded-full shrink-0"
-                                      style={{
-                                        background: slice.sphereGrad,
-                                        boxShadow: slice.sphereShadow,
-                                      }}
-                                    />
-                                    <span className="text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white truncate">
-                                      {slice.category}
-                                    </span>
-                                  </span>
-
-                                  <span className="font-mono font-extrabold text-xs sm:text-base text-[#0F172A] dark:text-white tabular-nums shrink-0 flex items-center gap-1">
-                                    <span>{slice.pct}%</span>
-                                    <ChevronRight className="w-3.5 h-3.5 text-[#334155] dark:text-white group-hover:translate-x-0.5 transition-transform" />
-                                  </span>
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-
-                          {/* Bottom Footer Bar inside Rounded Grey Container */}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              resetBerandaSubPages();
-                              setBagianPageMode('neg');
-                              setActiveBagianPageCategory(
-                                categorySlices[0]?.category || 'Dry Store'
-                              );
-                              window.scrollTo({
-                                top: 0,
-                                behavior: 'smooth',
-                              });
-                            }}
-                            className="btn-3d-soft relative z-10 w-full mt-3 px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-2xl flex items-center justify-between gap-2 text-left transition-all cursor-pointer group"
-                          >
-                            <span className="flex items-center gap-2.5 min-w-0">
-                              <span className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#EFF6FF] dark:bg-[#1C3066] border border-[#BFDBFE] dark:border-[#FF3D8B] text-[#2563EB] dark:text-[#FF3D8B]">
-                                <CalendarDays className="w-3.5 h-3.5" />
-                              </span>
-                              <span className="text-[11px] sm:text-xs font-medium text-[#334155] dark:text-white truncate">
-                                Ketuk bagian untuk buka halaman rinciannya
-                              </span>
-                            </span>
-
-                            <span
-                              className="px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold text-[#0F172A] dark:text-white inline-flex items-center gap-1.5 shrink-0"
-                              style={{
-                                background: isDark
-                                  ? 'linear-gradient(165deg, #2B4794 0%, #1C3066 100%)'
-                                  : '#FFFFFF',
-                                border: isDark
-                                  ? '1px solid #FF3D8B'
-                                  : '1px solid #BFDBFE',
-                              }}
-                            >
-                              <span>{summary.categoryStats.length} Bagian</span>
-                              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-                            </span>
-                          </button>
-                        </MotionSection>
-
-                        {/* Col 2 (6 cols): BARANG PRIORITAS DICEK (10 Horizontal Progress Bars + View All Link) */}
-                        <MotionSection className="surface-3d lg:col-span-6 rounded-2xl bg-white dark:bg-[#18130F] border border-[#BFDBFE] dark:border-[#3F3F46] p-4 sm:p-5 flex flex-col justify-between">
-                          <div className="flex items-center justify-between gap-2 mb-2.5">
-                            <div className="min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  resetBerandaSubPages();
-                                  setActivePrioritasPageProduct(
-                                    rankedItems[0]?.name || '__ALL__'
-                                  );
-                                  window.scrollTo({
-                                    top: 0,
-                                    behavior: 'smooth',
-                                  });
-                                }}
-                                className="text-xs sm:text-sm font-extrabold uppercase tracking-[0.14em] text-[#1D4ED8] dark:text-white truncate hover:underline cursor-pointer text-left block"
-                              >
-                                BARANG PRIORITAS DICEK (TOP 10)
-                              </button>
-                              <p className="text-[11px] text-[#334155] dark:text-white mt-0.5">
-                                10 barang dengan nilai selisih Rupiah terbesar pada periode ini.
-                              </p>
-                            </div>
-                            <div className="inline-flex items-center rounded-full border border-[#BFDBFE] dark:border-[#3F3F46] bg-[#EFF6FF] dark:bg-[#17120E] p-0.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => setRankMode('neg')}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
-                                  rankMode === 'neg'
-                                    ? 'bg-rose-600 text-white shadow-xs'
-                                    : 'text-[#334155] dark:text-white'
-                                }`}
-                              >
-                                Minus
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setRankMode('pos')}
-                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
-                                  rankMode === 'pos'
-                                    ? 'bg-emerald-600 text-white shadow-xs'
-                                    : 'text-[#334155] dark:text-white'
-                                }`}
-                              >
-                                Lebih
-                              </button>
-                            </div>
-                          </div>
-
-                          {rankedItems.length === 0 ? (
-                            <p className="text-xs text-[#334155] dark:text-white py-8 text-center">
-                              Tidak ada barang selisih pada kategori ini.
-                            </p>
-                          ) : (
-                            <div className="divide-y divide-[#DBEAFE] dark:divide-[#2E2E33] my-auto">
-                              {rankedItems.map((item, idx) => {
-                                const itemModeVal =
-                                  rankMode === 'neg'
-                                    ? item.negVal
-                                    : item.posVal;
-                                const exactPct =
-                                  (Math.abs(itemModeVal) / totalRankedAbs) *
-                                  100;
-                                const sharePct = Math.min(
-                                  100,
-                                  Math.max(1, Math.round(exactPct))
-                                );
-                                const barWidthPct = Math.min(
-                                  100,
-                                  Math.max(4, Math.round(exactPct))
-                                );
-                                return (
-                                  <button
-                                    key={item.name}
-                                    type="button"
-                                    onClick={() => {
-                                      resetBerandaSubPages();
-                                      setActivePrioritasPageProduct(item.name);
-                                      window.scrollTo({
-                                        top: 0,
-                                        behavior: 'smooth',
-                                      });
-                                    }}
-                                    className="w-full text-left hover:bg-[#EFF6FF] dark:hover:bg-[#27272A] rounded-xl py-2.5 px-2 sm:px-3 transition-colors cursor-pointer space-y-1.5 group"
-                                  >
-                                    <div className="flex items-center justify-between gap-2.5">
-                                      <div className="flex items-center gap-2 min-w-0 flex-1">
-                                        <span className="w-6 h-6 rounded-md bg-[#EFF6FF] dark:bg-[#27272A] border border-[#BFDBFE] dark:border-[#3F3F46] text-[#1D4ED8] dark:text-white font-mono text-[11px] font-extrabold flex items-center justify-center shrink-0 tabular-nums">
-                                          {idx + 1}
-                                        </span>
-                                        <span className="font-semibold text-xs sm:text-[13px] text-[#0F172A] group-hover:text-[#1D4ED8] dark:text-white dark:group-hover:text-white truncate">
-                                          {item.name}
-                                        </span>
-                                        <ChevronRight className="w-3.5 h-3.5 text-[#2563EB] dark:text-white opacity-80 group-hover:translate-x-0.5 transition-transform shrink-0" />
-                                      </div>
-
-                                      <div className="flex items-center justify-end gap-2 sm:gap-3 shrink-0 font-mono tabular-nums">
-                                        <span
-                                          className={`text-xs sm:text-[13px] font-bold text-right whitespace-nowrap ${
-                                            rankMode === 'neg'
-                                              ? 'text-rose-600 dark:text-rose-400'
-                                              : 'text-emerald-600 dark:text-emerald-400'
-                                          }`}
-                                        >
-                                          {rankMode === 'neg' ? '−' : '+'}
-                                          {formatRupiah(
-                                            Math.abs(itemModeVal),
-                                            false
-                                          )}
-                                        </span>
-                                        <span className="w-10 text-right text-[11px] font-bold text-[#334155] dark:text-white whitespace-nowrap">
-                                          {sharePct}%
-                                        </span>
-                                      </div>
-                                    </div>
-
-                                    <div className="pl-8">
-                                      <div className="w-full h-2 rounded-full track-3d overflow-hidden">
-                                        <div
-                                          className={`h-full rounded-full ${
-                                            rankMode === 'neg'
-                                              ? 'bg-gradient-to-r from-rose-700 to-rose-500 dark:from-rose-500 dark:to-rose-400'
-                                              : 'bg-gradient-to-r from-emerald-600 to-emerald-400'
-                                          }`}
-                                          style={{ width: `${barWidthPct}%` }}
-                                        />
-                                      </div>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-
-                          <div className="pt-2 mt-1 border-t border-[#DBEAFE] dark:border-[#3F3F46] flex items-center justify-between">
-                            <span className="text-[11px] text-[#334155] dark:text-white">
-                              Ketuk barang untuk buka halaman rinciannya
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                resetBerandaSubPages();
-                                setActivePrioritasPageProduct(
-                                  rankedItems[0]?.name || '__ALL__'
-                                );
-                                window.scrollTo({
-                                  top: 0,
-                                  behavior: 'smooth',
-                                });
-                              }}
-                              className="inline-flex items-center gap-1 text-xs font-extrabold text-[#1D4ED8] dark:text-white hover:underline cursor-pointer"
-                            >
-                              <span>
-                                Lihat Halaman Rincian ({totalUniqueProducts})
-                              </span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </MotionSection>
-                      </section>
-                    </div>
+                    <BerandaDashboardView
+                      periodLabel={
+                        viewScope === 'day'
+                          ? formatDateId(activeDay)
+                          : formatDateRangeFullLabel(
+                              activeRange.start,
+                              activeRange.end
+                            )
+                      }
+                      totalNeg={summary.totalNeg}
+                      totalPos={summary.totalPos}
+                      netTotal={summary.netTotal}
+                      negProductsCount={negOnlyProducts.length}
+                      posProductsCount={posOnlyProducts.length}
+                      pasProductCount={summary.pasProductCount}
+                      totalUniqueProducts={totalUniqueProducts}
+                      accExact={accExact}
+                      accPctNum={accPctNum}
+                      purposeRankMode={purposeRankMode}
+                      onChangePurposeRankMode={setPurposeRankMode}
+                      sortedKeperluanBuckets={sortedKeperluanBuckets.map((b) => ({
+                        id: b.id,
+                        title: b.title,
+                        indicationNeg: b.indicationNeg,
+                        indicationPos: b.indicationPos,
+                        negVal: b.negVal,
+                        posVal: b.posVal,
+                        negItemsCount: b.negItems.length,
+                        posItemsCount: b.posItems.length,
+                      }))}
+                      totalKeperluanModeAbs={totalKeperluanModeAbs}
+                      rankMode={rankMode}
+                      onChangeRankMode={setRankMode}
+                      rankedItems={rankedItems.map((it) => ({
+                        name: it.name,
+                        category: it.category,
+                        negVal: it.negVal,
+                        posVal: it.posVal,
+                      }))}
+                      totalRankedAbs={totalRankedAbs}
+                      categorySlices={categorySlices.map((s) => ({
+                        category: s.category,
+                        pct: s.pct,
+                        negVal: s.negVal,
+                        netVal: s.netVal,
+                      }))}
+                      pnlReport={berandaPnlReport}
+                      pnlMonthCount={pnlReportList.length}
+                      onOpenDatePicker={() => setIsRangePickerOpen(true)}
+                      onOpenKpiPage={openKpiPage}
+                      onOpenKeperluan={(id) => {
+                        resetBerandaSubPages();
+                        setActiveKeperluanPageId(id);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onOpenBagian={(category) => {
+                        resetBerandaSubPages();
+                        setBagianPageMode('neg');
+                        setActiveBagianPageCategory(category);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onOpenPrioritas={(productName) => {
+                        resetBerandaSubPages();
+                        setActivePrioritasPageProduct(productName);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onOpenProfitLoss={(reportId) => {
+                        if (reportId) setSelectedPnlMonth(reportId);
+                        setActiveTab('labarugi');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onOpenPnlMetricDetail={(metric) => {
+                        resetBerandaSubPages();
+                        setActiveBerandaPnlMetric(metric);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                      }}
+                      onUploadClick={() => fileInputRef.current?.click()}
+                      onOpenInfo={setActiveInfoKey}
+                    />
                   );
                 })()}
-
-                {/* Informasi Menu Laba Rugi */}
-                <BerandaProfitLossCard
-                  report={berandaPnlReport}
-                  monthCount={pnlReportList.length}
-                  onOpenProfitLoss={(reportId) => {
-                    if (reportId) setSelectedPnlMonth(reportId);
-                    setActiveTab('labarugi');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onOpenMetricDetail={(metric) => {
-                    resetBerandaSubPages();
-                    setActiveBerandaPnlMetric(metric);
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onUploadClick={() => {
-                    setActiveTab('pengaturan');
-                    window.scrollTo({ top: 0, behavior: 'smooth' });
-                  }}
-                  onOpenInfo={setActiveInfoKey}
-                />
                   </>
                 )}
               </div>
@@ -3337,11 +2681,11 @@ export default function App() {
               }}
             />
 
-            {/* Tombol Ganti Tema khusus tampilan HP (md:hidden) */}
+            {/* Tombol Ganti Tema khusus tampilan HP & Tablet (< 1024px) */}
             <button
               type="button"
               onClick={() => setIsDark((prev) => !prev)}
-              className="md:hidden inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#1A1417] text-slate-900 dark:text-white text-sm font-extrabold shadow-xs cursor-pointer transition-colors"
+              className="lg:hidden inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#1A1417] text-slate-900 dark:text-white text-sm font-extrabold shadow-xs cursor-pointer transition-colors"
             >
               {isDark ? (
                 <>
@@ -3403,6 +2747,7 @@ export default function App() {
         </motion.div>
       </main>
       </div>
+      </div>
 
       {/* Pop-up Pemilihan Tanggal & Bulan setelah Upload Profit Loss Consolidation */}
       <PnlPeriodPickerModal
@@ -3418,21 +2763,11 @@ export default function App() {
         onCancel={handleCancelPnlPeriod}
       />
 
-      {/* Floating Bottom Pill Navigation with Sliding Trapezoid Spotlight */}
+      {/* Floating Bottom Pill Navigation (Mobile & Tablet < 1024px) */}
       <WaveBottomNavbar
         items={navItems}
         activeId={activeTab}
-        onSelect={(id) => {
-          const targetId = id as MenuTab;
-          resetBerandaSubPages();
-          if (targetId === 'harian' || targetId === 'barang') {
-            setNavResetTick((prev) => prev + 1);
-            setViewScope(targetId === 'harian' ? 'month' : 'range');
-          } else if (targetId === 'kedatangan') {
-            setNavResetTick((prev) => prev + 1);
-          }
-          setActiveTab(targetId);
-        }}
+        onSelect={handleSelectNavTab}
       />
 
       {/* Global Date Range Pop-up Modal (Copied from Menu Pengaturan Period Picker) */}

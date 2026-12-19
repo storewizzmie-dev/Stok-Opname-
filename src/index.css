@@ -884,12 +884,98 @@ h1, h2, h3, .font-display { font-family: var(--font-display) !important; letter-
 }
 
 @media (min-width: 1024px) {
-  .wz-bottom-nav-track {
-    padding: 9px 1.5rem 0;
+  .wz-bottom-nav-wrap {
+    display: none !important;
   }
-  .wz-bottom-nav-item {
-    min-width: 5.75rem;
+}
+
+/* ===== Stokku Modern Desktop Shell (PC >= 1024px) & Warm Editorial Beranda Surfaces ===== */
+@media (min-width: 1024px) {
+  .stokku-app-shell {
+    display: grid;
+    grid-template-columns: 222px minmax(0, 1fr);
+    align-items: start;
   }
+
+  .app-canvas-bg {
+    background-color: #F5F3EE !important;
+    background-image:
+      radial-gradient(760px 360px at 56% 0%, rgba(232, 180, 170, 0.16), transparent 72%),
+      linear-gradient(180deg, #F6F4EF 0%, #F4F1EB 100%) !important;
+    background-attachment: fixed !important;
+  }
+
+  .dark .app-canvas-bg {
+    background-color: #141210 !important;
+    background-image:
+      radial-gradient(720px 360px at 58% 0%, rgba(185, 48, 30, 0.11), transparent 72%),
+      linear-gradient(180deg, #161412 0%, #12100E 100%) !important;
+    background-attachment: fixed !important;
+  }
+}
+
+.stokku-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  width: 222px;
+  background: #211E1B;
+  color: #F8F5EF;
+  padding: 20px 14px;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+  z-index: 35;
+}
+
+.stokku-sidebar-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(240px 280px at 10% 82%, rgba(196, 36, 26, 0.42), rgba(125, 20, 16, 0.16) 52%, transparent 78%),
+    radial-gradient(180px 220px at 85% 18%, rgba(201, 54, 34, 0.12), transparent 72%);
+}
+
+.stokku-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 64px;
+  padding: 0 28px;
+  border-bottom: 1px solid #E5DFD5;
+  background: rgba(245, 243, 238, 0.9);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.dark .stokku-topbar {
+  border-bottom-color: #2A2521;
+  background: rgba(20, 18, 16, 0.9);
+}
+
+.stokku-panel {
+  background: #FFFEFA;
+  border: 1px solid #E8E2D8;
+  border-radius: 18px;
+  box-shadow: 0 10px 30px rgba(44, 34, 25, 0.055);
+}
+
+.dark .stokku-panel {
+  background: #1C1917;
+  border-color: #2D2824;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42);
+}
+
+.stokku-net-card {
+  background: linear-gradient(135deg, #211E1B 0%, #3E1614 58%, #6D1915 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  box-shadow: 0 14px 30px rgba(44, 18, 16, 0.24);
+}
+
+.dark .stokku-net-card {
+  background: linear-gradient(135deg, #27221E 0%, #4A1815 58%, #7B1D18 100%);
+  border-color: rgba(248, 113, 113, 0.22);
 }
 
 .wz-navbar {

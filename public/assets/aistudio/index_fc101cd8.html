@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stokku — Dashboard</title>
+<style>
+:root{
+  --bg:#f5f3ee;--panel:#fffefa;--ink:#211f1c;--muted:#77736d;--line:#e8e3da;
+  --red:#c93622;--red2:#e34a32;--red-soft:#fff0ec;--green:#28794f;--green-soft:#e8f4ec;
+  --sidebar:#211e1b;--shadow:0 12px 34px rgba(44,34,25,.07);--radius:18px;
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;cursor:pointer}.app{min-height:100vh;display:grid;grid-template-columns:210px minmax(0,1fr)}
+.sidebar{background:var(--sidebar);color:#f8f5ef;padding:22px 14px;display:flex;flex-direction:column;min-height:100vh}
+.brand{display:flex;align-items:center;gap:11px;padding:0 8px 28px;font-weight:750;font-size:16px}
+.brand-mark{width:29px;height:29px;border-radius:8px;background:var(--red);display:grid;place-items:center;color:white;font-weight:800}
+.nav{display:grid;gap:5px}.nav a{color:#d7d1ca;text-decoration:none;padding:11px 12px;border-radius:10px;display:flex;align-items:center;gap:12px;font-size:13px}
+.nav a.active{background:var(--red);color:white;font-weight:650}.nav .ico{width:17px;text-align:center;font-size:16px}
+.profile{margin-top:auto;border-top:1px solid #3a3530;padding:16px 7px 0;display:flex;align-items:center;gap:10px;font-size:12px}
+.avatar{width:31px;height:31px;border-radius:50%;background:#39342e;display:grid;place-items:center;font-weight:700}
+.profile small{display:block;color:#aaa39a;margin-top:2px}
+main{min-width:0;padding:0 28px 30px}.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #e5dfd5;margin-bottom:22px}
+.top-left,.top-actions{display:flex;align-items:center;gap:15px}.page-title{font-size:18px;font-weight:750}.date-chip{border:1px solid #ded7cb;background:#f9f6ef;padding:6px 11px;border-radius:8px;font-size:11px}
+.toggle{display:flex;align-items:center;gap:9px;font-size:12px}.switch{width:31px;height:18px;border-radius:20px;background:#d7d1c7;padding:2px;display:inline-flex;justify-content:flex-start}.switch:after{content:"";width:14px;height:14px;background:white;border-radius:50%;box-shadow:0 1px 3px #0002}
+.action{border:0;border-radius:9px;background:#211e1b;color:white;padding:10px 14px;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 306px;gap:18px;align-items:start}
+.panel,.summary{background:var(--panel);border:1px solid #e8e2d8;border-radius:var(--radius);box-shadow:var(--shadow)}
+.main-panel{overflow:hidden}.panel-head{padding:20px 21px 17px;display:flex;align-items:center;justify-content:space-between;gap:15px;border-bottom:1px solid var(--line)}
+h1{font-size:16px;margin:0 0 4px;font-weight:760}.sub{font-size:11px;color:var(--muted)}
+.tabs{display:flex;background:#f1ede5;padding:3px;border-radius:9px;gap:3px}.tabs button{border:0;background:transparent;padding:7px 13px;border-radius:7px;font-size:11px;color:#716b63}.tabs button.active{background:#211e1b;color:white}
+.bar-area{padding:17px 21px 10px}.bar{height:10px;border-radius:20px;background:#f2d9d2;overflow:hidden}.bar span{display:block;width:97%;height:100%;background:var(--red);border-radius:20px}
+.legend{display:flex;gap:16px;margin-top:10px;color:#69635c;font-size:11px}.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--red)}.dot.pink{background:#e6a39a}
+.table-head,.item{display:grid;grid-template-columns:34px minmax(180px,1fr) 60px 62px 125px 18px;align-items:center;gap:9px}
+.table-head{padding:14px 21px 10px;color:#777168;font-size:10px}
+.item{padding:14px 21px;border-top:1px solid var(--line);min-height:72px}.item.highlight{background:#fff3ef}
+.rank{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;background:#f1e9df;font-size:11px;font-weight:700}.highlight .rank{background:var(--red);color:white}.rank.pink{background:#f5dcd6;color:#8c3025}
+.item strong{font-size:12px;display:block;margin-bottom:3px}.item small{font-size:10px;color:var(--muted)}.num{text-align:center;font-size:12px;font-weight:650}.value{text-align:right;font-size:14px;font-weight:750;color:#ad3828}.value.zero{color:#777168}.chev{text-align:right;color:#8a837a;font-size:18px}
+.no-diff{justify-self:center;background:var(--green-soft);color:var(--green);padding:4px 9px;border-radius:20px;font-size:10px;white-space:nowrap}
+.panel-foot{border-top:1px solid var(--line);padding:14px 21px;display:flex;justify-content:space-between;gap:12px;font-size:10px;color:#777168}.panel-foot a{color:#27231f;font-weight:650}
+.sidecards{display:grid;gap:14px}.summary{padding:18px 20px}.summary h2{font-size:11px;font-weight:550;color:#6d675f;margin:0 0 5px}.summary .amount{font-size:23px;line-height:1.2;font-weight:800;color:#ad3828;letter-spacing:-.5px}.summary .amount.green{color:var(--green)}.pill{float:right;background:#f7e2dc;color:#9c3b2c;padding:4px 8px;border-radius:6px;font-size:10px}.pill.green{background:var(--green-soft);color:var(--green)}
+.rule{height:1px;background:var(--line);margin:15px 0}.net{background:#211e1b;color:#fff;border-radius:13px;padding:18px 20px;box-shadow:var(--shadow)}.net h2{font-size:11px;color:#ddd6ce;margin:0 0 6px}.net .amount{font-size:27px;font-weight:800}.net p{font-size:10px;color:#e1dbd3;margin:5px 0 0}
+.accuracy-head{display:flex;justify-content:space-between;align-items:center}.accuracy-head strong{font-size:19px}.ticks{display:flex;gap:2px;margin:14px 0 8px}.ticks i{height:16px;flex:1;background:#d8d1c6;border-radius:2px}.ticks i:nth-child(-n+5){background:#37835c}.summary small{font-size:10px;color:#777168}
+@media(max-width:1050px){.layout{grid-template-columns:1fr}.sidecards{grid-template-columns:repeat(2,minmax(0,1fr))}.net{grid-column:span 2}}
+@media(max-width:700px){.app{grid-template-columns:1fr}.sidebar{min-height:auto;padding:12px;flex-direction:row;align-items:center;justify-content:space-between}.brand{padding:0}.nav{display:flex;overflow:auto}.nav a{padding:9px}.nav a:not(.active){display:none}.profile{display:none}main{padding:0 12px 20px}.topbar{height:auto;padding:13px 0;align-items:flex-start;flex-direction:column}.top-actions{flex-wrap:wrap}.panel-head{align-items:flex-start;flex-direction:column}.table-head,.item{grid-template-columns:26px minmax(120px,1fr) 38px 42px 85px 10px;gap:5px;padding-left:10px;padding-right:10px}.table-head{padding-top:12px}.item strong{font-size:11px}.item small{font-size:9px}.value{font-size:11px}.no-diff{font-size:8px;padding:4px}.panel-foot{padding:12px 10px;flex-direction:column}.sidecards{grid-template-columns:1fr}.net{grid-column:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><span class="brand-mark">S</span> Stokku</div>
+  <nav class="nav">
+    <a class="active" href="#"><span class="ico">⌂</span>Beranda</a>
+    <a href="#"><span class="ico">▢</span>Harian</a>
+    <a href="#"><span class="ico">⬡</span>All Item</a>
+    <a href="#"><span class="ico">▥</span>Laba</a>
+    <a href="#"><span class="ico">♧</span>Kedatangan</a>
+    <a href="#"><span class="ico">🛒</span>PO Bahan</a>
+    <a href="#"><span class="ico">▱</span>Pakai</a>
+    <a href="#"><span class="ico">⚙</span>Pengaturan</a>
+  </nav>
+  <div class="profile"><span class="avatar">RS</span><div><b>Resto Sederhana</b><small>Pemilik</small></div></div>
+</aside>
+<main>
+<header class="topbar">
+  <div class="top-left"><span class="page-title">Beranda</span><span class="date-chip">22–25 November 2026</span></div>
+  <div class="top-actions"><span class="toggle">Mode Gelap <span class="switch"></span></span><button class="action">▣ &nbsp; Ubah Tanggal</button></div>
+</header>
+<div class="layout">
+<section class="panel main-panel">
+  <div class="panel-head"><div><h1>Rincian per Keperluan</h1><div class="sub">Dari mana stok minus berasal, diurutkan dari terbesar</div></div><div class="tabs"><button class="active">Minus</button><button>Lebih</button></div></div>
+  <div class="bar-area"><div class="bar"><span></span></div><div class="legend"><span><i class="dot"></i>Makanan</span><span><i class="dot pink"></i>Minuman &amp; Bar</span></div></div>
+  <div class="table-head"><span>#</span><span>Keperluan</span><span class="num">Barang</span><span class="num">Porsi</span><span class="num">Nilai</span><span></span></div>
+  <div class="item highlight"><span class="rank">1</span><div><strong>Bahan Makanan &amp; Masakan</strong><small>Potensi waste / takaran porsi berlebih</small></div><span class="num">15</span><span class="num">97%</span><span class="value">-Rp 1.690.000</span><span class="chev">›</span></div>
+  <div class="item"><span class="rank pink">2</span><div><strong>Bahan Minuman &amp; Bar</strong><small>Takaran resep berlebih / tumpah di bar</small></div><span class="num">4</span><span class="num">3%</span><span class="value">-Rp 60.716</span><span class="chev">›</span></div>
+  <div class="item"><span class="rank">3</span><div><strong>Kemasan &amp; Plastik</strong><small>Salah input / tercecer / hilang</small></div><span class="no-diff">Tidak ada selisih</span><span></span><span class="value zero">Rp 0</span><span class="chev">›</span></div>
+  <div class="item"><span class="rank">4</span><div><strong>Perlengkapan &amp; Operasional</strong><small>Pemakaian kebersihan / selisih pencatatan</small></div><span class="no-diff">Tidak ada selisih</span><span></span><span class="value zero">Rp 0</span><span class="chev">›</span></div>
+  <div class="panel-foot"><span>Klik keperluan untuk melihat daftar barangnya</span><a href="#">Lihat semua barang minus</a></div>
+</section>
+<aside class="sidecards">
+  <section class="summary"><span class="pill">19 barang</span><h2>Stok Minus</h2><div class="amount">-Rp 1.750.717</div><div class="rule"></div><span class="pill green">23 barang</span><h2>Stok Lebih</h2><div class="amount green">+Rp 1.908.298</div></section>
+  <section class="net"><h2>Selisih bersih</h2><div class="amount">+Rp 157.581</div><p>Stok lebih menutupi kerugian, bukan berarti untung</p></section>
+  <section class="summary"><div class="accuracy-head"><h2>Akurasi stok pas</h2><strong>27,34%</strong></div><div class="ticks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>5 dari 47 barang pas</small></section>
+</aside>
+</div>
+</main>
+</div>
+</body></html>
