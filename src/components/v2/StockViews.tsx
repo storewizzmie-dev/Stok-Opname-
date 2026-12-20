@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import {
   ArrowDownRight, ArrowLeft, ArrowUpRight, Box, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList,
-  HelpCircle, History, Info, MapPin, PackageSearch, Search, SlidersHorizontal,
+  HelpCircle, History, Info, MapPin, PackageSearch, PanelLeftOpen, Search, SlidersHorizontal, X,
 } from 'lucide-react';
 import {
   buildSelisihFormulaBreakdown, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
@@ -557,6 +557,149 @@ function getItemInitials(name: string): string {
   return (words[0]?.slice(0, 2) || 'ST').toUpperCase();
 }
 
+function HarianCatatanPerTanggalCard({
+  productName,
+  activeMonth,
+  productHistoryRecs,
+  selectedOverrideDate,
+  hasProdStat,
+  onClearOverride,
+  onSelectHistoryRec,
+  onOpenHistoryChart,
+  onCloseSplit,
+  isFloatingMiddle = false,
+}: {
+  productName: string;
+  activeMonth: string;
+  productHistoryRecs: Rec[];
+  selectedOverrideDate: string | null;
+  hasProdStat: boolean;
+  onClearOverride: () => void;
+  onSelectHistoryRec: (r: Rec) => void;
+  onOpenHistoryChart: () => void;
+  onCloseSplit?: () => void;
+  isFloatingMiddle?: boolean;
+}) {
+  return (
+    <section className="stokku-panel p-5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
+              Catatan per tanggal
+            </h3>
+            <span className="text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890] shrink-0">
+              {productHistoryRecs.length} hari
+            </span>
+          </div>
+          {isFloatingMiddle && productName && (
+            <p className="text-[11.5px] font-medium text-[#7A746B] dark:text-[#9E9890] truncate mt-0.5">
+              {productName} · klik tanggal untuk cek detail di kanan
+            </p>
+          )}
+        </div>
+        {onCloseSplit && (
+          <button
+            type="button"
+            onClick={onCloseSplit}
+            title="Kembali ke tampilan 2 kolom"
+            aria-label="Kembali ke tampilan 2 kolom"
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-[#7A746B] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#F1EDE5] dark:hover:bg-[#2A2521] transition-colors cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Quick switch back to Monthly Accumulation when floating in 3-col mode */}
+      {isFloatingMiddle && (
+        <button
+          type="button"
+          onClick={onClearOverride}
+          className={`mt-3 w-full px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 text-[12px] font-bold transition-colors cursor-pointer ${
+            selectedOverrideDate === null
+              ? 'bg-[#FFF5F2] border-[#F4CFC6] text-[#B4301E] dark:bg-[#2E1816] dark:border-[#4A2521] dark:text-[#FCA5A5]'
+              : 'bg-[#FAF8F4] border-[#EAE4DB] text-[#5C564E] hover:text-[#211F1C] dark:bg-[#221E1B] dark:border-[#322D28] dark:text-[#C5BFB6] dark:hover:text-white'
+          }`}
+        >
+          <span className="truncate">Akumulasi {formatMonthId(activeMonth)}</span>
+          <span className="text-[10.5px] font-semibold opacity-80 shrink-0">
+            {selectedOverrideDate === null ? 'Sedang dilihat' : 'Lihat total'}
+          </span>
+        </button>
+      )}
+
+      <div className="mt-3 divide-y divide-[#F0EBE2] dark:divide-[#292420]">
+        {productHistoryRecs.slice().reverse().map((hr, idx) => {
+          const hrTone = tone(hr.row[6], hr.row[4]);
+          const hrPack = formatCompactContainerDiff(hr.row[4], hr.row[1], hr.row[0]);
+          const isDateActive = selectedOverrideDate === hr.date;
+          const hrValCls =
+            hrTone === 'neg'
+              ? 'text-[#B4301E] dark:text-[#F87171]'
+              : hrTone === 'pos'
+              ? 'text-[#28794F] dark:text-[#4ADE80]'
+              : 'text-[#6D675F] dark:text-[#A8A29E]';
+          return (
+            <button
+              key={`${hr.date}-${idx}`}
+              type="button"
+              onClick={() => onSelectHistoryRec(hr)}
+              className={`w-full py-2.5 flex items-center justify-between gap-2.5 text-left -mx-2 px-2.5 rounded-lg transition-colors cursor-pointer group ${
+                isDateActive
+                  ? 'bg-[#FFF5F2] dark:bg-[#2E1A18]'
+                  : 'hover:bg-[#FAF7F2] dark:hover:bg-[#24201C]'
+              }`}
+            >
+              <div className="min-w-0">
+                <div
+                  className={`text-[12.5px] font-bold transition-colors ${
+                    isDateActive
+                      ? 'text-[#C93622] dark:text-[#FCA5A5]'
+                      : 'text-[#211F1C] dark:text-[#F8F5EF] group-hover:text-[#C93622] dark:group-hover:text-white'
+                  }`}
+                >
+                  {formatShortDateTab(hr.date)}
+                  <span className="ml-1.5 text-[11px] font-medium text-[#7A746B] dark:text-[#9E9890]">
+                    ({dow(hr.date)})
+                  </span>
+                </div>
+                <div className="text-[11px] font-mono tabular-nums text-[#7A746B] dark:text-[#9E9890] truncate">
+                  Sistem {formatQty(hr.row[2])} → Fisik {formatQty(hr.row[3])} {hr.row[1]}
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className={`text-[12.5px] font-mono tabular-nums font-extrabold ${hrValCls}`}>
+                  {hrTone === 'neg' && Math.abs(hr.row[6]) <= 0.5 ? '−Rp 0' : rp(hr.row[6])}
+                </div>
+                <div className={`text-[11px] font-mono tabular-nums font-semibold ${hrValCls}`}>
+                  {formatSignedQty(hr.row[4])} {hr.row[1]}
+                </div>
+                {isFloatingMiddle && hrPack && (
+                  <div className="text-[10px] font-medium text-[#7A746B] dark:text-[#9E9890]">
+                    {hrPack}
+                  </div>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {hasProdStat && (
+        <button
+          type="button"
+          onClick={onOpenHistoryChart}
+          className="mt-3.5 w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#DFD8CC] dark:border-[#342F2A] bg-[#FAF8F4] dark:bg-[#231F1C] hover:border-[#C93622]/45 text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] transition-colors cursor-pointer"
+        >
+          <History className="w-3.5 h-3.5" />
+          <span>Lihat grafik &amp; riwayat barang ini</span>
+        </button>
+      )}
+    </section>
+  );
+}
+
 function HarianDetailCards({
   rec,
   isDay,
@@ -564,6 +707,7 @@ function HarianDetailCards({
   activeMonth,
   productHistoryRecs,
   hasProdStat,
+  hideHistoryCard = false,
   onClearOverride,
   onSelectHistoryRec,
   onOpenHistoryChart,
@@ -574,6 +718,7 @@ function HarianDetailCards({
   activeMonth: string;
   productHistoryRecs: Rec[];
   hasProdStat: boolean;
+  hideHistoryCard?: boolean;
   onClearOverride: () => void;
   onSelectHistoryRec: (r: Rec) => void;
   onOpenHistoryChart: () => void;
@@ -774,72 +919,21 @@ function HarianDetailCards({
         )}
       </section>
 
-      {/* CARD 4 (ONLY WHEN MULTIPLE DATES EXIST): CATATAN PER TANGGAL + GRAFIK RIWAYAT */}
-      {!isDay && !isOverride && productHistoryRecs.length > 0 && (
-        <section className="stokku-panel p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
-              Catatan per tanggal
-            </h3>
-            <span className="text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
-              {productHistoryRecs.length} hari
-            </span>
-          </div>
-
-          <div className="mt-3 divide-y divide-[#F0EBE2] dark:divide-[#292420]">
-            {productHistoryRecs.slice().reverse().map((hr, idx) => {
-              const hrTone = tone(hr.row[6], hr.row[4]);
-              const hrValCls =
-                hrTone === 'neg'
-                  ? 'text-[#B4301E] dark:text-[#F87171]'
-                  : hrTone === 'pos'
-                  ? 'text-[#28794F] dark:text-[#4ADE80]'
-                  : 'text-[#6D675F] dark:text-[#A8A29E]';
-              return (
-                <button
-                  key={`${hr.date}-${idx}`}
-                  type="button"
-                  onClick={() => onSelectHistoryRec(hr)}
-                  className="w-full py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] -mx-2 px-2 rounded-lg transition-colors cursor-pointer group"
-                >
-                  <div className="min-w-0">
-                    <div className="text-[12.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] group-hover:text-[#C93622] dark:group-hover:text-white transition-colors">
-                      {formatShortDateTab(hr.date)}
-                      <span className="ml-1.5 text-[11px] font-medium text-[#7A746B] dark:text-[#9E9890]">
-                        ({dow(hr.date)})
-                      </span>
-                    </div>
-                    <div className="text-[11px] font-mono tabular-nums text-[#7A746B] dark:text-[#9E9890]">
-                      Sistem {formatQty(hr.row[2])} → Fisik {formatQty(hr.row[3])} {hr.row[1]}
-                    </div>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <div className={`text-[12.5px] font-mono tabular-nums font-extrabold ${hrValCls}`}>
-                      {hrTone === 'neg' && Math.abs(hr.row[6]) <= 0.5 ? '−Rp 0' : rp(hr.row[6])}
-                    </div>
-                    <div className={`text-[11px] font-mono tabular-nums font-semibold ${hrValCls}`}>
-                      {formatSignedQty(hr.row[4])} {hr.row[1]}
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-
-          {hasProdStat && (
-            <button
-              type="button"
-              onClick={onOpenHistoryChart}
-              className="mt-3.5 w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#DFD8CC] dark:border-[#342F2A] bg-[#FAF8F4] dark:bg-[#231F1C] hover:border-[#C93622]/45 text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] transition-colors cursor-pointer"
-            >
-              <History className="w-3.5 h-3.5" />
-              <span>Lihat grafik &amp; riwayat barang ini</span>
-            </button>
-          )}
-        </section>
+      {/* CARD 4 (IN 2-COL OR MOBILE MODE): CATATAN PER TANGGAL + GRAFIK RIWAYAT */}
+      {!hideHistoryCard && !isDay && !isOverride && productHistoryRecs.length > 0 && (
+        <HarianCatatanPerTanggalCard
+          productName={r[0]}
+          activeMonth={activeMonth}
+          productHistoryRecs={productHistoryRecs}
+          selectedOverrideDate={null}
+          hasProdStat={hasProdStat}
+          onClearOverride={onClearOverride}
+          onSelectHistoryRec={onSelectHistoryRec}
+          onOpenHistoryChart={onOpenHistoryChart}
+        />
       )}
 
-      {(isDay || isOverride) && hasProdStat && (
+      {!hideHistoryCard && (isDay || isOverride) && hasProdStat && (
         <button
           type="button"
           onClick={onOpenHistoryChart}
@@ -882,6 +976,7 @@ export function HarianV2(p: StockViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [overrideRec, setOverrideRec] = useState<Rec | null>(null);
   const [showHistoryInDetail, setShowHistoryInDetail] = useState(false);
+  const [pcFocusSplit, setPcFocusSplit] = useState(false);
   const [desktop, setDesktop] = useState(false);
   const detailPaneRef = useRef<HTMLDivElement | null>(null);
   const dateStripRef = useRef<HTMLDivElement | null>(null);
@@ -899,10 +994,12 @@ export function HarianV2(p: StockViewProps) {
     setOverrideRec(null);
     setShowHistoryInDetail(false);
     setSheetOpen(false);
+    setPcFocusSplit(false);
   }, [p.activeDay, p.viewScope, p.activeMonth]);
 
   useEffect(() => {
     setFilter('neg');
+    setPcFocusSplit(false);
   }, [p.resetKey]);
 
   const items: Item[] = useMemo(() => {
@@ -1087,12 +1184,18 @@ export function HarianV2(p: StockViewProps) {
     [isDay, allRecs, recs, s.activeDates, p.activeDay, activeProductName]
   );
 
+  const isThreeColPc =
+    desktop && !isDay && pcFocusSplit && Boolean(activeRec) && productHistoryRecs.length > 0;
+
   const handleSelectItem = (it: Item) => {
     setSelectedKey(it.key);
     setOverrideRec(null);
     setShowHistoryInDetail(false);
     if (detailPaneRef.current) {
       detailPaneRef.current.scrollTop = 0;
+    }
+    if (desktop && !isDay) {
+      setPcFocusSplit(true);
     }
     if (!desktop) {
       setSheetOpen(true);
@@ -1116,7 +1219,7 @@ export function HarianV2(p: StockViewProps) {
       : `${formatMonthId(p.activeMonth)} · ${activeRec.raw[8] || selectedItem?.cat || ''}`
     : '';
 
-  const renderRightInspector = () => {
+  const renderRightInspector = (hideHistoryCard = false) => {
     if (!activeRec) {
       return (
         <div className="stokku-panel p-8 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
@@ -1154,6 +1257,7 @@ export function HarianV2(p: StockViewProps) {
         activeMonth={p.activeMonth}
         productHistoryRecs={productHistoryRecs}
         hasProdStat={Boolean(activeProdStat)}
+        hideHistoryCard={hideHistoryCard}
         onClearOverride={() => setOverrideRec(null)}
         onSelectHistoryRec={(r) => setOverrideRec(r)}
         onOpenHistoryChart={() => setShowHistoryInDetail(true)}
@@ -1329,13 +1433,75 @@ export function HarianV2(p: StockViewProps) {
         </div>
       </section>
 
-      {/* ================= ROW 3: MASTER-DETAIL WORKSPACE ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_375px] xl:grid-cols-[minmax(0,1.3fr)_415px] gap-5 items-start">
-        {/* LEFT PANEL: FILTER TABS + SEARCH + CLEAN ITEM TABLE */}
-        <section className="stokku-panel overflow-hidden min-w-0">
+      {/* ================= ROW 3: MASTER-DETAIL WORKSPACE (2-COL NORMAL / 3-COL PC FOCUS IN SEMUA TANGGAL) ================= */}
+      <div className="flex flex-col lg:flex-row items-start gap-4 xl:gap-5">
+        {/* COL 1 (LEFT): ITEM LIST — SHRINKS LEFT IN 3-COL PC FOCUS MODE */}
+        <section
+          className={`stokku-panel overflow-hidden w-full min-w-0 transition-[width,flex-basis] duration-300 ease-out ${
+            isThreeColPc
+              ? 'lg:w-[215px] xl:w-[258px] 2xl:w-[276px] lg:shrink-0'
+              : 'lg:flex-1'
+          }`}
+        >
           {/* Status Filter Tabs (Minus / Lebih / Pas / Semua) */}
-          <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#EAE4DB] dark:border-[#2C2723] space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className={`${isThreeColPc ? 'px-3 pt-3 pb-2.5' : 'px-4 sm:px-5 pt-4 pb-3'} border-b border-[#EAE4DB] dark:border-[#2C2723] space-y-2.5`}>
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              {isThreeColPc ? (
+                <>
+                  <span className="text-[12px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
+                    Daftar barang
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPcFocusSplit(false)}
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F1EDE5] dark:bg-[#2A2521] text-[11px] font-bold text-[#3C3833] dark:text-[#E7E2DA] hover:text-[#C93622] dark:hover:text-white transition-colors cursor-pointer"
+                    title="Kembalikan daftar ke lebar penuh"
+                  >
+                    <PanelLeftOpen className="w-3 h-3" />
+                    <span>Perlebar</span>
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {(
+                      [
+                        ['neg', 'Minus', counts.neg],
+                        ['pos', 'Lebih', counts.pos],
+                        ['pas', 'Pas', counts.pas],
+                        ['all', 'Semua', counts.all],
+                      ] as const
+                    ).map(([key, label, count]) => {
+                      const isActive = effectiveFilter === key;
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => setFilter(key)}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap ${
+                            isActive
+                              ? 'bg-[#F0ECE4] dark:bg-[#2B2622] text-[#211F1C] dark:text-[#F8F5EF] font-extrabold'
+                              : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+                          }`}
+                        >
+                          <span>{label}</span>
+                          <span className="font-mono tabular-nums text-[11.5px] opacity-75">
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <span className="text-[11.5px] font-medium text-[#7A746B] dark:text-[#9E9890]">
+                    {shown.length} barang
+                  </span>
+                </>
+              )}
+            </div>
+
+            {/* Compact Filter Pills in 3-Col Shrunk Mode */}
+            {isThreeColPc && (
               <div className="flex flex-wrap items-center gap-1">
                 {(
                   [
@@ -1351,63 +1517,63 @@ export function HarianV2(p: StockViewProps) {
                       key={key}
                       type="button"
                       onClick={() => setFilter(key)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-[7px] text-[11px] transition-all cursor-pointer whitespace-nowrap ${
                         isActive
                           ? 'bg-[#F0ECE4] dark:bg-[#2B2622] text-[#211F1C] dark:text-[#F8F5EF] font-extrabold'
-                          : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+                          : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white'
                       }`}
                     >
                       <span>{label}</span>
-                      <span className="font-mono tabular-nums text-[11.5px] opacity-75">
+                      <span className="font-mono tabular-nums text-[10px] opacity-75">
                         {count}
                       </span>
                     </button>
                   );
                 })}
               </div>
+            )}
 
-              <span className="text-[11.5px] font-medium text-[#7A746B] dark:text-[#9E9890]">
-                {shown.length} barang
-              </span>
-            </div>
-
-            {/* Clean Search + Sort Toolbar */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <label className="flex-1 flex items-center gap-2 px-3 py-2 rounded-[10px] border border-[#E5DFD5] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#1A1715] focus-within:border-[#C93622]/60 transition-colors">
+            {/* Search + Sort Toolbar */}
+            <div className={`flex ${isThreeColPc ? 'flex-col' : 'flex-col sm:flex-row'} items-stretch sm:items-center gap-2`}>
+              <label className="flex-1 flex items-center gap-2 px-2.5 py-1.5 rounded-[9px] border border-[#E5DFD5] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#1A1715] focus-within:border-[#C93622]/60 transition-colors">
                 <Search className="w-3.5 h-3.5 text-[#8A837A] shrink-0" />
                 <input
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
-                  placeholder="Cari nama barang, kode SKU, atau kategori..."
-                  className="w-full bg-transparent outline-none text-[12.5px] text-[#211F1C] dark:text-[#F8F5EF] placeholder:text-[#948E85]"
+                  placeholder={isThreeColPc ? 'Cari barang...' : 'Cari nama barang, kode SKU, atau kategori...'}
+                  className="w-full bg-transparent outline-none text-[12px] text-[#211F1C] dark:text-[#F8F5EF] placeholder:text-[#948E85]"
                 />
               </label>
 
-              <select
-                value={sort}
-                onChange={(e) => setSort(e.target.value as Sort)}
-                aria-label="Urutkan barang"
-                className="px-3 py-2 rounded-[10px] border border-[#E5DFD5] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#1A1715] text-[12px] font-semibold text-[#211F1C] dark:text-[#F8F5EF] outline-none cursor-pointer shrink-0"
-              >
-                <option value="minus">Minus terbesar</option>
-                <option value="plus">Lebih terbesar</option>
-                <option value="abs">Selisih terbesar</option>
-                <option value="name">Nama A–Z</option>
-              </select>
+              {!isThreeColPc && (
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value as Sort)}
+                  aria-label="Urutkan barang"
+                  className="px-3 py-1.5 rounded-[9px] border border-[#E5DFD5] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#1A1715] text-[12px] font-semibold text-[#211F1C] dark:text-[#F8F5EF] outline-none cursor-pointer shrink-0"
+                >
+                  <option value="minus">Minus terbesar</option>
+                  <option value="plus">Lebih terbesar</option>
+                  <option value="abs">Selisih terbesar</option>
+                  <option value="name">Nama A–Z</option>
+                </select>
+              )}
             </div>
           </div>
 
-          {/* Table Column Headers */}
-          <div className="grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
-            <span>Barang</span>
-            <span className="hidden sm:block">Kategori</span>
-            <span className="text-right">Stok / Selisih</span>
-            <span className="text-right">Nilai</span>
-          </div>
+          {/* Table Column Headers (Hidden in compact shrunk list mode for cleaner density) */}
+          {!isThreeColPc && (
+            <div className="grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+              <span>Barang</span>
+              <span className="hidden sm:block">Kategori</span>
+              <span className="text-right">Stok / Selisih</span>
+              <span className="text-right">Nilai</span>
+            </div>
+          )}
 
           {/* Item Rows */}
           {shown.length === 0 ? (
-            <div className="px-6 py-12 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
+            <div className="px-4 py-10 text-center text-xs text-[#7A746B] dark:text-[#9E9890]">
               Tidak ada barang untuk saringan ini.
             </div>
           ) : (
@@ -1416,6 +1582,7 @@ export function HarianV2(p: StockViewProps) {
                 const t = tone(it.val, it.qty);
                 const isSelected = desktop && selectedItem?.key === it.key;
                 const valText = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rpFull(it.val);
+                const valCompact = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rp(it.val);
                 const initials = getItemInitials(it.name);
 
                 const avatarCls =
@@ -1431,6 +1598,46 @@ export function HarianV2(p: StockViewProps) {
                     : t === 'pos'
                     ? 'text-[#28794F] dark:text-[#4ADE80]'
                     : 'text-[#6D675F] dark:text-[#A8A29E]';
+
+                if (isThreeColPc) {
+                  return (
+                    <button
+                      key={it.key}
+                      type="button"
+                      onClick={() => handleSelectItem(it)}
+                      className={`w-full text-left flex items-center gap-2.5 px-3 py-2.5 transition-colors cursor-pointer group ${
+                        isSelected
+                          ? 'bg-[#FFF5F2] dark:bg-[#2E1A18]'
+                          : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+                      }`}
+                    >
+                      <span
+                        className={`w-7 h-7 rounded-lg flex items-center justify-center text-[10.5px] font-extrabold shrink-0 ${avatarCls}`}
+                      >
+                        {initials}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className={`text-[12px] font-bold truncate transition-colors ${
+                            isSelected
+                              ? 'text-[#C93622] dark:text-[#FCA5A5]'
+                              : 'text-[#211F1C] dark:text-[#F8F5EF] group-hover:text-[#C93622] dark:group-hover:text-white'
+                          }`}
+                        >
+                          {it.name}
+                        </div>
+                        <div className="flex items-center justify-between gap-1.5 mt-0.5">
+                          <span className={`text-[10.5px] font-mono tabular-nums font-bold truncate ${valCls}`}>
+                            {valCompact}
+                          </span>
+                          <span className="text-[10px] font-mono tabular-nums text-[#7A746B] dark:text-[#9E9890] truncate">
+                            {it.qtyText}
+                          </span>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                }
 
                 return (
                   <button
@@ -1496,30 +1703,66 @@ export function HarianV2(p: StockViewProps) {
           )}
 
           {shown.length > limit && (
-            <div className="p-3.5 border-t border-[#EAE4DB] dark:border-[#2C2723] bg-[#FCFBF8] dark:bg-[#191614]">
+            <div className="p-3 border-t border-[#EAE4DB] dark:border-[#2C2723] bg-[#FCFBF8] dark:bg-[#191614]">
               <button
                 type="button"
                 onClick={() => setLimit(limit + 60)}
                 className="w-full py-2 rounded-lg text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:bg-[#F0ECE4] dark:hover:bg-[#26221F] transition-colors cursor-pointer"
               >
-                Tampilkan {Math.min(60, shown.length - limit)} barang lagi
+                Tampilkan {Math.min(60, shown.length - limit)} lagi
               </button>
             </div>
           )}
         </section>
 
-        {/* RIGHT PANEL: STICKY 3-CARD INSPECTOR (DESKTOP >= 1024px) */}
+        {/* COL 2 (MIDDLE — RISES UP FROM BOTTOM ON PC SEMUA TANGGAL WHEN ITEM CLICKED) */}
+        <AnimatePresence initial={false}>
+          {isThreeColPc && activeRec && (
+            <motion.div
+              key={`catatan-mid-${activeProductName}`}
+              initial={{ opacity: 0, y: 44, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 28, scale: 0.98 }}
+              transition={{ duration: 0.3, ease }}
+              className="flex-1 min-w-0 w-full lg:sticky lg:top-[84px]"
+            >
+              <HarianCatatanPerTanggalCard
+                productName={activeProductName}
+                activeMonth={p.activeMonth}
+                productHistoryRecs={productHistoryRecs}
+                selectedOverrideDate={overrideRec?.date ?? null}
+                hasProdStat={Boolean(activeProdStat)}
+                onClearOverride={() => {
+                  setOverrideRec(null);
+                  setShowHistoryInDetail(false);
+                }}
+                onSelectHistoryRec={(hr) => {
+                  setOverrideRec(hr);
+                  setShowHistoryInDetail(false);
+                }}
+                onOpenHistoryChart={() => setShowHistoryInDetail(true)}
+                onCloseSplit={() => setPcFocusSplit(false)}
+                isFloatingMiddle
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* COL 3 (RIGHT): FIXED-WIDTH DETAIL STACK — STAYS ANCHORED IN PLACE */}
         {desktop && (
-          <div ref={detailPaneRef} className="lg:sticky lg:top-[84px] min-w-0">
+          <div
+            ref={detailPaneRef}
+            className="lg:w-[325px] xl:w-[385px] 2xl:w-[410px] shrink-0 lg:sticky lg:top-[84px] min-w-0"
+          >
             <AnimatePresence mode="wait">
               <motion.div
-                key={`${activeRec?.row[0] ?? 'empty'}-${activeRec?.date ?? ''}-${overrideRec ? 'ov' : 'base'}-${showHistoryInDetail ? 'hist' : 'rec'}`}
+                key={`${activeRec?.row[0] ?? 'empty'}-${activeRec?.date ?? ''}-${overrideRec ? 'ov' : 'base'}-${showHistoryInDetail ? 'hist' : 'rec'}-${isThreeColPc ? '3c' : '2c'}`}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.18, ease }}
               >
-                {renderRightInspector()}
+                {renderRightInspector(isThreeColPc)}
               </motion.div>
             </AnimatePresence>
           </div>
@@ -1537,7 +1780,7 @@ export function HarianV2(p: StockViewProps) {
         eyebrow={detailEyebrow}
         title={activeRec?.row[0]}
       >
-        {renderRightInspector()}
+        {renderRightInspector(false)}
       </Sheet>
     </motion.div>
   );
