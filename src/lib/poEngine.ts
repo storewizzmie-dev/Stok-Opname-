@@ -1046,10 +1046,10 @@ export function preparePoAnalytics(
 
   const warnings: string[] = [];
   if (!store.recipe) {
-    warnings.push('Upload Menu Material Usage agar resep terbaca.');
+    warnings.push('Upload Sales Menu Material Usage Report agar resep terbaca.');
   }
   if (!Object.keys(store.recap).length) {
-    warnings.push('Upload Recap By Time agar pemakaian harian terhitung.');
+    warnings.push('Upload Sales Menu Recapitulation By Time Report agar pemakaian harian terhitung.');
   }
 
   let validation: PoValidationResult = {
@@ -1095,8 +1095,8 @@ export function preparePoAnalytics(
         .join(', ');
       const missingNote =
         missingUsageDates.length > 0
-          ? ` (${missingUsageDates.length} tanggal di periode Material Usage ${store.usage.from} s/d ${store.usage.to} belum ada di Recap.)`
-          : ' Periksa rentang jam, tanggal file, atau lengkapi file Menu Material Usage.';
+          ? ` (${missingUsageDates.length} tanggal di periode Sales Material Usage Report ${store.usage.from} s/d ${store.usage.to} belum ada di Sales Menu Recapitulation By Time Report.)`
+          : ' Periksa rentang jam, tanggal file, atau lengkapi file Sales Menu Material Usage Report.';
       validation = {
         status: 'mismatch',
         message: `Cek akurasi: ada selisih dengan laporan pemakaian (${detail}).${missingNote}`,

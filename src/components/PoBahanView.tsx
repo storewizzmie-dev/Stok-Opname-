@@ -348,7 +348,7 @@ export function PoBahanView({
     if (!files.length) {
       setInlineNotice({
         tone: 'warn',
-        text: 'Pilih file Excel (.xlsx/.xls) atau CSV (.csv) Recap By Time dan Daily Sales Summary untuk 7 hari terbaru.',
+        text: 'Pilih file Excel (.xlsx/.xls) atau CSV (.csv) Sales Menu Recapitulation By Time Report dan Daily Sales Summary Report untuk 7 hari terbaru.',
       });
       return;
     }
@@ -409,7 +409,7 @@ export function PoBahanView({
 
         const extraNote =
           res.kind === 'menu_material' || res.kind === 'material_usage'
-            ? ' (Tersimpan. Upload mingguan cukup Recap & Daily Sales)'
+            ? ' (Tersimpan. Upload mingguan cukup Sales Menu Recapitulation By Time Report & Daily Sales Summary Report)'
             : '';
 
         setWeeklyUploadStatuses((prev) =>
@@ -455,7 +455,7 @@ export function PoBahanView({
     if (!usageDatesDesc.length) {
       setInlineNotice({
         tone: 'warn',
-        text: 'Upload minimal file Recap By Time dan Menu Material Usage terlebih dahulu agar pemakaian harian terbaca.',
+        text: 'Upload minimal file Sales Menu Recapitulation By Time Report dan Sales Menu Material Usage Report terlebih dahulu agar pemakaian harian terbaca.',
       });
       return;
     }
@@ -644,7 +644,7 @@ export function PoBahanView({
               Kalkulator PO Bahan Harian
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-              Upload laporan Recap By Time, Daily Sales Summary, Menu Material Usage, dan Material Usage (format Excel .xlsx/.xls maupun .csv). Diproses di browser Anda dan disimpan otomatis.
+              Upload laporan Sales Menu Recapitulation By Time Report, Daily Sales Summary Report, Sales Menu Material Usage Report, dan Sales Material Usage Report (format Excel .xlsx/.xls maupun .csv). Diproses di browser Anda dan disimpan otomatis.
             </p>
           </div>
           {(recapDates.length > 0 ||
@@ -744,7 +744,7 @@ export function PoBahanView({
                   Upload 4 File Laporan POS (Awal / Bulanan)
                 </div>
                 <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
-                  Untuk upload lengkap: <b>Recap By Time</b>, <b>Daily Sales Summary</b>, <b>Menu Material Usage</b> (resep), dan <b>Material Usage</b>.
+                  Untuk upload lengkap: <b>Sales Menu Recapitulation By Time Report</b>, <b>Daily Sales Summary Report</b>, <b>Sales Menu Material Usage Report</b> (resep), dan <b>Sales Material Usage Report</b>.
                 </p>
               </div>
             </div>
@@ -792,7 +792,7 @@ export function PoBahanView({
                   Upload Data 7 Hari Terbaru (Mingguan)
                 </div>
                 <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
-                  Cukup 2 file (Senin–Minggu): <b>Recap By Time</b> + <b>Daily Sales Summary</b>. Resep tersimpan dipakai ulang, maks. 10 minggu disimpan.
+                  Cukup 2 file (Senin–Minggu): <b>Sales Menu Recapitulation By Time Report</b> + <b>Daily Sales Summary Report</b>. Resep tersimpan dipakai ulang, maks. 10 minggu disimpan.
                 </p>
               </div>
             </div>
@@ -819,11 +819,11 @@ export function PoBahanView({
         >
           <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
-                Recap Penjualan
+              <span className="text-[11px] font-extrabold tracking-tight text-slate-600 dark:text-slate-300 leading-snug">
+                Sales Menu Recapitulation By Time Report
               </span>
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   recapDates.length > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
                 }`}
               />
@@ -840,11 +840,11 @@ export function PoBahanView({
 
           <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
-                Daily Sales
+              <span className="text-[11px] font-extrabold tracking-tight text-slate-600 dark:text-slate-300 leading-snug">
+                Daily Sales Summary Report
               </span>
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   dailyDates.length > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
                 }`}
               />
@@ -861,11 +861,11 @@ export function PoBahanView({
 
           <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
-                Menu Material
+              <span className="text-[11px] font-extrabold tracking-tight text-slate-600 dark:text-slate-300 leading-snug">
+                Sales Menu Material Usage Report
               </span>
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   recipeMenuCount > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
                 }`}
               />
@@ -882,11 +882,11 @@ export function PoBahanView({
 
           <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-300">
-                Material Usage
+              <span className="text-[11px] font-extrabold tracking-tight text-slate-600 dark:text-slate-300 leading-snug">
+                Sales Material Usage Report
               </span>
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
+                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   store.usage ? 'bg-[#22C55E]' : 'bg-slate-400'
                 }`}
               />
@@ -1063,7 +1063,7 @@ export function PoBahanView({
           >
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
-              Upload dulu file Sales Menu Material Usage (sekali saja).
+              Upload dulu file Sales Menu Material Usage Report (sekali saja).
             </span>
           </div>
         )}
@@ -1120,7 +1120,7 @@ export function PoBahanView({
                   Belum ada file Data 7 hari terbaru yang diupload
                 </div>
                 <div>
-                  Klik tombol hijau <b>Upload Data 7 Hari Terbaru</b> untuk mengupload 2 file (<b>Recap By Time</b> + <b>Daily Sales Summary</b>) satu minggu penuh (Senin–Minggu). Setelah diupload, kelengkapan hari dan jarak ke tanggal pakai akan diperiksa otomatis di sini.
+                  Klik tombol hijau <b>Upload Data 7 Hari Terbaru</b> untuk mengupload 2 file (<b>Sales Menu Recapitulation By Time Report</b> + <b>Daily Sales Summary Report</b>) satu minggu penuh (Senin–Minggu). Setelah diupload, kelengkapan hari dan jarak ke tanggal pakai akan diperiksa otomatis di sini.
                 </div>
               </div>
             </div>
@@ -1218,11 +1218,11 @@ export function PoBahanView({
                       </div>
                     )}
                     {weeklyStatus.recapDates.length === 0 && (
-                      <div>File Recap By Time minggu ini belum diupload.</div>
+                      <div>File Sales Menu Recapitulation By Time Report minggu ini belum diupload.</div>
                     )}
                     {weeklyStatus.dailyDates.length === 0 && (
                       <div>
-                        File Daily Sales Summary minggu ini belum diupload.
+                        File Daily Sales Summary Report minggu ini belum diupload.
                       </div>
                     )}
                   </div>
@@ -1280,7 +1280,7 @@ export function PoBahanView({
                 <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
                 <div className="space-y-0.5">
                   <div className="font-extrabold">
-                    Tanggal Recap By Time dan Daily Sales Summary tidak sama!
+                    Tanggal Sales Menu Recapitulation By Time Report dan Daily Sales Summary Report tidak sama!
                   </div>
                   {weeklyStatus.onlyInRecap.length > 0 && (
                     <div>
@@ -2491,8 +2491,8 @@ export function PoBahanView({
 
         {displayedHistoryDates.length === 0 ? (
           <div className="rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755] p-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            Belum ada data pemakaian harian. Upload file <b>Recap By Time</b> dan{' '}
-            <b>Menu Material Usage</b> terlebih dahulu.
+            Belum ada data pemakaian harian. Upload file <b>Sales Menu Recapitulation By Time Report</b> dan{' '}
+            <b>Sales Menu Material Usage Report</b> terlebih dahulu.
           </div>
         ) : (
           <div
