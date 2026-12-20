@@ -1437,7 +1437,7 @@ export function HarianV2(p: StockViewProps) {
       <div className="flex flex-col lg:flex-row items-start gap-4 xl:gap-5">
         {/* COL 1 (LEFT): ITEM LIST — SHRINKS LEFT IN 3-COL PC FOCUS MODE */}
         <section
-          className={`stokku-panel overflow-hidden w-full min-w-0 transition-[width,flex-basis] duration-300 ease-out ${
+          className={`stokku-panel overflow-hidden w-full min-w-0 ${
             isThreeColPc
               ? 'lg:w-[215px] xl:w-[258px] 2xl:w-[276px] lg:shrink-0'
               : 'lg:flex-1'
@@ -1715,56 +1715,44 @@ export function HarianV2(p: StockViewProps) {
           )}
         </section>
 
-        {/* COL 2 (MIDDLE — RISES UP FROM BOTTOM ON PC SEMUA TANGGAL WHEN ITEM CLICKED) */}
-        <AnimatePresence initial={false}>
-          {isThreeColPc && activeRec && (
-            <motion.div
-              key={`catatan-mid-${activeProductName}`}
-              initial={{ opacity: 0, y: 44, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 28, scale: 0.98 }}
-              transition={{ duration: 0.3, ease }}
-              className="flex-1 min-w-0 w-full lg:sticky lg:top-[84px]"
-            >
-              <HarianCatatanPerTanggalCard
-                productName={activeProductName}
-                activeMonth={p.activeMonth}
-                productHistoryRecs={productHistoryRecs}
-                selectedOverrideDate={overrideRec?.date ?? null}
-                hasProdStat={Boolean(activeProdStat)}
-                onClearOverride={() => {
-                  setOverrideRec(null);
-                  setShowHistoryInDetail(false);
-                }}
-                onSelectHistoryRec={(hr) => {
-                  setOverrideRec(hr);
-                  setShowHistoryInDetail(false);
-                }}
-                onOpenHistoryChart={() => setShowHistoryInDetail(true)}
-                onCloseSplit={() => setPcFocusSplit(false)}
-                isFloatingMiddle
-              />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* COL 2 (MIDDLE — LIGHTWEIGHT GPU-ONLY UPWARD GLIDE ON PC SEMUA TANGGAL) */}
+        {isThreeColPc && activeRec && (
+          <motion.div
+            key="harian-catatan-mid"
+            initial={{ opacity: 0, y: 28 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            style={{ willChange: 'transform, opacity' }}
+            className="flex-1 min-w-0 w-full lg:sticky lg:top-[84px]"
+          >
+            <HarianCatatanPerTanggalCard
+              productName={activeProductName}
+              activeMonth={p.activeMonth}
+              productHistoryRecs={productHistoryRecs}
+              selectedOverrideDate={overrideRec?.date ?? null}
+              hasProdStat={Boolean(activeProdStat)}
+              onClearOverride={() => {
+                setOverrideRec(null);
+                setShowHistoryInDetail(false);
+              }}
+              onSelectHistoryRec={(hr) => {
+                setOverrideRec(hr);
+                setShowHistoryInDetail(false);
+              }}
+              onOpenHistoryChart={() => setShowHistoryInDetail(true)}
+              onCloseSplit={() => setPcFocusSplit(false)}
+              isFloatingMiddle
+            />
+          </motion.div>
+        )}
 
-        {/* COL 3 (RIGHT): FIXED-WIDTH DETAIL STACK — STAYS ANCHORED IN PLACE */}
+        {/* COL 3 (RIGHT): FIXED-WIDTH DETAIL STACK — STAYS ROCK-SOLID WITH ZERO FLICKER */}
         {desktop && (
           <div
             ref={detailPaneRef}
             className="lg:w-[325px] xl:w-[385px] 2xl:w-[410px] shrink-0 lg:sticky lg:top-[84px] min-w-0"
           >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${activeRec?.row[0] ?? 'empty'}-${activeRec?.date ?? ''}-${overrideRec ? 'ov' : 'base'}-${showHistoryInDetail ? 'hist' : 'rec'}-${isThreeColPc ? '3c' : '2c'}`}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18, ease }}
-              >
-                {renderRightInspector(isThreeColPc)}
-              </motion.div>
-            </AnimatePresence>
+            {renderRightInspector(isThreeColPc)}
           </div>
         )}
       </div>
