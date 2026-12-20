@@ -8,16 +8,19 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   ImagePlus,
+  Layers,
+  LayoutList,
   Package,
   Pencil,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
-  Truck,
-  Upload,
   X,
 } from 'lucide-react';
+import { Sheet } from './v2/Sheet';
 
 export interface KedatanganItem {
   id: string;
@@ -1599,13 +1602,13 @@ export function PoScanReviewTable({
   const anyInvalid = rows.some((r) => validateReviewRow(r).length > 0);
 
   return (
-    <div className="rounded-xl bg-white dark:bg-[#171316] border border-pink-500/40 dark:border-pink-500/30 p-3.5 sm:p-4 shadow-sm space-y-3 text-left">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="stokku-panel p-4 sm:p-5 space-y-3.5 text-left border-[#C93622]/35 dark:border-[#C93622]/40">
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+          <h3 className="font-display text-[14.5px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
             Periksa Hasil Scan PO ({rows.length} Barang)
           </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890] mt-0.5">
             Ketuk kolom di bawah jika ada teks yang ingin disesuaikan sebelum disimpan.
           </p>
         </div>
@@ -1613,7 +1616,7 @@ export function PoScanReviewTable({
         <button
           type="button"
           onClick={handleAddRow}
-          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:border-pink-400 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#24201C] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] transition-colors cursor-pointer whitespace-nowrap shrink-0"
         >
           <Plus className="w-3.5 h-3.5" />
           <span>Tambah Baris</span>
@@ -1624,15 +1627,15 @@ export function PoScanReviewTable({
       <div className="overflow-x-auto -mx-1 px-1">
         <table className="w-full min-w-[540px] border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-slate-200 dark:border-white/10 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <tr className="border-b border-[#EAE4DB] dark:border-[#2C2723] text-[11px] font-bold text-[#7A746B] dark:text-[#9E9890]">
               <th className="py-2 px-1.5 w-[35%]">Nama Barang</th>
               <th className="py-2 px-1.5 w-[29%]">Supplier</th>
               <th className="py-2 px-1.5 w-[17%]">Qty</th>
-              <th className="py-2 px-1.5 w-[15%]">Tanggal Kedatangan</th>
+              <th className="py-2 px-1.5 w-[15%]">Tanggal</th>
               <th className="py-2 px-1 w-[4%] text-center"></th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+          <tbody className="divide-y divide-[#F0EBE2] dark:divide-[#292420]">
             {rows.map((r) => {
               const rowWarnings = validateReviewRow(r);
               const needsAttention = r.lowConfidence || rowWarnings.length > 0;
@@ -1641,11 +1644,11 @@ export function PoScanReviewTable({
                   key={r.rowId}
                   className={
                     needsAttention
-                      ? 'bg-amber-50/50 dark:bg-amber-500/5'
-                      : 'hover:bg-slate-50/60 dark:hover:bg-white/[0.02]'
+                      ? 'bg-[#FEF8EC]/70 dark:bg-[#2B2114]/40'
+                      : 'hover:bg-[#FAF7F2]/70 dark:hover:bg-[#231F1C]/60'
                   }
                 >
-                  <td className="py-1.5 px-1 align-top">
+                  <td className="py-2 px-1 align-top">
                     <input
                       type="text"
                       value={r.name}
@@ -1653,14 +1656,14 @@ export function PoScanReviewTable({
                         handleFieldChange(r.rowId, 'name', e.target.value)
                       }
                       placeholder="Nama barang..."
-                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-semibold bg-white dark:bg-[#100D0F] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500 ${
+                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-semibold bg-[#FFFEFA] dark:bg-[#161412] text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622] ${
                         !r.name.trim()
-                          ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-white/10'
+                          ? 'border-[#C93622]'
+                          : 'border-[#E5DED4] dark:border-[#342F2A]'
                       }`}
                     />
                     {needsAttention && (
-                      <div className="mt-0.5 flex items-center gap-1 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                      <div className="mt-1 flex items-center gap-1 text-[10.5px] font-semibold text-[#B45309] dark:text-[#FBBF24]">
                         <AlertTriangle className="w-3 h-3 shrink-0" />
                         <span>
                           {rowWarnings.length > 0
@@ -1671,7 +1674,7 @@ export function PoScanReviewTable({
                     )}
                   </td>
 
-                  <td className="py-1.5 px-1 align-top">
+                  <td className="py-2 px-1 align-top">
                     <input
                       type="text"
                       value={r.sup}
@@ -1679,15 +1682,15 @@ export function PoScanReviewTable({
                         handleFieldChange(r.rowId, 'sup', e.target.value)
                       }
                       placeholder="Nama supplier..."
-                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-medium bg-white dark:bg-[#100D0F] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500 ${
+                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-medium bg-[#FFFEFA] dark:bg-[#161412] text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622] ${
                         !r.sup.trim()
-                          ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-white/10'
+                          ? 'border-[#C93622]'
+                          : 'border-[#E5DED4] dark:border-[#342F2A]'
                       }`}
                     />
                   </td>
 
-                  <td className="py-1.5 px-1 align-top">
+                  <td className="py-2 px-1 align-top">
                     <input
                       type="text"
                       value={r.qtyText}
@@ -1695,34 +1698,34 @@ export function PoScanReviewTable({
                         handleFieldChange(r.rowId, 'qtyText', e.target.value)
                       }
                       placeholder="1.800 Pcs"
-                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-bold font-mono tabular-nums bg-white dark:bg-[#100D0F] text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-pink-500 ${
+                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-bold font-mono tabular-nums bg-[#FFFEFA] dark:bg-[#161412] text-[#28794F] dark:text-[#4ADE80] focus:outline-none focus:ring-1 focus:ring-[#C93622] ${
                         parseEditableQtyAndUnit(r.qtyText).qty <= 0
-                          ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-white/10'
+                          ? 'border-[#C93622]'
+                          : 'border-[#E5DED4] dark:border-[#342F2A]'
                       }`}
                     />
                   </td>
 
-                  <td className="py-1.5 px-1 align-top">
+                  <td className="py-2 px-1 align-top">
                     <button
                       type="button"
                       onClick={() => setPickingRowId(r.rowId)}
-                      className={`w-full px-2 py-1.5 rounded-md border text-xs font-semibold font-mono tabular-nums bg-white dark:bg-[#100D0F] text-slate-900 dark:text-white cursor-pointer inline-flex items-center justify-between gap-1 focus:outline-none focus:ring-1 focus:ring-pink-500 ${
+                      className={`w-full px-2.5 py-1.5 rounded-lg border text-xs font-semibold font-mono tabular-nums bg-[#FFFEFA] dark:bg-[#161412] text-[#211F1C] dark:text-[#F8F5EF] cursor-pointer inline-flex items-center justify-between gap-1 focus:outline-none focus:ring-1 focus:ring-[#C93622] ${
                         !parseDdMmYyyyToIso(r.dtDisplay)
-                          ? 'border-red-400 dark:border-red-500'
-                          : 'border-slate-200 dark:border-white/10 hover:border-pink-400'
+                          ? 'border-[#C93622]'
+                          : 'border-[#E5DED4] dark:border-[#342F2A] hover:border-[#C93622]'
                       }`}
                     >
                       <span>{r.dtDisplay || 'Pilih Tanggal'}</span>
-                      <CalendarDays className="w-3.5 h-3.5 text-pink-500 shrink-0" />
+                      <CalendarDays className="w-3.5 h-3.5 text-[#C93622] dark:text-[#F87171] shrink-0" />
                     </button>
                   </td>
 
-                  <td className="py-1.5 px-0.5 align-top text-center">
+                  <td className="py-2 px-0.5 align-top text-center">
                     <button
                       type="button"
                       onClick={() => handleDeleteRow(r.rowId)}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                      className="p-1.5 rounded-lg text-[#8A837A] hover:text-[#B4301E] dark:hover:text-[#F87171] hover:bg-[#FDF2F0] dark:hover:bg-[#2A1816] cursor-pointer transition-colors"
                       title="Hapus baris"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -1735,11 +1738,11 @@ export function PoScanReviewTable({
         </table>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-[#EAE4DB] dark:border-[#2C2723]">
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] text-[12px] font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] cursor-pointer whitespace-nowrap shrink-0 transition-colors"
         >
           <X className="w-3.5 h-3.5" />
           <span>Batal</span>
@@ -1749,7 +1752,7 @@ export function PoScanReviewTable({
           type="button"
           onClick={onConfirmSave}
           disabled={anyInvalid}
-          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-[12px] font-bold shadow-xs disabled:opacity-50 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
         >
           <Check className="w-3.5 h-3.5" />
           <span>Simpan Jadwal ({rows.length})</span>
@@ -2004,7 +2007,7 @@ export function PengaturanPoImageUploader({
           type="button"
           disabled={isScanning}
           onClick={() => imgInputRef.current?.click()}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-sm font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[11px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-sm font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-60"
         >
           <ImagePlus className="w-4 h-4 shrink-0" />
           <span>
@@ -2017,16 +2020,16 @@ export function PengaturanPoImageUploader({
 
       {(isScanning || ocrStatus) && (
         <div
-          className={`rounded-xl border p-3 space-y-2 text-center ${
+          className={`rounded-xl border p-3.5 space-y-2 text-center ${
             isError
-              ? 'bg-red-50/90 dark:bg-red-950/30 border-red-200 dark:border-red-800/60'
-              : 'bg-white dark:bg-[#171316] border-slate-200 dark:border-white/10'
+              ? 'bg-[#FDF2F0] dark:bg-[#2A1816] border-[#F4CFC9] dark:border-[#5C2620]'
+              : 'bg-[#FFFEFA] dark:bg-[#1C1917] border-[#E8E2D8] dark:border-[#2D2824]'
           }`}
         >
           {isScanning && (
-            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[#EAE4DB] dark:bg-[#2D2824] overflow-hidden">
               <div
-                className="h-full bg-pink-600 transition-all duration-200"
+                className="h-full bg-[#C93622] transition-all duration-200"
                 style={{ width: `${ocrProgress}%` }}
               />
             </div>
@@ -2036,8 +2039,8 @@ export function PengaturanPoImageUploader({
             <div
               className={`text-xs font-semibold ${
                 isError
-                  ? 'text-red-700 dark:text-red-300'
-                  : 'text-slate-700 dark:text-slate-200'
+                  ? 'text-[#B4301E] dark:text-[#FCA5A5]'
+                  : 'text-[#3C3833] dark:text-[#E7E2DA]'
               }`}
             >
               {ocrStatus}
@@ -2205,28 +2208,27 @@ function ArrivalDatePickerModal({
       aria-modal="true"
       aria-label={title}
       data-lenis-prevent
-      className="s3-modal fixed inset-0 z-[120] flex items-center justify-center p-3.5 sm:p-4 bg-slate-950/65 backdrop-blur-xs"
+      className="s3-modal fixed inset-0 z-[120] flex items-center justify-center p-3.5 sm:p-4 bg-[#141210]/60 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[350px] sm:max-w-[380px] bg-white dark:bg-[#13224A] border border-[#BFDBFE] dark:border-[#2E4A8F] rounded-2xl overflow-hidden shadow-2xl flex flex-col"
+        className="w-full max-w-[360px] sm:max-w-[390px] bg-[#FFFEFA] dark:bg-[#1C1917] border border-[#E5DED4] dark:border-[#302B27] rounded-2xl overflow-hidden shadow-2xl flex flex-col"
       >
-        {/* Compact Header */}
-        <div
-          className="px-3.5 py-2.5 text-white flex items-center justify-between gap-2"
-          style={{ background: 'var(--gradient-ember)' }}
-        >
-          <div className="min-w-0 flex items-center gap-2">
-            <CalendarDays className="w-4 h-4 text-white shrink-0" />
+        {/* Warm Editorial Header */}
+        <div className="px-4 py-3.5 bg-[#211E1B] dark:bg-[#24201C] text-[#FAF8F4] flex items-center justify-between gap-2 border-b border-[#322D28]">
+          <div className="min-w-0 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-[#C93622] flex items-center justify-center text-white shrink-0">
+              <CalendarDays className="w-4 h-4" />
+            </div>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-extrabold tracking-tight truncate">
+              <div className="font-display text-xs sm:text-[13.5px] font-extrabold tracking-tight truncate">
                 {selectedDate !== 'ALL' && /^\d{4}-\d{2}-\d{2}$/.test(selectedDate)
                   ? formatArrivalDateCompact(selectedDate).fullText
                   : title}
               </div>
               {dateStatsMap && (
-                <div className="text-[10px] text-white font-medium truncate">
+                <div className="text-[10.5px] text-[#C8C0B4] font-medium truncate">
                   {datesInActiveMonth.length > 0
                     ? `${datesInActiveMonth.length} tanggal ada jadwal di ${activeMonthObj.name}`
                     : `Tidak ada jadwal di ${activeMonthObj.name}`}
@@ -2239,32 +2241,32 @@ function ArrivalDatePickerModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup"
-            className="w-7 h-7 rounded-full bg-[#1E40AF] dark:bg-[#9E114B] hover:brightness-110 border border-white/30 flex items-center justify-center text-white shrink-0 cursor-pointer"
+            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center text-[#FAF8F4] shrink-0 cursor-pointer transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-3 space-y-2.5">
+        <div className="p-3.5 space-y-3">
           {/* Month & Year Navigation Bar */}
-          <div className="btn-3d-soft flex items-center justify-between gap-1 rounded-xl px-2 py-1.5">
+          <div className="flex items-center justify-between gap-1 rounded-xl bg-[#F5F2EB] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28] px-2 py-1.5">
             <button
               type="button"
               onClick={handlePrevMonth}
-              className="p-1 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] text-[#3C3833] dark:text-[#E7E2DA] cursor-pointer transition-colors"
               aria-label="Bulan sebelumnya"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
 
-            <span className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+            <span className="font-display text-xs sm:text-sm font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
               {activeMonthObj.name} {selectedYear}
             </span>
 
             <button
               type="button"
               onClick={handleNextMonth}
-              className="p-1 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
+              className="p-1.5 rounded-lg hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] text-[#3C3833] dark:text-[#E7E2DA] cursor-pointer transition-colors"
               aria-label="Bulan berikutnya"
             >
               <ChevronRight className="w-4 h-4" />
@@ -2284,19 +2286,19 @@ function ArrivalDatePickerModal({
                   key={m.num}
                   type="button"
                   onClick={() => setSelectedMonthNum(m.num)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 transition-colors cursor-pointer inline-flex items-center gap-1 border ${
                     isSelected
-                      ? 'btn-3d-primary text-white'
+                      ? 'bg-[#211E1B] dark:bg-[#C93622] text-white border-transparent'
                       : hasData
-                      ? 'btn-3d-soft text-[#1D4ED8] dark:text-white border border-[#60A5FA] dark:border-[#FF3D8B]'
-                      : 'btn-3d-soft text-slate-600 dark:text-white'
+                      ? 'bg-[#FAF7F2] dark:bg-[#26211D] text-[#211F1C] dark:text-[#F8F5EF] border-[#DDD5C9] dark:border-[#3A342F]'
+                      : 'bg-transparent text-[#7A746B] dark:text-[#9E9890] border-transparent hover:bg-[#F5F2EB] dark:hover:bg-[#24201C]'
                   }`}
                 >
                   <span>{m.short}</span>
                   {hasData && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${
-                        isSelected ? 'bg-white' : 'bg-[#2563EB] dark:bg-[#FF3D8B]'
+                        isSelected ? 'bg-white' : 'bg-[#C93622] dark:bg-[#F87171]'
                       }`}
                     />
                   )}
@@ -2312,8 +2314,8 @@ function ArrivalDatePickerModal({
                 key={dow}
                 className={`text-[10px] font-extrabold uppercase py-0.5 ${
                   idx === 0 || idx === 6
-                    ? 'text-rose-500 dark:text-[#FF8A1E]'
-                    : 'text-slate-500 dark:text-white'
+                    ? 'text-[#B4301E] dark:text-[#F87171]'
+                    : 'text-[#7A746B] dark:text-[#9E9890]'
                 }`}
               >
                 {dow}
@@ -2321,7 +2323,7 @@ function ArrivalDatePickerModal({
             ))}
           </div>
 
-          {/* 7-Column Mobile-Friendly Calendar Grid with Dot Underneath Date Number */}
+          {/* 7-Column Calendar Grid */}
           <div className="grid grid-cols-7 gap-1 select-none">
             {leadingBlanks.map((b) => (
               <div key={`blank-${b}`} className="h-10" />
@@ -2341,32 +2343,31 @@ function ArrivalDatePickerModal({
                   }}
                   className={`relative h-10 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer border ${
                     isSelected
-                      ? 'btn-3d-primary text-white font-extrabold'
+                      ? 'bg-[#C93622] text-white border-[#C93622] font-extrabold shadow-xs'
                       : hasSavedData
-                      ? 'btn-3d-soft text-slate-900 dark:text-white border-[#60A5FA] dark:border-[#FF3D8B] font-bold'
+                      ? 'bg-[#FAF7F2] dark:bg-[#26211D] text-[#211F1C] dark:text-[#F8F5EF] border-[#DDD5C9] dark:border-[#3D3630] font-bold hover:border-[#C93622]'
                       : isToday
-                      ? 'btn-3d-soft text-slate-900 dark:text-white border-[#3B82F6] dark:border-white font-bold'
-                      : 'btn-3d-soft text-slate-600 dark:text-white'
+                      ? 'bg-[#FFFEFA] dark:bg-[#1C1917] text-[#211F1C] dark:text-[#F8F5EF] border-[#211E1B] dark:border-[#EAE4DB] font-bold'
+                      : 'bg-transparent text-[#6D675F] dark:text-[#A8A29E] border-transparent hover:bg-[#F5F2EB] dark:hover:bg-[#24201C]'
                   }`}
                 >
                   <span
                     className={`text-xs font-mono tabular-nums leading-none ${
                       !isSelected && isWeekend && !hasSavedData
-                        ? 'text-rose-500 dark:text-[#FF8A1E]'
+                        ? 'text-[#B4301E] dark:text-[#F87171]'
                         : ''
                     }`}
                   >
                     {day}
                   </span>
-                  {/* Tanda titik di bawah angka tanggal jika ada data */}
                   <span
                     className={`w-1.5 h-1.5 rounded-full mt-1 ${
                       hasSavedData
                         ? isSelected
                           ? 'bg-white opacity-100'
                           : hasPending
-                          ? 'bg-[#2563EB] dark:bg-[#FF8A1E] opacity-100'
-                          : 'bg-emerald-500 dark:bg-[#22C55E] opacity-100'
+                          ? 'bg-[#C93622] dark:bg-[#F87171] opacity-100'
+                          : 'bg-[#28794F] dark:bg-[#4ADE80] opacity-100'
                         : 'opacity-0'
                     }`}
                   />
@@ -2376,16 +2377,16 @@ function ArrivalDatePickerModal({
           </div>
 
           {/* Bottom Legend & Action Buttons */}
-          <div className="pt-1.5 border-t border-[#BFDBFE] dark:border-[#2E4A8F] flex flex-wrap items-center justify-between gap-2">
+          <div className="pt-2.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex flex-wrap items-center justify-between gap-2">
             {dateStatsMap ? (
-              <div className="flex items-center gap-2.5 text-[10px] font-semibold text-slate-600 dark:text-white">
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-[#2563EB] dark:bg-[#FF8A1E] inline-block" />
+              <div className="flex items-center gap-3 text-[10.5px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#C93622] dark:bg-[#F87171] inline-block" />
                   <span>Belum diterima</span>
                 </span>
-                <span className="inline-flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-[#22C55E] inline-block" />
-                  <span>Sudah diterima</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#28794F] dark:bg-[#4ADE80] inline-block" />
+                  <span>Selesai</span>
                 </span>
               </div>
             ) : (
@@ -2400,7 +2401,7 @@ function ArrivalDatePickerModal({
                     onSelectDate('ALL');
                     onClose();
                   }}
-                  className="btn-3d-soft px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#2563EB] dark:text-[#FF3D8B] cursor-pointer"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#F5F2EB] dark:bg-[#26211D] text-xs font-bold text-[#C93622] dark:text-[#FCA5A5] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] cursor-pointer transition-colors"
                 >
                   Semua Tanggal
                 </button>
@@ -2408,7 +2409,7 @@ function ArrivalDatePickerModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="btn-3d-soft px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 dark:text-white cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#342F2A] text-xs font-bold text-[#3C3833] dark:text-[#E7E2DA] hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] cursor-pointer transition-colors"
               >
                 Tutup
               </button>
@@ -2422,12 +2423,35 @@ function ArrivalDatePickerModal({
   return createPortal(modalNode, document.body);
 }
 
-type ArrivalQuickStatus = 'PENDING' | 'DONE';
+type ArrivalQuickStatus = 'PENDING' | 'DONE' | 'ALL';
+type ArrivalViewMode = 'GROUPS' | 'ITEMS';
+
+interface ShipmentGroup {
+  groupKey: string;
+  dt: string;
+  supplier: string;
+  allItems: KedatanganItem[];
+  doneCount: number;
+  pendingCount: number;
+  compact: ReturnType<typeof formatArrivalDateCompact>;
+  rel: ReturnType<typeof getArrivalRelativeDiff>;
+}
+
+function getSupplierInitials(name: string): string {
+  const cleaned = name
+    .replace(/^(PT|CV|UD|TB|TOKO|SUPPLIER)\.?\s+/i, '')
+    .trim();
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0][0]}${words[1][0]}`.toUpperCase();
+  }
+  return (cleaned.slice(0, 2) || 'SP').toUpperCase();
+}
 
 export function KedatanganView({
   items,
   onChangeItems,
-  onGoToPengaturan,
+  onGoToPengaturan: _onGoToPengaturan,
   resetKey,
 }: {
   items: KedatanganItem[];
@@ -2436,10 +2460,32 @@ export function KedatanganView({
   resetKey?: number;
 }) {
   const inlineImgInputRef = useRef<HTMLInputElement | null>(null);
+  const dateStripRef = useRef<HTMLDivElement | null>(null);
+  const inspectorListRef = useRef<HTMLDivElement | null>(null);
 
   const [statusFilter, setStatusFilter] =
     useState<ArrivalQuickStatus>('PENDING');
+  const [viewMode, setViewMode] = useState<ArrivalViewMode>('GROUPS');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
+  const [selectedSupplier, setSelectedSupplier] = useState<string>('ALL');
+  const [selectedGroupKey, setSelectedGroupKey] = useState<string>('');
+  const [sheetOpen, setSheetOpen] = useState<boolean>(false);
+  const [visibleLimit, setVisibleLimit] = useState<number>(40);
+
+  const [desktop, setDesktop] = useState<boolean>(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(min-width: 1024px)').matches
+      : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const on = () => setDesktop(mq.matches);
+    on();
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+
   const [isDateModalOpen, setIsDateModalOpen] = useState<boolean>(false);
   const [isQuickAddDateModalOpen, setIsQuickAddDateModalOpen] =
     useState<boolean>(false);
@@ -2449,7 +2495,12 @@ export function KedatanganView({
 
   useEffect(() => {
     setStatusFilter('PENDING');
+    setViewMode('GROUPS');
     setSelectedDate('ALL');
+    setSelectedSupplier('ALL');
+    setSearch('');
+    setSheetOpen(false);
+    setVisibleLimit(40);
     setIsDateModalOpen(false);
     setIsQuickAddDateModalOpen(false);
     setIsEditDateModalOpen(false);
@@ -2475,6 +2526,20 @@ export function KedatanganView({
     dtDisplay: isoToDdMmYyyy(getTodayIso()),
   }));
   const [quickAddError, setQuickAddError] = useState<string>('');
+
+  const handleOpenQuickAddForShipment = (sup?: string, dtIso?: string) => {
+    setQuickAddDraft({
+      name: '',
+      sup: sup && sup !== 'Tanpa Supplier' ? sup : '',
+      qtyText: '',
+      dtDisplay: isoToDdMmYyyy(
+        dtIso || (selectedDate !== 'ALL' ? selectedDate : getTodayIso())
+      ),
+    });
+    setQuickAddError('');
+    setShowQuickAdd(true);
+    setSheetOpen(false);
+  };
 
   const handleInlineImageChange = async (
     e: React.ChangeEvent<HTMLInputElement>
@@ -2613,6 +2678,8 @@ export function KedatanganView({
     };
 
     onChangeItems([...items, newItem]);
+    const supDisplay = cleanSupplierDisplayName(newItem.sup) || 'Tanpa Supplier';
+    setSelectedGroupKey(`${dtIso}__${supDisplay.toUpperCase()}`);
     setQuickAddDraft((prev) => ({
       ...prev,
       name: '',
@@ -2622,7 +2689,7 @@ export function KedatanganView({
     setShowQuickAdd(false);
   };
 
-  // Summary counts & nearest arrival spotlight
+  // Summary counts & date/supplier stats
   const stats = useMemo(() => {
     let pendingCount = 0;
     let doneCount = 0;
@@ -2677,14 +2744,13 @@ export function KedatanganView({
       }));
 
     const sortedSuppliers = Array.from(supplierCounts.entries())
-      .sort((a, b) => b[1].pending - a[1].pending || b[1].total - a[1].total)
+      .sort((a, b) => b[1].pending - a[1].pending || a[0].localeCompare(b[0]))
       .map(([name, info]) => ({
         name,
         total: info.total,
         pending: info.pending,
       }));
 
-    // Find next active date with pending items (prefer today or upcoming, otherwise earliest pending)
     const upcomingPendingDate =
       sortedDates.find((d) => d.pending > 0 && d.rel.diff >= 0) ||
       sortedDates.find((d) => d.pending > 0) ||
@@ -2703,8 +2769,61 @@ export function KedatanganView({
     };
   }, [items]);
 
+  // All (Date + Supplier) shipments across entire dataset (keeps inspector stable while checking items off)
+  const allShipmentGroups = useMemo<ShipmentGroup[]>(() => {
+    const map = new Map<
+      string,
+      { dt: string; supplier: string; allItems: KedatanganItem[] }
+    >();
+    for (const item of items) {
+      const supDisplay = cleanSupplierDisplayName(item.sup) || 'Tanpa Supplier';
+      const key = `${item.dt}__${supDisplay.toUpperCase()}`;
+      const existing = map.get(key);
+      if (existing) {
+        existing.allItems.push(item);
+      } else {
+        map.set(key, {
+          dt: item.dt,
+          supplier: supDisplay,
+          allItems: [item],
+        });
+      }
+    }
+
+    return Array.from(map.entries())
+      .sort(([, a], [, b]) => {
+        if (a.dt !== b.dt) return a.dt.localeCompare(b.dt);
+        return a.supplier.localeCompare(b.supplier);
+      })
+      .map(([groupKey, { dt, supplier, allItems }]) => {
+        const sortedItems = [...allItems].sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          return cleanProductDisplayName(a.name).localeCompare(
+            cleanProductDisplayName(b.name)
+          );
+        });
+        const doneCount = sortedItems.filter((g) => g.done).length;
+        return {
+          groupKey,
+          dt,
+          supplier,
+          allItems: sortedItems,
+          doneCount,
+          pendingCount: sortedItems.length - doneCount,
+          compact: formatArrivalDateCompact(dt),
+          rel: getArrivalRelativeDiff(dt),
+        };
+      });
+  }, [items]);
+
+  const activePendingShipmentsCount = useMemo(
+    () => allShipmentGroups.filter((g) => g.pendingCount > 0).length,
+    [allShipmentGroups]
+  );
+
   const handlePickDateFromModal = (isoDate: string) => {
     setSelectedDate(isoDate);
+    setVisibleLimit(40);
     if (isoDate !== 'ALL') {
       const info = stats.dateStatsMap.get(isoDate);
       if (info) {
@@ -2721,17 +2840,21 @@ export function KedatanganView({
     }
   };
 
+  // Filtered flat items (respects date, supplier, status, search)
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items
       .filter((x) => {
         if (selectedDate !== 'ALL' && x.dt !== selectedDate) return false;
+        const supDisplay = cleanSupplierDisplayName(x.sup) || 'Tanpa Supplier';
+        if (selectedSupplier !== 'ALL' && supDisplay !== selectedSupplier)
+          return false;
         if (statusFilter === 'PENDING' && x.done) return false;
         if (statusFilter === 'DONE' && !x.done) return false;
         if (!q) return true;
         return (
           cleanProductDisplayName(x.name).toLowerCase().includes(q) ||
-          cleanSupplierDisplayName(x.sup).toLowerCase().includes(q) ||
+          supDisplay.toLowerCase().includes(q) ||
           x.dt.toLowerCase().includes(q) ||
           isoToDdMmYyyy(x.dt).toLowerCase().includes(q)
         );
@@ -2746,48 +2869,90 @@ export function KedatanganView({
           cleanProductDisplayName(b.name)
         );
       });
-  }, [items, selectedDate, statusFilter, search]);
+  }, [items, selectedDate, selectedSupplier, statusFilter, search]);
 
-  // Group by (Date + Supplier) so different suppliers on the same arrival date are never merged into one card
-  const groupedByDate = useMemo(() => {
-    const map = new Map<
-      string,
-      { dt: string; supplier: string; groupItems: KedatanganItem[] }
-    >();
-    for (const item of filteredItems) {
-      const supDisplay = cleanSupplierDisplayName(item.sup) || 'Tanpa Supplier';
-      const supKey = supDisplay.toUpperCase();
-      const key = `${item.dt}__${supKey}`;
-      const existing = map.get(key);
-      if (existing) {
-        existing.groupItems.push(item);
-      } else {
-        map.set(key, {
-          dt: item.dt,
-          supplier: supDisplay,
-          groupItems: [item],
-        });
-      }
-    }
-    return Array.from(map.entries())
-      .sort(([, a], [, b]) => {
-        if (a.dt !== b.dt) return a.dt.localeCompare(b.dt);
-        return a.supplier.localeCompare(b.supplier);
+  // Filtered shipments for Master list
+  const visibleGroups = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return allShipmentGroups
+      .filter((g) => {
+        if (selectedDate !== 'ALL' && g.dt !== selectedDate) return false;
+        if (selectedSupplier !== 'ALL' && g.supplier !== selectedSupplier)
+          return false;
+        if (statusFilter === 'PENDING' && g.pendingCount === 0) return false;
+        if (statusFilter === 'DONE' && g.doneCount === 0) return false;
+        if (!q) return true;
+        if (
+          g.supplier.toLowerCase().includes(q) ||
+          g.dt.toLowerCase().includes(q) ||
+          isoToDdMmYyyy(g.dt).toLowerCase().includes(q)
+        ) {
+          return true;
+        }
+        return g.allItems.some((it) =>
+          cleanProductDisplayName(it.name).toLowerCase().includes(q)
+        );
       })
-      .map(([groupKey, { dt, supplier, groupItems }]) => {
-        const doneInGroup = groupItems.filter((g) => g.done).length;
+      .map((g) => {
+        const matchedItems = q
+          ? g.allItems.filter((it) =>
+              cleanProductDisplayName(it.name).toLowerCase().includes(q)
+            )
+          : g.allItems;
         return {
-          groupKey,
-          dt,
-          supplier,
-          groupItems,
-          doneInGroup,
-          pendingInGroup: groupItems.length - doneInGroup,
-          compact: formatArrivalDateCompact(dt),
-          rel: getArrivalRelativeDiff(dt),
+          ...g,
+          matchedItems: matchedItems.length > 0 ? matchedItems : g.allItems,
         };
       });
-  }, [filteredItems]);
+  }, [allShipmentGroups, selectedDate, selectedSupplier, statusFilter, search]);
+
+  const tabCounts = useMemo(() => {
+    let pendingItems = 0;
+    let doneItems = 0;
+    let totalItems = 0;
+    for (const x of items) {
+      if (selectedDate !== 'ALL' && x.dt !== selectedDate) continue;
+      const supDisplay = cleanSupplierDisplayName(x.sup) || 'Tanpa Supplier';
+      if (selectedSupplier !== 'ALL' && supDisplay !== selectedSupplier)
+        continue;
+      totalItems++;
+      if (x.done) doneItems++;
+      else pendingItems++;
+    }
+    return { pendingItems, doneItems, totalItems };
+  }, [items, selectedDate, selectedSupplier]);
+
+  const selectedGroup = useMemo<ShipmentGroup | null>(() => {
+    if (selectedGroupKey) {
+      const exact = allShipmentGroups.find(
+        (g) => g.groupKey === selectedGroupKey
+      );
+      if (exact) return exact;
+    }
+    return visibleGroups[0] ?? allShipmentGroups[0] ?? null;
+  }, [allShipmentGroups, visibleGroups, selectedGroupKey]);
+
+  useEffect(() => {
+    if (visibleGroups.length === 0) return;
+    if (
+      !selectedGroupKey ||
+      !allShipmentGroups.some((g) => g.groupKey === selectedGroupKey)
+    ) {
+      setSelectedGroupKey(visibleGroups[0].groupKey);
+    }
+  }, [visibleGroups, allShipmentGroups, selectedGroupKey]);
+
+  const handleSelectShipment = (g: ShipmentGroup) => {
+    setSelectedGroupKey(g.groupKey);
+    setEditingItemId(null);
+    setEditError('');
+    if (inspectorListRef.current) {
+      inspectorListRef.current.scrollTop = 0;
+    }
+    if (!desktop) {
+      setSheetOpen(true);
+    }
+  };
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{
@@ -2881,10 +3046,397 @@ export function KedatanganView({
   };
 
   const hasActiveFilter =
-    selectedDate !== 'ALL' || search.trim().length > 0;
+    selectedDate !== 'ALL' ||
+    selectedSupplier !== 'ALL' ||
+    search.trim().length > 0;
+
+  const handleResetFilters = () => {
+    setSelectedDate('ALL');
+    setSelectedSupplier('ALL');
+    setSearch('');
+    setVisibleLimit(40);
+  };
+
+  const completionPct =
+    stats.total > 0 ? Math.round((stats.doneCount / stats.total) * 100) : 0;
+
+  const paginatedGroups = useMemo(
+    () => visibleGroups.slice(0, visibleLimit),
+    [visibleGroups, visibleLimit]
+  );
+
+  const paginatedFlatItems = useMemo(
+    () => filteredItems.slice(0, visibleLimit),
+    [filteredItems, visibleLimit]
+  );
+
+  const renderItemRow = (x: KedatanganItem, showMetaSubtitle = false) => {
+    const displayName = cleanProductDisplayName(x.name);
+    const displayUnit = formatUnitDisplay(x.unit);
+    const displaySup = cleanSupplierDisplayName(x.sup) || 'Tanpa Supplier';
+    const isEditing = editingItemId === x.id;
+
+    if (isEditing) {
+      return (
+        <div
+          key={x.id}
+          className="px-4 py-3.5 bg-[#FAF7F2] dark:bg-[#24201C] border-y border-[#EAE4DB] dark:border-[#322D28] space-y-2.5"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="sm:col-span-2">
+              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+                Nama Barang
+              </label>
+              <input
+                type="text"
+                value={editDraft.name}
+                onChange={(e) =>
+                  setEditDraft((d) => ({ ...d, name: e.target.value }))
+                }
+                placeholder="Nama barang..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-semibold text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+                Supplier
+              </label>
+              <input
+                type="text"
+                value={editDraft.sup}
+                onChange={(e) =>
+                  setEditDraft((d) => ({ ...d, sup: e.target.value }))
+                }
+                placeholder="Supplier..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-medium text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+                Qty & Satuan
+              </label>
+              <input
+                type="text"
+                value={editDraft.qtyText}
+                onChange={(e) =>
+                  setEditDraft((d) => ({ ...d, qtyText: e.target.value }))
+                }
+                placeholder="1.800 Pcs"
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-bold font-mono tabular-nums text-[#28794F] dark:text-[#4ADE80] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+                Tanggal Kedatangan
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsEditDateModalOpen(true)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-semibold font-mono tabular-nums text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] cursor-pointer inline-flex items-center justify-between gap-2"
+              >
+                <span>{editDraft.dtDisplay || 'Pilih Tanggal'}</span>
+                <CalendarDays className="w-3.5 h-3.5 text-[#C93622] dark:text-[#F87171] shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          {editError && (
+            <div className="text-[11px] font-semibold text-[#B4301E] dark:text-[#FCA5A5]">
+              {editError}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-1.5 pt-1">
+            <button
+              type="button"
+              onClick={handleCancelEditItem}
+              className="px-3 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] text-[11.5px] font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:bg-[#F0ECE4] dark:hover:bg-[#2B2622] cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSaveEditItem(x.id)}
+              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#C93622] hover:bg-[#B02E1C] text-white text-[11.5px] font-bold cursor-pointer"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Simpan</span>
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const dtCompact = formatArrivalDateCompact(x.dt);
+    const dtRel = getArrivalRelativeDiff(x.dt);
+
+    return (
+      <div
+        key={x.id}
+        className={`group flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
+          x.done
+            ? 'bg-[#FAF8F4]/70 dark:bg-[#191614]'
+            : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+        }`}
+      >
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={() => handleToggleDone(x.id)}
+            className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+              x.done
+                ? 'bg-[#28794F] border-[#28794F] text-white'
+                : 'border-[#CFC7BB] dark:border-[#49423B] bg-[#FFFEFA] dark:bg-[#161412] hover:border-[#28794F]'
+            }`}
+            title={x.done ? 'Tandai belum diterima' : 'Tandai sudah diterima'}
+          >
+            {x.done && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+          </button>
+
+          <div
+            onClick={() => handleToggleDone(x.id)}
+            className="min-w-0 flex-1 cursor-pointer select-none"
+          >
+            <div
+              className={`text-[13px] font-bold leading-snug break-words ${
+                x.done
+                  ? 'line-through text-[#9A938A] dark:text-[#6E6760]'
+                  : 'text-[#211F1C] dark:text-[#F8F5EF]'
+              }`}
+            >
+              {displayName}
+            </div>
+            {showMetaSubtitle && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#7A746B] dark:text-[#9E9890]">
+                <span className="font-semibold truncate max-w-[190px]">
+                  {displaySup}
+                </span>
+                <span>·</span>
+                <span
+                  className={
+                    !x.done && dtRel.tone === 'overdue'
+                      ? 'font-bold text-[#B4301E] dark:text-[#F87171]'
+                      : !x.done &&
+                        (dtRel.tone === 'today' || dtRel.tone === 'tomorrow')
+                      ? 'font-bold text-[#B45309] dark:text-[#FBBF24]'
+                      : ''
+                  }
+                >
+                  {dtCompact.dayNum} {dtCompact.monthShort} ({dtRel.label})
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          <span
+            className={`font-mono tabular-nums text-[12.5px] font-extrabold whitespace-nowrap mr-1 ${
+              x.done
+                ? 'line-through text-[#9A938A] dark:text-[#6E6760]'
+                : 'text-[#211F1C] dark:text-[#F8F5EF]'
+            }`}
+          >
+            {formatQtyNum(x.qty)}{' '}
+            <span className="font-semibold text-[11.5px] text-[#6D675F] dark:text-[#A8A29E]">
+              {displayUnit}
+            </span>
+          </span>
+
+          <button
+            type="button"
+            onClick={() => handleStartEditItem(x)}
+            className="p-1.5 rounded-lg text-[#8A837A] hover:text-[#211F1C] dark:hover:text-[#F8F5EF] hover:bg-[#EFEAE1] dark:hover:bg-[#2E2925] cursor-pointer transition-colors"
+            title="Edit barang"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleDeleteItem(x.id)}
+            className="p-1.5 rounded-lg text-[#8A837A] hover:text-[#B4301E] dark:hover:text-[#F87171] hover:bg-[#FDF2F0] dark:hover:bg-[#2A1816] cursor-pointer transition-colors"
+            title="Hapus barang"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const renderShipmentInspector = (group: ShipmentGroup | null) => {
+    if (!group) {
+      return (
+        <section className="stokku-panel p-8 text-center space-y-2">
+          <Package className="w-7 h-7 mx-auto text-[#A8A096] dark:text-[#6E6760]" />
+          <p className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+            Pilih pengiriman di sebelah kiri
+          </p>
+          <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890]">
+            Daftar barang datang dan tombol terima akan tampil rapi di sini.
+          </p>
+        </section>
+      );
+    }
+
+    const total = group.allItems.length;
+    const allDone = group.pendingCount === 0 && total > 0;
+    const pct = total > 0 ? Math.round((group.doneCount / total) * 100) : 0;
+    const isOverdue = !allDone && group.rel.tone === 'overdue';
+    const isSoon =
+      !allDone && (group.rel.tone === 'today' || group.rel.tone === 'tomorrow');
+
+    const avatarToneCls = allDone
+      ? 'bg-[#EEF8F2] dark:bg-[#14261D] text-[#28794F] dark:text-[#4ADE80]'
+      : isOverdue
+      ? 'bg-[#FDF2F0] dark:bg-[#2A1816] text-[#B4301E] dark:text-[#F87171]'
+      : isSoon
+      ? 'bg-[#FEF8EC] dark:bg-[#2B2114] text-[#B45309] dark:text-[#FBBF24]'
+      : 'bg-[#F3EFE7] dark:bg-[#28231F] text-[#3C3833] dark:text-[#E7E2DA]';
+
+    const statusBadgeCls = allDone
+      ? 'bg-[#E6F6EC] dark:bg-[#163324] text-[#1F7A4C] dark:text-[#4ADE80]'
+      : isOverdue
+      ? 'bg-[#FDECE9] dark:bg-[#351A17] text-[#B4301E] dark:text-[#FCA5A5]'
+      : isSoon
+      ? 'bg-[#FEF3DB] dark:bg-[#332412] text-[#B45309] dark:text-[#FBBF24]'
+      : 'bg-[#F2EDE4] dark:bg-[#2A2520] text-[#5C564E] dark:text-[#C5BFB6]';
+
+    const statusBadgeLabel = allDone ? 'Selesai' : group.rel.label;
+
+    const heroBoxCls = allDone
+      ? 'bg-[#EEF8F2]/80 dark:bg-[#14261D]/60 border-[#CBEAD7] dark:border-[#1E4431]'
+      : isOverdue
+      ? 'bg-[#FDF2F0]/80 dark:bg-[#2A1816]/60 border-[#F4CFC9] dark:border-[#5C2620]'
+      : 'bg-[#FAF7F2] dark:bg-[#231F1C] border-[#EAE4DB] dark:border-[#322D28]';
+
+    return (
+      <div className="space-y-4">
+        {/* CARD 1: RINGKASAN PENGIRIMAN */}
+        <section className="stokku-panel p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 ${avatarToneCls}`}
+              >
+                {getSupplierInitials(group.supplier)}
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display font-extrabold text-[15.5px] leading-snug text-[#211F1C] dark:text-[#F8F5EF] break-words">
+                  {group.supplier}
+                </h2>
+                <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890] mt-0.5 truncate">
+                  {group.compact.fullText}
+                </p>
+              </div>
+            </div>
+
+            <span
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${statusBadgeCls}`}
+            >
+              {statusBadgeLabel}
+            </span>
+          </div>
+
+          <div className={`mt-4 rounded-xl border p-4 ${heroBoxCls}`}>
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-[#7A746B] dark:text-[#B5AFA6]">
+                Progres penerimaan
+              </span>
+              <span className="font-mono tabular-nums text-[12px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
+                {pct}%
+              </span>
+            </div>
+
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span className="font-mono tabular-nums text-[22px] font-extrabold tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+                {group.doneCount}/{total}
+              </span>
+              <span className="text-[12.5px] font-medium text-[#6D675F] dark:text-[#A8A29E]">
+                barang sudah diterima
+              </span>
+            </div>
+
+            <div className="mt-2.5 w-full h-1.5 rounded-full bg-[#E6DFD4] dark:bg-[#322D28] overflow-hidden">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  allDone
+                    ? 'bg-[#28794F] dark:bg-[#4ADE80]'
+                    : isOverdue
+                    ? 'bg-[#C93622]'
+                    : 'bg-[#211E1B] dark:bg-[#F8F5EF]'
+                }`}
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="mt-3.5 flex items-center gap-2">
+            {allDone ? (
+              <button
+                type="button"
+                onClick={() => handleToggleDateGroupDone(group.allItems, false)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FAF7F2] dark:bg-[#24201C] text-[12px] font-bold text-[#5C564E] dark:text-[#D0C9C0] hover:bg-[#EFEAE1] dark:hover:bg-[#2F2A25] transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Tandai Belum Diterima</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleToggleDateGroupDone(group.allItems, true)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[10px] bg-[#28794F] hover:bg-[#216642] text-white text-[12px] font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Terima Semua ({group.pendingCount})</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() =>
+                handleOpenQuickAddForShipment(group.supplier, group.dt)
+              }
+              className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] transition-colors cursor-pointer shrink-0"
+              title="Tambah barang untuk pengiriman ini"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Tambah</span>
+            </button>
+          </div>
+        </section>
+
+        {/* CARD 2: CHECKLIST BARANG DATANG */}
+        <section className="stokku-panel overflow-hidden">
+          <div className="px-4 py-3.5 border-b border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-2">
+            <h3 className="font-display font-extrabold text-[14px] text-[#211F1C] dark:text-[#F8F5EF]">
+              Checklist barang datang
+            </h3>
+            <span className="font-mono tabular-nums text-[11.5px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+              {group.pendingCount > 0
+                ? `${group.pendingCount} tersisa`
+                : 'Lengkap'}
+            </span>
+          </div>
+
+          <div
+            ref={inspectorListRef}
+            data-lenis-prevent
+            className="divide-y divide-[#F0EBE2] dark:divide-[#292420] lg:max-h-[calc(100vh-370px)] lg:overflow-y-auto"
+          >
+            {group.allItems.map((x) => renderItemRow(x, false))}
+          </div>
+        </section>
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-3">
+    <div data-no-countup className="space-y-4">
       <input
         ref={inlineImgInputRef}
         type="file"
@@ -2894,332 +3446,189 @@ export function KedatanganView({
         onChange={handleInlineImageChange}
       />
 
-      {/* 1. Compact Command & Summary Strip */}
-      <section className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-3.5 sm:p-4 shadow-xs space-y-3">
-        {/* Top Row: Title + Quick Summary Metrics + Primary Actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                Jadwal Kedatangan Barang
-              </h2>
-              {stats.total > 0 && (
-                <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                  · {stats.pendingCount} menunggu · {stats.doneCount} diterima
-                </span>
-              )}
-            </div>
-            {stats.upcomingPendingDate ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                Jadwal terdekat:{' '}
-                <strong className="text-slate-800 dark:text-slate-200">
-                  {stats.upcomingPendingDate.compact.fullText} (
-                  {stats.upcomingPendingDate.rel.label})
-                </strong>{' '}
-                · {stats.upcomingPendingDate.pending} barang belum diterima
-              </p>
-            ) : stats.total > 0 ? (
-              <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium mt-0.5">
-                Semua jadwal kedatangan ({stats.total} barang) sudah diterima.
-              </p>
-            ) : (
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                Scan foto Purchase Order (PO) atau catat jadwal barang datang.
-              </p>
-            )}
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowQuickAdd((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                showQuickAdd
-                  ? 'border-pink-500 bg-pink-50 dark:bg-pink-500/15 text-pink-700 dark:text-pink-300'
-                  : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-slate-700 dark:text-slate-200 hover:border-pink-400'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5 shrink-0" />
-              <span>Input Manual</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isScanning}
-              onClick={() => inlineImgInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-60 whitespace-nowrap shrink-0"
-            >
-              <ImagePlus className="w-3.5 h-3.5 shrink-0" />
-              <span>{isScanning ? 'Membaca PO...' : 'Scan Foto PO'}</span>
-            </button>
-          </div>
+      {/* Mobile-only compact header (PC uses sticky Stokku topbar) */}
+      <div className="flex lg:hidden items-center justify-between gap-2.5 pt-0.5">
+        <div className="min-w-0">
+          <h1 className="font-display font-extrabold text-xl tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+            Kedatangan
+          </h1>
+          <p className="text-xs text-[#77736D] dark:text-[#A8A29E] truncate">
+            {stats.pendingCount} menunggu · {stats.doneCount} diterima
+          </p>
         </div>
 
-        {/* OCR Progress / Status Banner */}
-        {(isScanning || ocrStatus) && (
-          <div
-            className={`rounded-xl border px-3 py-2.5 space-y-1.5 ${
-              isError
-                ? 'bg-red-50/90 dark:bg-red-950/30 border-red-200 dark:border-red-800/60'
-                : 'bg-slate-50 dark:bg-[#110E10] border-slate-200 dark:border-white/10'
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => handleOpenQuickAddForShipment()}
+            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Manual</span>
+          </button>
+          <button
+            type="button"
+            disabled={isScanning}
+            onClick={() => inlineImgInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-[12px] font-bold shadow-xs cursor-pointer disabled:opacity-60"
+          >
+            <ImagePlus className="w-3.5 h-3.5" />
+            <span>{isScanning ? 'Scan...' : 'Scan PO'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* ================= ROW 1: HORIZONTAL DATE TABS + ACTIONS ================= */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div
+          ref={dateStripRef}
+          className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full scrollbar-none"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedDate('ALL');
+              setVisibleLimit(40);
+            }}
+            className={`px-3.5 py-1.5 rounded-[10px] text-[12.5px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              selectedDate === 'ALL'
+                ? 'bg-[#FFFEFA] dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] border border-[#DDD5C9] dark:border-[#3A342F] shadow-[0_1px_3px_rgba(33,30,27,0.06)]'
+                : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
             }`}
           >
-            {isScanning && (
-              <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden">
-                <div
-                  className="h-full bg-pink-600 transition-all duration-200"
-                  style={{ width: `${ocrProgress}%` }}
-                />
-              </div>
-            )}
-            {ocrStatus && (
-              <div className="flex items-center justify-between gap-2">
-                <span
-                  className={`text-xs font-semibold ${
-                    isError
-                      ? 'text-red-700 dark:text-red-300'
-                      : 'text-slate-700 dark:text-slate-200'
-                  }`}
-                >
-                  {ocrStatus}
-                </span>
-                {!isScanning && (
-                  <button
-                    type="button"
-                    onClick={() => setOcrStatus('')}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+            Semua tanggal
+          </button>
 
-        {/* Quick Manual Add Form (Collapsible, ultra-compact) */}
-        {showQuickAdd && (
-          <div className="rounded-xl bg-slate-50 dark:bg-[#110E10] border border-slate-200/80 dark:border-white/10 p-3 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                Tambah Jadwal Kedatangan Manual
-              </span>
+          {stats.sortedDates.map((d) => {
+            const active = selectedDate === d.dt;
+            const hasPending = d.pending > 0;
+            const shortTag =
+              d.rel.tone === 'today'
+                ? ' · Hari ini'
+                : d.rel.tone === 'tomorrow'
+                ? ' · Besok'
+                : '';
+            return (
+              <button
+                key={d.dt}
+                type="button"
+                onClick={() => handlePickDateFromModal(d.dt)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+                  active
+                    ? 'bg-[#FFFEFA] dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] font-bold border border-[#DDD5C9] dark:border-[#3A342F] shadow-[0_1px_3px_rgba(33,30,27,0.06)]'
+                    : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                    hasPending
+                      ? d.rel.tone === 'overdue'
+                        ? 'bg-[#C93622]'
+                        : d.rel.tone === 'today' || d.rel.tone === 'tomorrow'
+                        ? 'bg-[#D97706]'
+                        : 'bg-[#211E1B] dark:bg-[#E7E2DA]'
+                      : 'bg-[#28794F] dark:bg-[#4ADE80]'
+                  }`}
+                />
+                <span>
+                  {d.compact.dayNum} {d.compact.monthShort}
+                  {shortTag}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setIsDateModalOpen(true)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              selectedDate !== 'ALL'
+                ? 'border-[#C93622]/40 bg-[#FDF2F0] dark:bg-[#2A1816] text-[#B4301E] dark:text-[#FCA5A5]'
+                : 'border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622]'
+            }`}
+          >
+            <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+            <span>
+              {selectedDate === 'ALL'
+                ? 'Kalender'
+                : `${formatArrivalDateCompact(selectedDate).dayNum} ${
+                    formatArrivalDateCompact(selectedDate).monthShort
+                  }`}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              showQuickAdd
+                ? setShowQuickAdd(false)
+                : handleOpenQuickAddForShipment()
+            }
+            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#211E1B] dark:hover:border-[#EAE4DB] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Input Manual</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isScanning}
+            onClick={() => inlineImgInputRef.current?.click()}
+            className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-[12px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+          >
+            <ImagePlus className="w-3.5 h-3.5" />
+            <span>{isScanning ? 'Membaca PO...' : 'Scan Foto PO'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* OCR Scanning Progress / Status Banner */}
+      {(isScanning || ocrStatus) && (
+        <section
+          className={`stokku-panel px-4 py-3 space-y-2 ${
+            isError
+              ? 'border-[#F4CFC9] dark:border-[#5C2620] bg-[#FDF2F0] dark:bg-[#2A1816]'
+              : ''
+          }`}
+        >
+          {isScanning && (
+            <div className="w-full h-1.5 rounded-full bg-[#EAE4DB] dark:bg-[#2D2824] overflow-hidden">
+              <div
+                className="h-full bg-[#C93622] transition-all duration-200"
+                style={{ width: `${ocrProgress}%` }}
+              />
+            </div>
+          )}
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+            <span
+              className={
+                isError
+                  ? 'text-[#B4301E] dark:text-[#FCA5A5]'
+                  : 'text-[#3C3833] dark:text-[#E7E2DA]'
+              }
+            >
+              {ocrStatus}
+            </span>
+            {!isScanning && (
               <button
                 type="button"
                 onClick={() => {
-                  setShowQuickAdd(false);
-                  setQuickAddError('');
+                  setOcrStatus('');
+                  setIsError(false);
                 }}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                className="p-1 rounded-lg text-[#7A746B] hover:text-[#211F1C] dark:hover:text-white cursor-pointer"
+                aria-label="Tutup pemberitahuan"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <input
-                type="text"
-                value={quickAddDraft.name}
-                onChange={(e) =>
-                  setQuickAddDraft((p) => ({ ...p, name: e.target.value }))
-                }
-                placeholder="Nama Barang (cth: Bowl 650ml)"
-                className="sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
-              />
-              <input
-                type="text"
-                value={quickAddDraft.sup}
-                onChange={(e) =>
-                  setQuickAddDraft((p) => ({ ...p, sup: e.target.value }))
-                }
-                placeholder="Supplier (cth: GRAFIK KREATIV)"
-                className="sm:col-span-3 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
-              />
-              <input
-                type="text"
-                value={quickAddDraft.qtyText}
-                onChange={(e) =>
-                  setQuickAddDraft((p) => ({ ...p, qtyText: e.target.value }))
-                }
-                placeholder="Qty (cth: 1.500 Pcs)"
-                className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#171316] text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-pink-500"
-              />
-              <button
-                type="button"
-                onClick={() => setIsQuickAddDateModalOpen(true)}
-                className="sm:col-span-2 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 hover:border-pink-400 bg-white dark:bg-[#171316] text-xs font-semibold font-mono tabular-nums text-slate-900 dark:text-white cursor-pointer inline-flex items-center justify-between gap-1.5 focus:outline-none focus:ring-1 focus:ring-pink-500"
-              >
-                <span>{quickAddDraft.dtDisplay || 'Pilih Tanggal'}</span>
-                <CalendarDays className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveQuickAdd}
-                className="sm:col-span-1 px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer whitespace-nowrap"
-              >
-                Simpan
-              </button>
-            </div>
-            {quickAddError && (
-              <p className="text-[11px] font-semibold text-red-600 dark:text-red-400">
-                {quickAddError}
-              </p>
             )}
           </div>
-        )}
+        </section>
+      )}
 
-        {/* Status Filter (Belum Diterima / Sudah Diterima) + Tombol Pop-up Tanggal + Search in One Compact Row */}
-        {stats.total > 0 && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-white/5">
-            {/* Left: Segmented status filter + Tombol Tanggal (Pop-up Kalender) */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
-              {(
-                [
-                  ['PENDING', 'Belum Diterima', stats.pendingCount],
-                  ['DONE', 'Sudah Diterima', stats.doneCount],
-                ] as [ArrivalQuickStatus, string, number][]
-              ).map(([key, label, count]) => {
-                const on = statusFilter === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setStatusFilter(key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                      on
-                        ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                        : 'bg-slate-100 dark:bg-white/5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                    }`}
-                  >
-                    {label}{' '}
-                    <span className="opacity-70 font-mono tabular-nums ml-0.5">
-                      ({count})
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* Tombol Tanggal -> membuka Pop-up Kalender dengan tanda titik di bawah tanggal yang ada datanya */}
-              <div className="inline-flex items-center shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setIsDateModalOpen(true)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap border ${
-                    selectedDate !== 'ALL'
-                      ? 'rounded-l-lg bg-pink-600 text-white border-pink-600'
-                      : 'rounded-lg bg-slate-100 dark:bg-white/5 text-slate-700 dark:text-slate-200 border-slate-200/80 dark:border-white/10 hover:border-pink-400'
-                  }`}
-                >
-                  <CalendarDays className="w-3.5 h-3.5 shrink-0" />
-                  <span>
-                    {selectedDate !== 'ALL'
-                      ? `${formatArrivalDateCompact(selectedDate).dayNum} ${formatArrivalDateCompact(selectedDate).monthShort} ${selectedDate.slice(0, 4)}`
-                      : 'Pilih Tanggal'}
-                  </span>
-                </button>
-                {selectedDate !== 'ALL' && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDate('ALL')}
-                    title="Tampilkan semua tanggal"
-                    className="px-2 py-1.5 rounded-r-lg bg-pink-700 hover:bg-pink-800 text-white border border-l-0 border-pink-600 text-xs font-bold cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Right: Search input */}
-            <div className="flex items-center gap-2 flex-1 sm:max-w-xs">
-              <div className="relative flex-1 min-w-0">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari barang atau supplier..."
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#110E10] text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
-                />
-              </div>
-
-              {hasActiveFilter && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedDate('ALL');
-                    setSearch('');
-                  }}
-                  className="px-2 py-1.5 text-[11px] font-bold text-pink-600 dark:text-pink-400 hover:underline cursor-pointer whitespace-nowrap shrink-0"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Pop-up Kalender Pilih Tanggal Kedatangan dengan tanda titik pada tanggal yang memiliki data */}
-      <ArrivalDatePickerModal
-        isOpen={isDateModalOpen}
-        onClose={() => setIsDateModalOpen(false)}
-        selectedDate={selectedDate}
-        onSelectDate={handlePickDateFromModal}
-        dateStatsMap={stats.dateStatsMap}
-        initialFocusIso={
-          stats.upcomingPendingDate?.dt ||
-          stats.sortedDates[stats.sortedDates.length - 1]?.dt ||
-          getTodayIso()
-        }
-      />
-
-      {/* Pop-up Kalender untuk Input Manual */}
-      <ArrivalDatePickerModal
-        isOpen={isQuickAddDateModalOpen}
-        onClose={() => setIsQuickAddDateModalOpen(false)}
-        selectedDate={
-          parseDdMmYyyyToIso(quickAddDraft.dtDisplay) || getTodayIso()
-        }
-        onSelectDate={(iso) => {
-          if (iso && iso !== 'ALL') {
-            setQuickAddDraft((p) => ({
-              ...p,
-              dtDisplay: isoToDdMmYyyy(iso),
-            }));
-          }
-        }}
-        dateStatsMap={stats.dateStatsMap}
-        allowAllDates={false}
-        title="Pilih Tanggal Kedatangan"
-        initialFocusIso={
-          parseDdMmYyyyToIso(quickAddDraft.dtDisplay) || getTodayIso()
-        }
-      />
-
-      {/* Pop-up Kalender untuk Edit Barang */}
-      <ArrivalDatePickerModal
-        isOpen={isEditDateModalOpen}
-        onClose={() => setIsEditDateModalOpen(false)}
-        selectedDate={
-          parseDdMmYyyyToIso(editDraft.dtDisplay) || getTodayIso()
-        }
-        onSelectDate={(iso) => {
-          if (iso && iso !== 'ALL') {
-            setEditDraft((prev) => ({
-              ...prev,
-              dtDisplay: isoToDdMmYyyy(iso),
-            }));
-          }
-        }}
-        dateStatsMap={stats.dateStatsMap}
-        allowAllDates={false}
-        title="Ubah Tanggal Kedatangan"
-        initialFocusIso={
-          parseDdMmYyyyToIso(editDraft.dtDisplay) || getTodayIso()
-        }
-      />
-
-      {/* 2. Interactive 4-Column Review Table before saving OCR scan */}
+      {/* Interactive Review Table after OCR Scan */}
       {reviewRows.length > 0 && (
         <PoScanReviewTable
           rows={reviewRows}
@@ -3232,373 +3641,637 @@ export function KedatanganView({
         />
       )}
 
-      {/* 3. High-Density Arrival Schedule Manifest */}
-      {items.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-6 sm:p-8 text-center space-y-3">
-          <div className="w-10 h-10 rounded-xl bg-pink-500/10 text-pink-600 dark:text-pink-400 flex items-center justify-center mx-auto">
-            <Package className="w-5 h-5" />
+      {/* Quick Manual Add Panel */}
+      {showQuickAdd && (
+        <section className="stokku-panel p-4 sm:p-5 space-y-3 border-[#211E1B]/20 dark:border-[#4A433C]">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-[14px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
+                Tambah Barang Kedatangan
+              </h3>
+              <p className="text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
+                Masukkan rincian barang yang dijadwalkan datang dari supplier.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowQuickAdd(false)}
+              className="p-1.5 rounded-lg text-[#7A746B] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#F5F2EB] dark:hover:bg-[#24201C] cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <div className="space-y-1">
-            <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-              Belum Ada Jadwal Kedatangan Barang
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-              Upload atau scan foto dokumen Purchase Order (PO) untuk melihat kapan barang datang, dari supplier mana, dan berapa jumlahnya.
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
+                Nama Barang
+              </label>
+              <input
+                type="text"
+                value={quickAddDraft.name}
+                onChange={(e) =>
+                  setQuickAddDraft((d) => ({ ...d, name: e.target.value }))
+                }
+                placeholder="Contoh: Bowl 650ml"
+                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-semibold text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
+                Supplier
+              </label>
+              <input
+                type="text"
+                value={quickAddDraft.sup}
+                onChange={(e) =>
+                  setQuickAddDraft((d) => ({ ...d, sup: e.target.value }))
+                }
+                placeholder="Contoh: PT Sukses Jaya"
+                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-medium text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
+                Qty & Satuan
+              </label>
+              <input
+                type="text"
+                value={quickAddDraft.qtyText}
+                onChange={(e) =>
+                  setQuickAddDraft((d) => ({ ...d, qtyText: e.target.value }))
+                }
+                placeholder="Contoh: 1.800 Pcs"
+                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-bold font-mono tabular-nums text-[#28794F] dark:text-[#4ADE80] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
+                Tanggal Datang
+              </label>
+              <button
+                type="button"
+                onClick={() => setIsQuickAddDateModalOpen(true)}
+                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-semibold font-mono tabular-nums text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] cursor-pointer inline-flex items-center justify-between gap-2"
+              >
+                <span>{quickAddDraft.dtDisplay || 'Pilih Tanggal'}</span>
+                <CalendarDays className="w-3.5 h-3.5 text-[#C93622] dark:text-[#F87171] shrink-0" />
+              </button>
+            </div>
+          </div>
+
+          {quickAddError && (
+            <div className="text-xs font-semibold text-[#B4301E] dark:text-[#FCA5A5]">
+              {quickAddError}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setShowQuickAdd(false)}
+              className="px-3.5 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] text-xs font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveQuickAdd}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Simpan Barang</span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* ================= ROW 2: 4-COLUMN UNIFIED KPI STRIP CARD ================= */}
+      <section className="stokku-panel overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#EAE4DB] dark:divide-[#2C2723]">
+          {/* KPI 1: Belum diterima */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Belum diterima
+            </div>
+            <div className="mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+              {stats.pendingCount}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
+              {activePendingShipmentsCount} pengiriman menunggu
+            </div>
+          </div>
+
+          {/* KPI 2: Hari ini & besok */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Hari ini & besok
+            </div>
+            <div
+              className={`mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight ${
+                stats.todayTomorrowPending > 0
+                  ? 'text-[#B45309] dark:text-[#FBBF24]'
+                  : 'text-[#211F1C] dark:text-[#F8F5EF]'
+              }`}
+            >
+              {stats.todayTomorrowPending}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
+              {stats.upcomingPendingDate
+                ? `Terdekat: ${stats.upcomingPendingDate.compact.dayNum} ${stats.upcomingPendingDate.compact.monthShort} (${stats.upcomingPendingDate.rel.label})`
+                : 'Tidak ada jadwal terdekat'}
+            </div>
+          </div>
+
+          {/* KPI 3: Lewat jadwal */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Lewat jadwal
+            </div>
+            <div
+              className={`mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight ${
+                stats.overduePending > 0
+                  ? 'text-[#B4301E] dark:text-[#F87171]'
+                  : 'text-[#211F1C] dark:text-[#F8F5EF]'
+              }`}
+            >
+              {stats.overduePending}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
+              {stats.overduePending > 0
+                ? 'Perlu konfirmasi supplier'
+                : 'Semua jadwal terkendali'}
+            </div>
+          </div>
+
+          {/* KPI 4: Sudah diterima */}
+          <div className="p-4 sm:p-5 min-w-0">
+            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
+              Sudah diterima
+            </div>
+            <div className="mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80]">
+              {stats.doneCount}
+            </div>
+            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
+              {completionPct}% selesai dari {stats.total} barang
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ================= ROW 3: MASTER-DETAIL WORKSPACE ================= */}
+      {items.length === 0 ? (
+        <section className="stokku-panel p-10 sm:p-14 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#F5F2EB] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28] flex items-center justify-center mx-auto text-[#7A746B] dark:text-[#A8A29E]">
+            <Package className="w-6 h-6" />
+          </div>
+          <div className="max-w-sm mx-auto space-y-1.5">
+            <h2 className="font-display font-extrabold text-[16px] text-[#211F1C] dark:text-[#F8F5EF]">
+              Belum ada jadwal kedatangan barang
+            </h2>
+            <p className="text-[12.5px] text-[#7A746B] dark:text-[#9E9890] leading-relaxed">
+              Scan foto tabel Purchase Order atau tambahkan manual agar setiap kiriman supplier terpantau rapi.
             </p>
           </div>
-          <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
             <button
               type="button"
               onClick={() => inlineImgInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-xs font-bold shadow-xs cursor-pointer"
             >
-              <ImagePlus className="w-3.5 h-3.5" />
-              <span>Scan Foto PO Sekarang</span>
+              <ImagePlus className="w-4 h-4" />
+              <span>Scan Foto PO</span>
             </button>
             <button
               type="button"
-              onClick={() => setShowQuickAdd(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
+              onClick={() => handleOpenQuickAddForShipment()}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#211E1B] cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>Input Manual</span>
             </button>
           </div>
-        </div>
-      ) : groupedByDate.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 p-6 text-center space-y-2">
-          <div className="text-sm font-bold text-slate-800 dark:text-slate-200">
-            {selectedDate !== 'ALL'
-              ? `Tidak ada jadwal kedatangan (${statusFilter === 'PENDING' ? 'Belum Diterima' : 'Sudah Diterima'}) pada tanggal ${formatArrivalDateCompact(selectedDate).fullText}`
-              : search.trim().length > 0
-              ? 'Tidak ada jadwal kedatangan yang cocok dengan pencarian'
-              : statusFilter === 'PENDING'
-              ? 'Tidak ada barang yang belum diterima'
-              : 'Belum ada barang yang sudah diterima'}
-          </div>
-          {selectedDate !== 'ALL' ? (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => setIsDateModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pink-600 text-white text-xs font-bold cursor-pointer"
-              >
-                <CalendarDays className="w-3.5 h-3.5" />
-                <span>Pilih Tanggal Lain</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedDate('ALL')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-              >
-                Tampilkan Semua Tanggal
-              </button>
-            </div>
-          ) : search.trim().length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-            >
-              Reset Pencarian
-            </button>
-          ) : statusFilter === 'PENDING' && stats.doneCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => setStatusFilter('DONE')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-            >
-              Lihat Sudah Diterima ({stats.doneCount})
-            </button>
-          ) : statusFilter === 'DONE' && stats.pendingCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => setStatusFilter('PENDING')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-            >
-              Lihat Belum Diterima ({stats.pendingCount})
-            </button>
-          ) : null}
-        </div>
+        </section>
       ) : (
-        <div className="space-y-3">
-          {groupedByDate.map((group) => {
-            const {
-              groupKey,
-              groupItems,
-              supplier,
-              doneInGroup,
-              compact,
-              rel,
-            } = group;
-            const allInDateDone =
-              groupItems.length > 0 && doneInGroup === groupItems.length;
-
-            return (
-              <section
-                key={groupKey}
-                className="rounded-2xl bg-white dark:bg-[#171316] border border-slate-200/90 dark:border-white/10 overflow-hidden shadow-xs"
-              >
-                {/* Compact Date + Single Supplier Section Header */}
-                <div className="px-3.5 py-2.5 sm:px-4 bg-slate-50/90 dark:bg-white/[0.03] border-b border-slate-200/70 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {/* Calendar Badge */}
-                    <div
-                      className={`w-9 h-9 rounded-lg flex flex-col items-center justify-center leading-none shrink-0 border ${
-                        allInDateDone
-                          ? 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                          : rel.tone === 'today' || rel.tone === 'tomorrow'
-                          ? 'bg-amber-50 dark:bg-amber-500/15 border-amber-300 dark:border-amber-500/40 text-amber-800 dark:text-amber-300'
-                          : rel.tone === 'overdue'
-                          ? 'bg-red-50 dark:bg-red-500/15 border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300'
-                          : 'bg-white dark:bg-[#110E10] border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200'
-                      }`}
-                    >
-                      <span className="text-[9px] font-bold uppercase">
-                        {compact.monthShort}
-                      </span>
-                      <span className="text-xs font-black tabular-nums mt-0.5">
-                        {compact.dayNum}
-                      </span>
-                    </div>
-
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                          {supplier}
-                        </h3>
-                        <span
-                          className={`text-[11px] font-bold ${
-                            allInDateDone
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : rel.tone === 'today' || rel.tone === 'tomorrow'
-                              ? 'text-amber-700 dark:text-amber-300'
-                              : rel.tone === 'overdue'
-                              ? 'text-red-600 dark:text-red-400'
-                              : 'text-pink-600 dark:text-pink-400'
-                          }`}
-                        >
-                          · {allInDateDone ? 'Selesai Diterima' : rel.label}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {compact.fullText}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Right: Check All + Counter */}
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                      {doneInGroup}/{groupItems.length} diterima
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleToggleDateGroupDone(groupItems, !allInDateDone)
-                      }
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-colors cursor-pointer ${
-                        allInDateDone
-                          ? 'border-emerald-300 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'border-slate-200 dark:border-white/10 bg-white dark:bg-[#110E10] text-slate-700 dark:text-slate-200 hover:border-emerald-400'
-                      }`}
-                    >
-                      <Check className="w-3 h-3" />
-                      <span>{allInDateDone ? 'Diterima Semua' : 'Terima Semua'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* High-Density Items Table/List */}
-                <div className="divide-y divide-slate-100 dark:divide-white/5">
-                  {groupItems.map((x) => {
-                    const displayName = cleanProductDisplayName(x.name);
-                    const displayUnit = formatUnitDisplay(x.unit);
-                    const isEditing = editingItemId === x.id;
-
-                    if (isEditing) {
-                      return (
-                        <div
-                          key={x.id}
-                          className="p-3 sm:px-4 bg-pink-50/40 dark:bg-pink-950/15 space-y-2"
-                        >
-                          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-                            <div className="sm:col-span-4">
-                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
-                                Nama Barang
-                              </label>
-                              <input
-                                type="text"
-                                value={editDraft.name}
-                                onChange={(e) =>
-                                  setEditDraft((prev) => ({
-                                    ...prev,
-                                    name: e.target.value,
-                                  }))
-                                }
-                                placeholder="Nama barang"
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-3">
-                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
-                                Supplier
-                              </label>
-                              <input
-                                type="text"
-                                value={editDraft.sup}
-                                onChange={(e) =>
-                                  setEditDraft((prev) => ({
-                                    ...prev,
-                                    sup: e.target.value,
-                                  }))
-                                }
-                                placeholder="Supplier"
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-medium text-slate-900 dark:text-white focus:outline-none focus:ring-1 focus:ring-pink-500"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-2">
-                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
-                                Qty & Satuan
-                              </label>
-                              <input
-                                type="text"
-                                value={editDraft.qtyText}
-                                onChange={(e) =>
-                                  setEditDraft((prev) => ({
-                                    ...prev,
-                                    qtyText: e.target.value,
-                                  }))
-                                }
-                                placeholder="1.800 Pcs"
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 bg-white dark:bg-[#100D0F] text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-1 focus:ring-pink-500"
-                              />
-                            </div>
-
-                            <div className="sm:col-span-3">
-                              <label className="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-0.5">
-                                Tanggal Kedatangan
-                              </label>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => setIsEditDateModalOpen(true)}
-                                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-white/15 hover:border-pink-400 bg-white dark:bg-[#100D0F] text-xs font-semibold font-mono tabular-nums text-slate-900 dark:text-white cursor-pointer inline-flex items-center justify-between gap-1.5 focus:outline-none focus:ring-1 focus:ring-pink-500"
-                                >
-                                  <span>{editDraft.dtDisplay || 'Pilih Tanggal'}</span>
-                                  <CalendarDays className="w-3.5 h-3.5 text-pink-500 shrink-0" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSaveEditItem(x.id)}
-                                  className="px-2.5 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold cursor-pointer shrink-0"
-                                  title="Simpan"
-                                >
-                                  Simpan
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={handleCancelEditItem}
-                                  className="p-1.5 rounded-lg border border-slate-300 dark:border-white/15 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer shrink-0"
-                                  title="Batal"
-                                >
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-                            </div>
-                          </div>
-
-                          {editError && (
-                            <div className="flex items-center gap-1 text-[11px] font-semibold text-red-600 dark:text-red-400">
-                              <AlertTriangle className="w-3 h-3 shrink-0" />
-                              <span>{editError}</span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
-
+        <div className="flex flex-col lg:flex-row items-start gap-4 xl:gap-5">
+          {/* LEFT COLUMN (MASTER LIST) */}
+          <section className="stokku-panel overflow-hidden w-full min-w-0 lg:flex-1">
+            {/* Status Filter Tabs & View Switcher */}
+            <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#EAE4DB] dark:border-[#2C2723] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      ['PENDING', 'Belum diterima', tabCounts.pendingItems],
+                      ['DONE', 'Sudah diterima', tabCounts.doneItems],
+                      ['ALL', 'Semua', tabCounts.totalItems],
+                    ] as const
+                  ).map(([key, label, count]) => {
+                    const isActive = statusFilter === key;
                     return (
-                      <div
-                        key={x.id}
-                        className={`px-3.5 py-2.5 sm:px-4 flex items-center justify-between gap-2.5 transition-colors ${
-                          x.done
-                            ? 'bg-slate-50/50 dark:bg-white/[0.01]'
-                            : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.02]'
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => {
+                          setStatusFilter(key);
+                          setVisibleLimit(40);
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap ${
+                          isActive
+                            ? 'bg-[#F0ECE4] dark:bg-[#2B2622] text-[#211F1C] dark:text-[#F8F5EF] font-extrabold'
+                            : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
                         }`}
                       >
-                        {/* Left: Check button + Product Name + Inline Supplier */}
-                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleDone(x.id)}
-                            aria-label="Tandai diterima"
-                            className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
-                              x.done
-                                ? 'bg-emerald-600 border-emerald-600 text-white'
-                                : 'border-slate-300 dark:border-white/25 bg-white dark:bg-[#110E10] hover:border-emerald-500'
-                            }`}
-                          >
-                            {x.done && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                          </button>
-
-                          <div
-                            onClick={() => handleToggleDone(x.id)}
-                            className="min-w-0 flex-1 cursor-pointer select-none"
-                          >
-                            <span
-                              className={`text-xs sm:text-sm font-bold leading-snug break-words ${
-                                x.done
-                                  ? 'line-through text-slate-400 dark:text-slate-500'
-                                  : 'text-slate-900 dark:text-white'
-                              }`}
-                            >
-                              {displayName}
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Right: Qty + Edit + Delete */}
-                        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                          <span
-                            className={`font-mono font-extrabold text-xs sm:text-sm tabular-nums whitespace-nowrap mr-1 ${
-                              x.done
-                                ? 'line-through text-slate-400 dark:text-slate-500'
-                                : 'text-emerald-700 dark:text-emerald-400'
-                            }`}
-                          >
-                            {formatQtyNum(x.qty)} {displayUnit}
-                          </span>
-
-                          <button
-                            type="button"
-                            onClick={() => handleStartEditItem(x)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/5 cursor-pointer"
-                            title="Edit barang"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem(x.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 cursor-pointer"
-                            title="Hapus barang"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </div>
+                        <span>{label}</span>
+                        <span className="font-mono tabular-nums text-[11.5px] opacity-75">
+                          {count}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>
-              </section>
-            );
-          })}
+
+                {/* Calm View Switcher: Per Pengiriman (Default) vs Daftar Barang */}
+                <div className="inline-flex items-center p-0.5 rounded-[9px] bg-[#F3EFE7] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode('GROUPS');
+                      setVisibleLimit(40);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11.5px] font-bold transition-colors cursor-pointer ${
+                      viewMode === 'GROUPS'
+                        ? 'bg-[#FFFEFA] dark:bg-[#1C1917] text-[#211F1C] dark:text-[#F8F5EF] shadow-2xs'
+                        : 'text-[#7A746B] dark:text-[#9E9890] hover:text-[#211F1C] dark:hover:text-white'
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Pengiriman</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode('ITEMS');
+                      setVisibleLimit(50);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11.5px] font-bold transition-colors cursor-pointer ${
+                      viewMode === 'ITEMS'
+                        ? 'bg-[#FFFEFA] dark:bg-[#1C1917] text-[#211F1C] dark:text-[#F8F5EF] shadow-2xs'
+                        : 'text-[#7A746B] dark:text-[#9E9890] hover:text-[#211F1C] dark:hover:text-white'
+                    }`}
+                  >
+                    <LayoutList className="w-3.5 h-3.5" />
+                    <span>Barang</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Search + Supplier Dropdown Filter */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search className="w-4 h-4 text-[#8A837A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setVisibleLimit(40);
+                    }}
+                    placeholder="Cari nama barang, supplier, atau tanggal..."
+                    className="w-full pl-9 pr-8 py-2 rounded-[10px] border border-[#E5DED4] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#161412] text-[12.5px] font-medium text-[#211F1C] dark:text-[#F8F5EF] placeholder:text-[#9A938A] focus:outline-none focus:border-[#C93622]"
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      onClick={() => setSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A837A] hover:text-[#211F1C] dark:hover:text-white cursor-pointer"
+                      aria-label="Hapus pencarian"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                {stats.sortedSuppliers.length > 1 && (
+                  <select
+                    value={selectedSupplier}
+                    onChange={(e) => {
+                      setSelectedSupplier(e.target.value);
+                      setVisibleLimit(40);
+                    }}
+                    aria-label="Filter supplier"
+                    className="sm:max-w-[220px] px-3 py-2 rounded-[10px] border border-[#E5DED4] dark:border-[#322D28] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] outline-none cursor-pointer truncate"
+                  >
+                    <option value="ALL">
+                      Semua supplier ({stats.sortedSuppliers.length})
+                    </option>
+                    {stats.sortedSuppliers.map((sup) => (
+                      <option key={sup.name} value={sup.name}>
+                        {sup.name} ({sup.pending > 0 ? `${sup.pending} sisa` : 'selesai'})
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={handleResetFilters}
+                    className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-[10px] bg-[#F5F2EB] dark:bg-[#26211D] text-[11.5px] font-bold text-[#C93622] dark:text-[#FCA5A5] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] transition-colors cursor-pointer shrink-0"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* LIST CONTENT */}
+            {viewMode === 'GROUPS' ? (
+              visibleGroups.length === 0 ? (
+                <div className="px-6 py-12 text-center space-y-2.5">
+                  <Clock className="w-6 h-6 mx-auto text-[#A8A096] dark:text-[#6E6760]" />
+                  <p className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                    Tidak ada pengiriman yang cocok
+                  </p>
+                  <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890]">
+                    {statusFilter === 'PENDING' && tabCounts.doneItems > 0
+                      ? 'Semua barang di filter ini sudah diterima.'
+                      : 'Coba ubah filter tanggal, supplier, atau kata pencarian.'}
+                  </p>
+                  <div className="flex items-center justify-center gap-2 pt-1">
+                    {statusFilter === 'PENDING' && tabCounts.doneItems > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setStatusFilter('DONE')}
+                        className="px-3.5 py-1.5 rounded-[10px] bg-[#28794F] text-white text-xs font-bold cursor-pointer"
+                      >
+                        Lihat Sudah Diterima ({tabCounts.doneItems})
+                      </button>
+                    )}
+                    {hasActiveFilter && (
+                      <button
+                        type="button"
+                        onClick={handleResetFilters}
+                        className="px-3.5 py-1.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] cursor-pointer"
+                      >
+                        Tampilkan Semua
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  {paginatedGroups.map((g, idx) => {
+                    const prevDt = idx > 0 ? paginatedGroups[idx - 1].dt : null;
+                    const showDateDivider =
+                      selectedDate === 'ALL' && g.dt !== prevDt;
+
+                    const totalInGroup = g.allItems.length;
+                    const allDone = g.pendingCount === 0 && totalInGroup > 0;
+                    const pct =
+                      totalInGroup > 0
+                        ? Math.round((g.doneCount / totalInGroup) * 100)
+                        : 0;
+                    const isOverdue = !allDone && g.rel.tone === 'overdue';
+                    const isSoon =
+                      !allDone &&
+                      (g.rel.tone === 'today' || g.rel.tone === 'tomorrow');
+                    const isSelected =
+                      desktop && selectedGroup?.groupKey === g.groupKey;
+
+                    const avatarCls = allDone
+                      ? 'bg-[#EEF8F2] dark:bg-[#14261D] text-[#28794F] dark:text-[#4ADE80]'
+                      : isOverdue
+                      ? 'bg-[#FDF2F0] dark:bg-[#2A1816] text-[#B4301E] dark:text-[#F87171]'
+                      : isSoon
+                      ? 'bg-[#FEF8EC] dark:bg-[#2B2114] text-[#B45309] dark:text-[#FBBF24]'
+                      : 'bg-[#F3EFE7] dark:bg-[#28231F] text-[#3C3833] dark:text-[#E7E2DA]';
+
+                    const previewNames = g.matchedItems
+                      .slice(0, 2)
+                      .map((it) => cleanProductDisplayName(it.name))
+                      .join(', ');
+                    const remainingPreview = Math.max(
+                      0,
+                      g.matchedItems.length - 2
+                    );
+
+                    return (
+                      <React.Fragment key={g.groupKey}>
+                        {showDateDivider && (
+                          <div className="px-4 sm:px-5 py-2 bg-[#FAF7F2] dark:bg-[#221E1B] border-y border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold tracking-wide uppercase text-[#6D675F] dark:text-[#A8A29E]">
+                              {g.compact.fullText}
+                            </span>
+                            <span
+                              className={`text-[11px] font-bold ${
+                                g.rel.tone === 'overdue' && !allDone
+                                  ? 'text-[#B4301E] dark:text-[#F87171]'
+                                  : g.rel.tone === 'today' ||
+                                    g.rel.tone === 'tomorrow'
+                                  ? 'text-[#B45309] dark:text-[#FBBF24]'
+                                  : 'text-[#8A837A] dark:text-[#9E9890]'
+                              }`}
+                            >
+                              {g.rel.label}
+                            </span>
+                          </div>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => handleSelectShipment(g)}
+                          className={`w-full text-left px-4 sm:px-5 py-3.5 border-b border-[#F0EBE2] dark:border-[#292420] flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#F6F2EA] dark:bg-[#25211D] border-l-[3px] border-l-[#C93622]'
+                              : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C] border-l-[3px] border-l-transparent'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div
+                              className={`w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[11.5px] shrink-0 ${avatarCls}`}
+                            >
+                              {getSupplierInitials(g.supplier)}
+                            </div>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span className="font-display font-extrabold text-[13.5px] text-[#211F1C] dark:text-[#F8F5EF] truncate">
+                                  {g.supplier}
+                                </span>
+                                {selectedDate !== 'ALL' && (
+                                  <span className="text-[11px] font-semibold text-[#8A837A] shrink-0">
+                                    · {g.rel.label}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
+                                {previewNames}
+                                {remainingPreview > 0
+                                  ? ` +${remainingPreview} lainnya`
+                                  : ''}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-3 shrink-0">
+                            <div className="text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <span
+                                  className={`font-mono tabular-nums text-[12px] font-extrabold ${
+                                    allDone
+                                      ? 'text-[#28794F] dark:text-[#4ADE80]'
+                                      : isOverdue
+                                      ? 'text-[#B4301E] dark:text-[#F87171]'
+                                      : 'text-[#211F1C] dark:text-[#F8F5EF]'
+                                  }`}
+                                >
+                                  {g.doneCount}/{totalInGroup}
+                                </span>
+                                <span className="text-[11px] font-medium text-[#8A837A] hidden sm:inline">
+                                  diterima
+                                </span>
+                              </div>
+                              <div className="mt-1 w-16 h-1.5 rounded-full bg-[#EAE4DB] dark:bg-[#322D28] overflow-hidden ml-auto">
+                                <div
+                                  className={`h-full rounded-full ${
+                                    allDone
+                                      ? 'bg-[#28794F] dark:bg-[#4ADE80]'
+                                      : isOverdue
+                                      ? 'bg-[#C93622]'
+                                      : 'bg-[#211E1B] dark:bg-[#E7E2DA]'
+                                  }`}
+                                  style={{ width: `${pct}%` }}
+                                />
+                              </div>
+                            </div>
+
+                            <ChevronRight className="w-4 h-4 text-[#A8A096] dark:text-[#6E6760] shrink-0" />
+                          </div>
+                        </button>
+                      </React.Fragment>
+                    );
+                  })}
+
+                  {visibleGroups.length > visibleLimit && (
+                    <div className="p-3.5 text-center border-t border-[#EAE4DB] dark:border-[#2C2723]">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleLimit((n) => n + 40)}
+                        className="px-4 py-2 rounded-[10px] bg-[#F5F2EB] dark:bg-[#26211D] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] transition-colors cursor-pointer"
+                      >
+                        Tampilkan {Math.min(40, visibleGroups.length - visibleLimit)} pengiriman lagi
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
+            ) : filteredItems.length === 0 ? (
+              <div className="px-6 py-12 text-center space-y-2">
+                <Package className="w-6 h-6 mx-auto text-[#A8A096] dark:text-[#6E6760]" />
+                <p className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                  Tidak ada barang yang cocok
+                </p>
+                <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890]">
+                  Coba ubah filter atau kata kunci pencarian.
+                </p>
+              </div>
+            ) : (
+              <div>
+                <div className="divide-y divide-[#F0EBE2] dark:divide-[#292420]">
+                  {paginatedFlatItems.map((x) => renderItemRow(x, true))}
+                </div>
+                {filteredItems.length > visibleLimit && (
+                  <div className="p-3.5 text-center border-t border-[#EAE4DB] dark:border-[#2C2723]">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((n) => n + 50)}
+                      className="px-4 py-2 rounded-[10px] bg-[#F5F2EB] dark:bg-[#26211D] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] transition-colors cursor-pointer"
+                    >
+                      Tampilkan {Math.min(50, filteredItems.length - visibleLimit)} barang lagi
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* RIGHT COLUMN (STICKY SHIPMENT INSPECTOR ON PC) */}
+          {viewMode === 'GROUPS' && (
+            <aside className="hidden lg:block lg:w-[400px] xl:w-[450px] 2xl:w-[480px] shrink-0 lg:sticky lg:top-[84px]">
+              {renderShipmentInspector(selectedGroup)}
+            </aside>
+          )}
         </div>
       )}
+
+      {/* Mobile & Tablet Detail Bottom Sheet */}
+      <Sheet
+        open={sheetOpen && !desktop && Boolean(selectedGroup)}
+        onClose={() => setSheetOpen(false)}
+        eyebrow={selectedGroup ? selectedGroup.compact.fullText : ''}
+        title={selectedGroup ? selectedGroup.supplier : ''}
+      >
+        {renderShipmentInspector(selectedGroup)}
+      </Sheet>
+
+      {/* Date Picker Modal for Filter */}
+      <ArrivalDatePickerModal
+        isOpen={isDateModalOpen}
+        onClose={() => setIsDateModalOpen(false)}
+        selectedDate={selectedDate}
+        onSelectDate={handlePickDateFromModal}
+        dateStatsMap={stats.dateStatsMap}
+        initialFocusIso={
+          selectedDate !== 'ALL'
+            ? selectedDate
+            : stats.upcomingPendingDate?.dt || getTodayIso()
+        }
+        allowAllDates={true}
+        title="Pilih Tanggal Kedatangan"
+      />
+
+      {/* Date Picker Modal for Quick Manual Add */}
+      <ArrivalDatePickerModal
+        isOpen={isQuickAddDateModalOpen}
+        onClose={() => setIsQuickAddDateModalOpen(false)}
+        selectedDate={
+          parseDdMmYyyyToIso(quickAddDraft.dtDisplay) || getTodayIso()
+        }
+        onSelectDate={(iso) => {
+          if (iso && iso !== 'ALL') {
+            setQuickAddDraft((d) => ({ ...d, dtDisplay: isoToDdMmYyyy(iso) }));
+          }
+        }}
+        dateStatsMap={stats.dateStatsMap}
+        allowAllDates={false}
+        title="Tanggal Kedatangan Barang"
+        initialFocusIso={
+          parseDdMmYyyyToIso(quickAddDraft.dtDisplay) || getTodayIso()
+        }
+      />
+
+      {/* Date Picker Modal for Inline Edit */}
+      <ArrivalDatePickerModal
+        isOpen={isEditDateModalOpen}
+        onClose={() => setIsEditDateModalOpen(false)}
+        selectedDate={parseDdMmYyyyToIso(editDraft.dtDisplay) || getTodayIso()}
+        onSelectDate={(iso) => {
+          if (iso && iso !== 'ALL') {
+            setEditDraft((d) => ({ ...d, dtDisplay: isoToDdMmYyyy(iso) }));
+          }
+        }}
+        dateStatsMap={stats.dateStatsMap}
+        allowAllDates={false}
+        title="Ubah Tanggal Kedatangan"
+        initialFocusIso={
+          parseDdMmYyyyToIso(editDraft.dtDisplay) || getTodayIso()
+        }
+      />
     </div>
   );
 }
