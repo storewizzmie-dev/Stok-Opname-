@@ -87,6 +87,7 @@ export interface PoProductMeta {
 }
 
 export type OtherMaterialGroupId =
+  | 'fresh'
   | 'packaging'
   | 'dry'
   | 'wip'
@@ -1874,6 +1875,7 @@ export function isExcludedPoProduct(productName: string): boolean {
 }
 
 export const OTHER_MATERIAL_GROUP_LABELS: Record<OtherMaterialGroupId, string> = {
+  fresh: 'Sayur & Buah',
   packaging: 'Kemasan & Amenities',
   dry: 'Dry Store',
   wip: 'WIP',
@@ -1900,6 +1902,16 @@ export function classifyOtherMaterialGroup(
   }
   if (catLower === 'meat' || catLower === 'dbl' || nameLower.startsWith('dbl -')) {
     return 'meat_dbl';
+  }
+  if (
+    /\b(vegetable|vegetables|fruit|fruits|sayur|buah|produce|fresh)\b/i.test(
+      catLower
+    ) ||
+    /\b(selada|lettuce|kubis|kol|wortel|strawberry|stroberi|ketimun|timun|jeruk nipis|daun bawang|buah apel|apel|bawang merah|bawang putih|sereh|serai|jeruk limau|daun jeruk|cabai|cabe|tomat|sawi|kangkung|lemon|jeruk)\b/i.test(
+      nameLower
+    )
+  ) {
+    return 'fresh';
   }
   if (catLower === 'dry store') {
     return 'dry';
@@ -2074,15 +2086,8 @@ export function prepareOtherMaterialsAnalytics(
     for (const p of Object.keys(rec)) productSet.add(p);
   }
 
-  let excludedPoCount = 0;
-  const nonPoProducts = new Set<string>();
-  for (const p of productSet) {
-    if (isExcludedPoProduct(p)) {
-      excludedPoCount++;
-    } else {
-      nonPoProducts.add(p);
-    }
-  }
+  const excludedPoCount = 0;
+  const nonPoProducts = new Set<string>(productSet);
 
   // Accumulate per-date usage (for allDates needed by range + latest7) and per-menu contributions (for rangeDates)
   const usageByProdDate: Record<string, Record<string, number>> = {};

@@ -85,6 +85,7 @@ function parseFileInWorker(file: File): Promise<PoFileIngestResult> {
 }
 
 const GROUP_ORDER: OtherMaterialGroupId[] = [
+  'fresh',
   'packaging',
   'dry',
   'wip',
@@ -133,6 +134,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
   const groupCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
       all: analytics.items.length,
+      fresh: 0,
       packaging: 0,
       dry: 0,
       wip: 0,
@@ -328,7 +330,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               Belum ada data penjualan POS
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Menu ini otomatis membaca data yang diunggah di <b>PO Bahan</b> untuk menampilkan pemakaian harian seluruh bahan lain seperti Bungkus Dimsum, Bungkus Mie, Cup, Kertas, Dry Store, dan WIP.
+              Menu ini otomatis membaca data yang diunggah di <b>PO Bahan</b> untuk menampilkan pemakaian harian seluruh bahan seperti Selada, Kubis, Buah Apel, Bungkus Dimsum, Cup, Dry Store, dan WIP.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
@@ -402,10 +404,10 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               <div className="space-y-0.5">
                 <div className="s3-eyebrow">Data dari Menu PO Bahan</div>
                 <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                  Riwayat Pemakaian Bahan Lain per Hari
+                  Riwayat Pemakaian Bahan per Hari
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {analytics.items.length} bahan aktif di luar 12 bahan PO Bahan
+                  {analytics.items.length} bahan aktif (termasuk sayur, buah, kemasan, dry store, & WIP)
                   {' · '}
                   Data tersimpan {analytics.allDates.length} hari ({allDateLabel})
                 </p>
@@ -481,7 +483,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari bahan, mis. bungkus dimsum, bungkus mie, cup, kertas..."
+                    placeholder="Cari bahan, mis. selada, kubis, buah apel, bungkus dimsum, cup..."
                     className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
                   />
                   {searchQuery && (
