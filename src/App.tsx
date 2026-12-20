@@ -87,7 +87,7 @@ import {
 } from './components/KedatanganView';
 import { PoBahanView } from './components/PoBahanView';
 import { PemakaianBahanView } from './components/PemakaianBahanView';
-import { WaveBottomNavbar } from './components/WaveBottomNavbar';
+import { MobileRightNav } from './components/MobileRightNav';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { BerandaDashboardView } from './components/BerandaDashboardView';
 import {
@@ -1099,7 +1099,7 @@ export default function App() {
       <LenisGsapProvider
       activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}-${activeBagianPageCategory ?? 'main'}-${activePrioritasPageProduct ?? 'main'}-${activeBerandaPnlMetric ?? 'main'}`}
     >
-      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-28 lg:pb-0 transition-colors">
+      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-6 lg:pb-0 transition-colors">
       {/* Unified Hidden File Input: Stock Opname & Profit Loss Consolidation */}
       <input
         ref={fileInputRef}
@@ -1123,6 +1123,28 @@ export default function App() {
       />
 
       <div className="min-w-0 flex flex-col min-h-screen">
+      {/* ===== Mobile & Tablet Sticky Topbar + Right-to-Left Slide Drawer (< 1024px) ===== */}
+      <MobileRightNav
+        items={navItems}
+        activeId={activeTab}
+        pageTitle={
+          ({
+            beranda: 'Beranda',
+            harian: 'Harian',
+            barang: 'All Item',
+            labarugi: 'Laba & Rugi',
+            kedatangan: 'Kedatangan',
+            po: 'PO Bahan',
+            pemakaian: 'Pemakaian Bahan',
+            pengaturan: 'Pengaturan',
+          } as Record<string, string>)[activeTab] || 'Beranda'
+        }
+        onSelect={handleSelectNavTab}
+        branchName={berandaPnlReport?.branchName}
+        isDark={isDark}
+        onToggleDark={() => setIsDark((prev) => !prev)}
+      />
+
       {/* ===== PC Desktop Editorial Topbar (>= 1024px) ===== */}
       {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
       <header className="hidden lg:flex stokku-topbar items-center justify-between gap-4">
@@ -2761,13 +2783,6 @@ export default function App() {
         defaultMonthKey={activeMonth || pnlMonths[pnlMonths.length - 1] || '2026-11'}
         onConfirm={handleConfirmPnlPeriod}
         onCancel={handleCancelPnlPeriod}
-      />
-
-      {/* Floating Bottom Pill Navigation (Mobile & Tablet < 1024px) */}
-      <WaveBottomNavbar
-        items={navItems}
-        activeId={activeTab}
-        onSelect={handleSelectNavTab}
       />
 
       {/* Global Date Range Pop-up Modal (Copied from Menu Pengaturan Period Picker) */}
