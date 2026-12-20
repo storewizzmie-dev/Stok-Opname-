@@ -1085,7 +1085,7 @@ export default function App() {
       setNavResetTick((prev) => prev + 1);
     }
     setActiveTab(targetId);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
   const currentPeriodChipLabel =
@@ -1243,9 +1243,9 @@ export default function App() {
 
         <motion.div
           key={`${activeTab}-${activeBerandaKpiPage ?? ''}-${activeKeperluanPageId ?? ''}-${activeBagianPageCategory ?? ''}-${activePrioritasPageProduct ?? ''}-${activeBerandaPnlMetric ?? ''}`}
-          initial={{ opacity: 0, y: 16, scale: 0.992 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 0.46, ease: [0.22, 1, 0.36, 1] }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-5"
         >
         {/* PAGE 1: BERANDA (Removed from navigation as requested by user) */}

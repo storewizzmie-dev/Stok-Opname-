@@ -56,21 +56,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         onClick={() => onSelect(item.id)}
         className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[11px] text-[13.5px] transition-colors cursor-pointer text-left w-full ${
           isActive
-            ? 'text-white font-bold'
+            ? 'bg-gradient-to-r from-[#D92D20] to-[#C93622] text-white font-bold shadow-[0_8px_20px_-4px_rgba(201,54,34,0.55)]'
             : 'text-[#D7D1CA] font-medium hover:text-white hover:bg-white/[0.06]'
         }`}
       >
-        {isActive && (
-          <motion.span
-            layoutId="stokku-sidebar-active-pill"
-            transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-            className="absolute inset-0 rounded-[11px] bg-gradient-to-r from-[#D92D20] to-[#C93622] shadow-[0_8px_20px_-4px_rgba(201,54,34,0.55)]"
-          />
-        )}
-        <span className="relative z-10 flex items-center justify-center w-[18px] h-[18px] shrink-0 [&>svg]:w-[17px] [&>svg]:h-[17px] [&>svg]:stroke-[1.9]">
+        <span className="flex items-center justify-center w-[18px] h-[18px] shrink-0 [&>svg]:w-[17px] [&>svg]:h-[17px] [&>svg]:stroke-[1.9]">
           {item.icon}
         </span>
-        <span className="relative z-10 truncate">{item.label}</span>
+        <span className="truncate">{item.label}</span>
       </button>
     );
   };
@@ -160,21 +153,14 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                           onClick={() => onSelect(child.id)}
                           className={`relative flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors cursor-pointer text-left w-full ${
                             isActive
-                              ? 'text-white font-bold'
+                              ? 'bg-gradient-to-r from-[#D92D20] to-[#C93622] text-white font-bold shadow-[0_6px_16px_-4px_rgba(201,54,34,0.55)]'
                               : 'text-[#C8C1B8] font-medium hover:text-white hover:bg-white/[0.06]'
                           }`}
                         >
-                          {isActive && (
-                            <motion.span
-                              layoutId="stokku-sidebar-active-pill"
-                              transition={{ type: 'spring', stiffness: 320, damping: 32 }}
-                              className="absolute inset-0 rounded-[10px] bg-gradient-to-r from-[#D92D20] to-[#C93622] shadow-[0_6px_16px_-4px_rgba(201,54,34,0.55)]"
-                            />
-                          )}
-                          <span className="relative z-10 flex items-center justify-center w-[16px] h-[16px] shrink-0 [&>svg]:w-[15px] [&>svg]:h-[15px] [&>svg]:stroke-[1.9]">
+                          <span className="flex items-center justify-center w-[16px] h-[16px] shrink-0 [&>svg]:w-[15px] [&>svg]:h-[15px] [&>svg]:stroke-[1.9]">
                             {child.icon}
                           </span>
-                          <span className="relative z-10 truncate">{child.label}</span>
+                          <span className="truncate">{child.label}</span>
                         </motion.button>
                       );
                     })}

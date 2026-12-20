@@ -948,7 +948,9 @@ export function HarianV2(p: StockViewProps) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [overrideRec, setOverrideRec] = useState<Rec | null>(null);
   const [pcFocusSplit, setPcFocusSplit] = useState(false);
-  const [desktop, setDesktop] = useState(false);
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
   const detailPaneRef = useRef<HTMLDivElement | null>(null);
   const dateStripRef = useRef<HTMLDivElement | null>(null);
 
@@ -1210,12 +1212,7 @@ export function HarianV2(p: StockViewProps) {
   };
 
   return (
-    <motion.div
-      className="space-y-4"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease }}
-    >
+    <div data-no-countup className="space-y-4">
       {/* Mobile-only compact header bar (PC uses existing sticky Stokku topbar) */}
       <div className="flex lg:hidden items-center justify-between gap-2.5 pt-0.5">
         <div className="min-w-0">
@@ -1315,7 +1312,7 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Selisih bersih
             </div>
-            <div className={`mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight break-words ${netToneCls}`}>
+            <div className={`mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight whitespace-nowrap ${netToneCls}`}>
               {rpFull(s.netTotal)}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -1328,7 +1325,7 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total minus
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] break-words">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] whitespace-nowrap">
               {s.totalNeg < -0.5 ? `−${formatRupiah(Math.abs(s.totalNeg), false)}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -1341,7 +1338,7 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total lebih
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] break-words">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
               {s.totalPos > 0.5 ? `+${formatRupiah(Math.abs(s.totalPos), false)}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -1354,7 +1351,7 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Akurasi stok
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF] whitespace-nowrap">
               {accuracy}%
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -1367,7 +1364,7 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Barang dicek
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF] whitespace-nowrap">
               {items.length}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -1705,7 +1702,7 @@ export function HarianV2(p: StockViewProps) {
       >
         {renderRightInspector(false)}
       </Sheet>
-    </motion.div>
+    </div>
   );
 }
 
@@ -1727,7 +1724,9 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   const [sheetOpen, setSheetOpen] = useState(false);
   const [overrideRec, setOverrideRec] = useState<Rec | null>(null);
   const [pcFocusSplit, setPcFocusSplit] = useState(false);
-  const [desktop, setDesktop] = useState(false);
+  const [desktop, setDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false
+  );
   const detailPaneRef = useRef<HTMLDivElement | null>(null);
   const dateStripRef = useRef<HTMLDivElement | null>(null);
 
@@ -2007,12 +2006,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   };
 
   return (
-    <motion.div
-      className="space-y-4"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, ease }}
-    >
+    <div data-no-countup className="space-y-4">
       {/* Mobile-only compact header bar (PC uses existing sticky Stokku topbar) */}
       <div className="flex lg:hidden items-center justify-between gap-2.5 pt-0.5">
         <div className="min-w-0">
@@ -2112,7 +2106,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Selisih bersih
             </div>
-            <div className={`mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight break-words ${netToneCls}`}>
+            <div className={`mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight whitespace-nowrap ${netToneCls}`}>
               {rpFull(s.netTotal)}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -2125,7 +2119,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total minus
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] break-words">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] whitespace-nowrap">
               {s.totalNeg < -0.5 ? `−${formatRupiah(Math.abs(s.totalNeg), false)}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -2138,7 +2132,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total lebih
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] break-words">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
               {s.totalPos > 0.5 ? `+${formatRupiah(Math.abs(s.totalPos), false)}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -2151,7 +2145,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Akurasi stok
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF] whitespace-nowrap">
               {accuracy}%
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -2164,7 +2158,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total barang
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[19px] xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
+            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF] whitespace-nowrap">
               {items.length}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -2521,6 +2515,6 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
       >
         {renderRightInspector(false)}
       </Sheet>
-    </motion.div>
+    </div>
   );
 }
