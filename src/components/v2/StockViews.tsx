@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import {
   ArrowDownRight, ArrowLeft, ArrowUpRight, Box, CalendarRange, Check, ChevronDown, ChevronRight, ClipboardList,
-  HelpCircle, History, Info, MapPin, PackageSearch, PanelLeftOpen, Search, SlidersHorizontal, X,
+  HelpCircle, Info, MapPin, PackageSearch, PanelLeftOpen, Search, SlidersHorizontal, X,
 } from 'lucide-react';
 import {
   buildSelisihFormulaBreakdown, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
@@ -562,10 +562,8 @@ function HarianCatatanPerTanggalCard({
   activeMonth,
   productHistoryRecs,
   selectedOverrideDate,
-  hasProdStat,
   onClearOverride,
   onSelectHistoryRec,
-  onOpenHistoryChart,
   onCloseSplit,
   isFloatingMiddle = false,
 }: {
@@ -573,10 +571,8 @@ function HarianCatatanPerTanggalCard({
   activeMonth: string;
   productHistoryRecs: Rec[];
   selectedOverrideDate: string | null;
-  hasProdStat: boolean;
   onClearOverride: () => void;
   onSelectHistoryRec: (r: Rec) => void;
-  onOpenHistoryChart: () => void;
   onCloseSplit?: () => void;
   isFloatingMiddle?: boolean;
 }) {
@@ -685,17 +681,6 @@ function HarianCatatanPerTanggalCard({
           );
         })}
       </div>
-
-      {hasProdStat && (
-        <button
-          type="button"
-          onClick={onOpenHistoryChart}
-          className="mt-3.5 w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-[#DFD8CC] dark:border-[#342F2A] bg-[#FAF8F4] dark:bg-[#231F1C] hover:border-[#C93622]/45 text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] transition-colors cursor-pointer"
-        >
-          <History className="w-3.5 h-3.5" />
-          <span>Lihat grafik &amp; riwayat barang ini</span>
-        </button>
-      )}
     </section>
   );
 }
@@ -706,22 +691,18 @@ function HarianDetailCards({
   isOverride,
   activeMonth,
   productHistoryRecs,
-  hasProdStat,
   hideHistoryCard = false,
   onClearOverride,
   onSelectHistoryRec,
-  onOpenHistoryChart,
 }: {
   rec: Rec;
   isDay: boolean;
   isOverride: boolean;
   activeMonth: string;
   productHistoryRecs: Rec[];
-  hasProdStat: boolean;
   hideHistoryCard?: boolean;
   onClearOverride: () => void;
   onSelectHistoryRec: (r: Rec) => void;
-  onOpenHistoryChart: () => void;
 }) {
   const [showFormulaSteps, setShowFormulaSteps] = useState(false);
   const r = rec.row;
@@ -919,32 +900,16 @@ function HarianDetailCards({
         )}
       </section>
 
-      {/* CARD 4 (IN 2-COL OR MOBILE MODE): CATATAN PER TANGGAL + GRAFIK RIWAYAT */}
+      {/* CARD 4 (IN 2-COL OR MOBILE MODE): CATATAN PER TANGGAL */}
       {!hideHistoryCard && !isDay && !isOverride && productHistoryRecs.length > 0 && (
         <HarianCatatanPerTanggalCard
           productName={r[0]}
           activeMonth={activeMonth}
           productHistoryRecs={productHistoryRecs}
           selectedOverrideDate={null}
-          hasProdStat={hasProdStat}
           onClearOverride={onClearOverride}
           onSelectHistoryRec={onSelectHistoryRec}
-          onOpenHistoryChart={onOpenHistoryChart}
         />
-      )}
-
-      {!hideHistoryCard && (isDay || isOverride) && hasProdStat && (
-        <button
-          type="button"
-          onClick={onOpenHistoryChart}
-          className="stokku-panel w-full px-4 py-3 flex items-center justify-between gap-2 text-[12.5px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622]/45 transition-colors cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-2">
-            <History className="w-4 h-4 text-[#C93622]" />
-            <span>Lihat grafik &amp; riwayat barang ini</span>
-          </span>
-          <ChevronRight className="w-4 h-4 text-[#9B958C]" />
-        </button>
       )}
     </div>
   );
@@ -975,7 +940,6 @@ export function HarianV2(p: StockViewProps) {
   const [selectedKey, setSelectedKey] = useState<string>('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [overrideRec, setOverrideRec] = useState<Rec | null>(null);
-  const [showHistoryInDetail, setShowHistoryInDetail] = useState(false);
   const [pcFocusSplit, setPcFocusSplit] = useState(false);
   const [desktop, setDesktop] = useState(false);
   const detailPaneRef = useRef<HTMLDivElement | null>(null);
@@ -992,7 +956,6 @@ export function HarianV2(p: StockViewProps) {
   useEffect(() => {
     setLimit(60);
     setOverrideRec(null);
-    setShowHistoryInDetail(false);
     setSheetOpen(false);
     setPcFocusSplit(false);
   }, [p.activeDay, p.viewScope, p.activeMonth]);
@@ -1174,7 +1137,6 @@ export function HarianV2(p: StockViewProps) {
 
   const activeRec = overrideRec ?? selectedItem?.rec ?? null;
   const activeProductName = activeRec?.row[0] ?? selectedItem?.name ?? '';
-  const activeProdStat = activeProductName ? s.productMap[activeProductName] : undefined;
   const productHistoryRecs = useMemo(
     () =>
       (isDay
@@ -1190,7 +1152,6 @@ export function HarianV2(p: StockViewProps) {
   const handleSelectItem = (it: Item) => {
     setSelectedKey(it.key);
     setOverrideRec(null);
-    setShowHistoryInDetail(false);
     if (detailPaneRef.current) {
       detailPaneRef.current.scrollTop = 0;
     }
@@ -1227,28 +1188,6 @@ export function HarianV2(p: StockViewProps) {
         </div>
       );
     }
-    if (showHistoryInDetail && activeProdStat) {
-      return (
-        <div className="stokku-panel p-5 space-y-4">
-          <button
-            type="button"
-            onClick={() => setShowHistoryInDetail(false)}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:text-[#C93622] dark:hover:text-white transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Kembali ke rincian barang</span>
-          </button>
-          <ProductDetail
-            ps={activeProdStat}
-            recs={isDay ? allRecs.filter((r) => s.activeDates.includes(r.date) || r.date === p.activeDay) : recs}
-            onOpenRec={(r) => {
-              setOverrideRec(r);
-              setShowHistoryInDetail(false);
-            }}
-          />
-        </div>
-      );
-    }
     return (
       <HarianDetailCards
         rec={activeRec}
@@ -1256,11 +1195,9 @@ export function HarianV2(p: StockViewProps) {
         isOverride={Boolean(overrideRec)}
         activeMonth={p.activeMonth}
         productHistoryRecs={productHistoryRecs}
-        hasProdStat={Boolean(activeProdStat)}
         hideHistoryCard={hideHistoryCard}
         onClearOverride={() => setOverrideRec(null)}
         onSelectHistoryRec={(r) => setOverrideRec(r)}
-        onOpenHistoryChart={() => setShowHistoryInDetail(true)}
       />
     );
   };
@@ -1715,7 +1652,7 @@ export function HarianV2(p: StockViewProps) {
           )}
         </section>
 
-        {/* COL 2 (MIDDLE — LIGHTWEIGHT GPU-ONLY UPWARD GLIDE ON PC SEMUA TANGGAL) */}
+        {/* COL 2 (MIDDLE — LIGHTWEIGHT GPU-ONLY UPWARD GLIDE ON PC SEMUA TANGGAL, STAYS STATIC ON SCROLL) */}
         {isThreeColPc && activeRec && (
           <motion.div
             key="harian-catatan-mid"
@@ -1723,23 +1660,15 @@ export function HarianV2(p: StockViewProps) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
             style={{ willChange: 'transform, opacity' }}
-            className="flex-1 min-w-0 w-full lg:sticky lg:top-[84px]"
+            className="flex-1 min-w-0 w-full"
           >
             <HarianCatatanPerTanggalCard
               productName={activeProductName}
               activeMonth={p.activeMonth}
               productHistoryRecs={productHistoryRecs}
               selectedOverrideDate={overrideRec?.date ?? null}
-              hasProdStat={Boolean(activeProdStat)}
-              onClearOverride={() => {
-                setOverrideRec(null);
-                setShowHistoryInDetail(false);
-              }}
-              onSelectHistoryRec={(hr) => {
-                setOverrideRec(hr);
-                setShowHistoryInDetail(false);
-              }}
-              onOpenHistoryChart={() => setShowHistoryInDetail(true)}
+              onClearOverride={() => setOverrideRec(null)}
+              onSelectHistoryRec={(hr) => setOverrideRec(hr)}
               onCloseSplit={() => setPcFocusSplit(false)}
               isFloatingMiddle
             />
@@ -1763,7 +1692,6 @@ export function HarianV2(p: StockViewProps) {
         onClose={() => {
           setSheetOpen(false);
           setOverrideRec(null);
-          setShowHistoryInDetail(false);
         }}
         eyebrow={detailEyebrow}
         title={activeRec?.row[0]}
