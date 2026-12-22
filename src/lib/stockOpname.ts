@@ -1028,8 +1028,48 @@ export function formatDateRangeFullLabel(start: string, end: string): string {
   return `${formatDateFullId(normStart)} - ${formatDateFullId(normEnd)}`;
 }
 
+export function classifyStockState(
+  diffVal: number,
+  diffQty = 0
+): 'neg' | 'pos' | 'zero' {
+  if (diffVal < -0.5) return 'neg';
+  if (diffVal > 0.5) return 'pos';
+  if (diffQty < -1e-9) return 'neg';
+  if (diffQty > 1e-9) return 'pos';
+  return 'zero';
+}
+
+const NORMALIZED_CONVERSIONS: Map<string, ConversionRule> = (() => {
+  const map = new Map<string, ConversionRule>();
+  for (const [key, rule] of Object.entries(CONVERSIONS)) {
+    map.set(key.toLowerCase().trim(), rule);
+    map.set(normalizeItemLookupKey(key), rule);
+  }
+  return map;
+})();
+
+export function getConversionRule(productName: string): ConversionRule | null {
+  if (!productName) return null;
+  const direct = NORMALIZED_CONVERSIONS.get(productName.toLowerCase().trim());
+  if (direct) return direct;
+  return NORMALIZED_CONVERSIONS.get(normalizeItemLookupKey(productName)) ?? null;
+}
+
+function resolveConversionFactor(
+  rule: ConversionRule,
+  unitLower: string
+): number {
+  if (unitLower === 'dos' || unitLower === 'dus') {
+    return rule.dosMultiplier;
+  }
+  if (rule.otherUnits && unitLower in rule.otherUnits) {
+    return rule.otherUnits[unitLower];
+  }
+  return 1;
+}
+
 export function formatShortRupiahTag(amount: number): string {
-  const abs = Math.trunc(Math.abs(amount));
+  const abs = Math.round(Math.abs(amount));
   if (abs >= 1_000_000) return ' Jt';
   if (abs >= 1_000) return ' Rb';
   return '';
@@ -1037,7 +1077,7 @@ export function formatShortRupiahTag(amount: number): string {
 
 export function formatRupiah(amount: number, includeShort = true): string {
   if (!Number.isFinite(amount)) return 'Rp 0';
-  const abs = Math.trunc(Math.abs(amount));
+  const abs = Math.round(Math.abs(amount));
   const base = `Rp ${abs.toLocaleString('id-ID', {
     maximumFractionDigits: 0,
   })}`;
@@ -1177,7 +1217,7 @@ export function formatPackEquivalent(
     }
   }
 
-  const rule = CONVERSIONS[productName.toLowerCase()];
+  const rule = getConversionRule(productName);
   if (!rule) return '';
   if (unit.toLowerCase() !== rule.baseUnit.toLowerCase()) return '';
   if (rule.dosMultiplier <= 1) return '';
@@ -1336,7 +1376,7 @@ export function formatCompactContainerDiff(
     }
   }
 
-  const rule = CONVERSIONS[productName.toLowerCase()];
+  const rule = getConversionRule(productName);
   if (rule && rule.dosMultiplier > 1) {
     const packs = absQty / rule.dosMultiplier;
     const rounded = Math.round(packs * 100) / 100;
@@ -1490,24 +1530,19 @@ export function buildSelisihFormulaBreakdown(
   const category = row[8] || 'Lainnya';
   const productCode = row[13] || '';
 
+  const classifiedState = classifyStockState(diffVal, diffQty);
   const state: 'neg' | 'pos' | 'eq' =
-    diffQty < -1e-9 || diffVal < -0.5
-      ? 'neg'
-      : diffQty > 1e-9 || diffVal > 0.5
-      ? 'pos'
-      : 'eq';
+    classifiedState === 'zero' ? 'eq' : classifiedState;
 
   const spec = getItemPackagingSpec(productName);
   const specText = spec?.specText || 'Sesuai satuan dasar';
   const absQty = Math.abs(diffQty);
   const signPrefix = state === 'neg' ? '-' : state === 'pos' ? '+' : '';
 
-  const rule = CONVERSIONS[productName.toLowerCase()];
+  const rule = getConversionRule(productName);
   const origUnitLower = (originalUnit || '').toLowerCase().trim();
   const originalFactor = rule
-    ? origUnitLower === 'dos'
-      ? rule.dosMultiplier
-      : (rule.otherUnits?.[origUnitLower] ?? 1)
+    ? resolveConversionFactor(rule, origUnitLower)
     : 1;
 
   const conversionSteps: SelisihConversionStep[] = [];
@@ -1616,8 +1651,8 @@ export interface ConvertedStockRow {
 }
 
 export function convertRowWithMeta(row: StockRow): ConvertedStockRow {
-  const rule = CONVERSIONS[row[0].toLowerCase()];
-  const unitLower = row[1].toLowerCase().trim();
+  const rule = getConversionRule(row[0]);
+  const unitLower = String(row[1] ?? '').toLowerCase().trim();
   if (!rule) {
     return {
       row,
@@ -1627,12 +1662,10 @@ export function convertRowWithMeta(row: StockRow): ConvertedStockRow {
     };
   }
 
-  const factor =
-    unitLower === 'dos'
-      ? rule.dosMultiplier
-      : (rule.otherUnits?.[unitLower] ?? 1);
+  const factor = resolveConversionFactor(rule, unitLower);
+  const isDosOrDus = unitLower === 'dos' || unitLower === 'dus';
 
-  if (factor === 1 && unitLower !== 'dos') {
+  if (factor === 1 && !isDosOrDus) {
     return {
       row,
       wasConverted: false,
@@ -1642,6 +1675,8 @@ export function convertRowWithMeta(row: StockRow): ConvertedStockRow {
   }
 
   const scale = (val: number) => Math.round(val * factor * 1e4) / 1e4;
+  const convertedUnitValue =
+    factor > 0 && Number.isFinite(row[5]) ? row[5] / factor : row[5];
   return {
     row: [
       row[0],
@@ -1649,7 +1684,7 @@ export function convertRowWithMeta(row: StockRow): ConvertedStockRow {
       scale(row[2]),
       scale(row[3]),
       scale(row[4]),
-      row[5],
+      convertedUnitValue,
       row[6],
       row[7],
       row[8],
@@ -1675,13 +1710,30 @@ export function getConvertedRows(rows: StockRow[]): StockRow[] {
   return rows.map(convertRow);
 }
 
-function parseCellNumber(val: unknown): number {
+function parseCellNumber(val: unknown, isCurrency = false): number {
   if (typeof val === 'number' && Number.isFinite(val)) {
     return val;
   }
   if (typeof val === 'string') {
-    let cleaned = val.trim().replace(/\s+/g, '');
+    let cleaned = val.trim();
     if (!cleaned) return 0;
+
+    // Normalize Unicode minus/dashes
+    cleaned = cleaned.replace(/[\u2212\u2013\u2014]/g, '-');
+
+    // Handle accounting negative format: (150.000) or (150,000)
+    let isParenNeg = false;
+    if (/^\(.*\)$/.test(cleaned)) {
+      isParenNeg = true;
+      cleaned = cleaned.slice(1, -1).trim();
+    }
+
+    // Detect & strip currency symbols (Rp, IDR)
+    const hasCurrencyPrefix = /(?:^|[\s-])(?:rp\.?|idr)\b/i.test(cleaned);
+    cleaned = cleaned.replace(/(?:rp\.?|idr)/gi, '').replace(/\s+/g, '');
+
+    if (!cleaned || cleaned === '-') return 0;
+
     const hasComma = cleaned.includes(',');
     const hasDot = cleaned.includes('.');
     if (hasComma && hasDot) {
@@ -1693,25 +1745,78 @@ function parseCellNumber(val: unknown): number {
         cleaned = cleaned.replace(/,/g, '');
       }
     } else if (hasComma) {
-      // Single or decimal comma (e.g. -2,50) vs US thousands (1,000)
-      if (/^-?\d{1,3}(,\d{3})+$/.test(cleaned)) {
+      // Distinguish US thousands (1,000 / 1,250,000) from Indonesian decimals (0,250 / -2,50)
+      if (/^-?[1-9]\d{0,2}(,\d{3})+$/.test(cleaned)) {
         cleaned = cleaned.replace(/,/g, '');
       } else {
         cleaned = cleaned.replace(/,/g, '.');
       }
+    } else if (hasDot) {
+      const dotCount = (cleaned.match(/\./g) ?? []).length;
+      if (dotCount >= 2) {
+        // Multiple dots are always thousands separators (e.g. 1.250.000)
+        cleaned = cleaned.replace(/\./g, '');
+      } else if (
+        (isCurrency || hasCurrencyPrefix) &&
+        /^-?[1-9]\d{0,2}\.\d{3}$/.test(cleaned)
+      ) {
+        // Indonesian formatted Rupiah string without decimals (e.g. Rp 150.000 or -25.000)
+        cleaned = cleaned.replace(/\./g, '');
+      }
     }
+
     const parsed = Number(cleaned);
     if (Number.isFinite(parsed)) {
-      return parsed;
+      return isParenNeg && parsed > 0 ? -parsed : parsed;
     }
   }
   return 0;
 }
 
-function parseExcelDate(val: unknown): string | null {
-  if (typeof val === 'number') {
-    const parsed = XLSX.SSF.parse_date_code(val);
-    if (parsed) {
+const MONTH_NAME_TO_NUM: Record<string, number> = {
+  jan: 1,
+  januari: 1,
+  january: 1,
+  feb: 2,
+  februari: 2,
+  february: 2,
+  mar: 3,
+  maret: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  mei: 5,
+  may: 5,
+  jun: 6,
+  juni: 6,
+  june: 6,
+  jul: 7,
+  juli: 7,
+  july: 7,
+  agu: 8,
+  agt: 8,
+  aug: 8,
+  agustus: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  okt: 10,
+  oct: 10,
+  oktober: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  des: 12,
+  dec: 12,
+  desember: 12,
+  december: 12,
+};
+
+function parseExcelDate(val: unknown, isDate1904 = false): string | null {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    const parsed = XLSX.SSF.parse_date_code(val, { date1904: isDate1904 });
+    if (parsed && parsed.y >= 1990 && parsed.m >= 1 && parsed.m <= 12 && parsed.d >= 1 && parsed.d <= 31) {
       return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(
         parsed.d
       ).padStart(2, '0')}`;
@@ -1722,22 +1827,61 @@ function parseExcelDate(val: unknown): string | null {
       '0'
     )}-${String(val.getDate()).padStart(2, '0')}`;
   } else if (typeof val === 'string') {
-    const isoMatch = val.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
-    if (isoMatch) {
-      return `${isoMatch[1]}-${isoMatch[2].padStart(
-        2,
-        '0'
-      )}-${isoMatch[3].padStart(2, '0')}`;
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+
+    // Numeric Excel serial stored as string
+    if (/^\d{5}(\.\d+)?$/.test(trimmed)) {
+      const serial = Number(trimmed);
+      if (serial >= 20000 && serial <= 80000) {
+        return parseExcelDate(serial, isDate1904);
+      }
     }
-    const dmyMatch = val.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+
+    // YYYY-MM-DD or YYYY/MM/DD
+    const isoMatch = trimmed.match(/(\d{4})[/-](\d{1,2})[/-](\d{1,2})/);
+    if (isoMatch) {
+      const m = Number(isoMatch[2]);
+      const d = Number(isoMatch[3]);
+      if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+        return `${isoMatch[1]}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      }
+    }
+
+    // DD/MM/YYYY or DD-MM-YYYY (with auto-swap if MM/DD/YYYY where 2nd part > 12)
+    const dmyMatch = trimmed.match(/(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})/);
     if (dmyMatch) {
-      return `${dmyMatch[3]}-${dmyMatch[2].padStart(
-        2,
-        '0'
-      )}-${dmyMatch[1].padStart(2, '0')}`;
+      let part1 = Number(dmyMatch[1]);
+      let part2 = Number(dmyMatch[2]);
+      let year = Number(dmyMatch[3]);
+      if (year < 100) year += year >= 70 ? 1900 : 2000;
+      if (part2 > 12 && part1 <= 12) {
+        [part1, part2] = [part2, part1];
+      }
+      if (part2 >= 1 && part2 <= 12 && part1 >= 1 && part1 <= 31) {
+        return `${year}-${String(part2).padStart(2, '0')}-${String(part1).padStart(2, '0')}`;
+      }
+    }
+
+    // DD Mon YYYY / DD-Mon-YYYY (e.g., "05 Nov 2025", "5 Mei 2025")
+    const namedMonthMatch = trimmed.match(
+      /(\d{1,2})[\s/-]+([a-zA-Z]+)[\s,/-]+(\d{2,4})/
+    );
+    if (namedMonthMatch) {
+      const day = Number(namedMonthMatch[1]);
+      const monthNum = MONTH_NAME_TO_NUM[namedMonthMatch[2].toLowerCase()];
+      let year = Number(namedMonthMatch[3]);
+      if (year < 100) year += year >= 70 ? 1900 : 2000;
+      if (monthNum && day >= 1 && day <= 31) {
+        return `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      }
     }
   }
   return null;
+}
+
+function isBlankCell(val: unknown): boolean {
+  return val === null || val === undefined || (typeof val === 'string' && val.trim() === '');
 }
 
 export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
@@ -1745,9 +1889,16 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
   if (!wb.SheetNames.length) {
     throw new Error('Tidak ada sheet di file Excel.');
   }
+  const isDate1904 = Boolean(wb.Workbook?.WBProps?.date1904);
 
   const out: StockDataset = {};
   let foundHeaderInAnySheet = false;
+
+  const normalizeHeaderCell = (cell: unknown) =>
+    String(cell ?? '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .toLowerCase();
 
   for (const sheetName of wb.SheetNames) {
     const ws = wb.Sheets[sheetName];
@@ -1762,38 +1913,39 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
     const headerIdx = rows.findIndex(
       (r) =>
         Array.isArray(r) &&
-        r.some(
-          (cell) =>
-            String(cell ?? '').trim().toLowerCase() === 'stock opname date'
-        )
+        r.some((cell) => normalizeHeaderCell(cell) === 'stock opname date')
     );
 
     if (headerIdx < 0) continue;
     foundHeaderInAnySheet = true;
 
-    const headers = rows[headerIdx].map((c) =>
-      String(c ?? '').trim().toLowerCase()
-    );
-    const idx = (name: string) => headers.indexOf(name);
+    const headers = rows[headerIdx].map(normalizeHeaderCell);
+    const idx = (...names: string[]) => {
+      for (const name of names) {
+        const found = headers.indexOf(name);
+        if (found >= 0) return found;
+      }
+      return -1;
+    };
 
     const cols = {
-      opnameNumber: idx('stock opname number'),
-      date: idx('stock opname date'),
-      branch: idx('branch'),
-      location: idx('location'),
-      purpose: idx('purpose'),
-      product: idx('product'),
-      productCode: idx('product code'),
-      category: idx('category'),
-      subcategory: idx('subcategory'),
-      unit: idx('unit'),
-      system: idx('period system stock'),
-      opname: idx('opname stock'),
-      diffQty: idx('difference qty'),
-      valUnit: idx('value per unit'),
-      diffVal: idx('difference value'),
+      opnameNumber: idx('stock opname number', 'opname number', 'no. stock opname'),
+      date: idx('stock opname date', 'opname date'),
+      branch: idx('branch', 'cabang'),
+      location: idx('location', 'lokasi'),
+      purpose: idx('purpose', 'keperluan'),
+      product: idx('product', 'product name', 'nama barang'),
+      productCode: idx('product code', 'sku', 'kode produk'),
+      category: idx('category', 'kategori'),
+      subcategory: idx('subcategory', 'sub category', 'subkategori'),
+      unit: idx('unit', 'satuan'),
+      system: idx('period system stock', 'system stock', 'stok sistem'),
+      opname: idx('opname stock', 'physical stock', 'actual stock', 'stok fisik', 'stok opname'),
+      diffQty: idx('difference qty', 'diff qty', 'difference quantity', 'selisih qty'),
+      valUnit: idx('value per unit', 'unit value', 'unit price', 'harga satuan'),
+      diffVal: idx('difference value', 'diff value', 'total difference value', 'selisih nilai'),
       status: idx('status'),
-      info: idx('additional information'),
+      info: idx('additional information', 'notes', 'keterangan'),
     };
 
     if (cols.product < 0 || cols.diffVal < 0 || cols.diffQty < 0) {
@@ -1804,23 +1956,37 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
 
     for (const row of rows.slice(headerIdx + 1)) {
       if (!Array.isArray(row)) continue;
-      const dateKey = parseExcelDate(row[cols.date]);
+      const dateKey = parseExcelDate(row[cols.date], isDate1904);
       const productRaw = row[cols.product];
       if (!dateKey || !productRaw) continue;
 
-      const product = String(productRaw).trim();
-      if (!product) continue;
+      const product = String(productRaw)
+        .replace(/\bwizzmie\b/gi, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+      if (!product || /^(grand\s*)?total\b|^subtotal\b/i.test(product)) continue;
 
       const unit = cols.unit >= 0 ? String(row[cols.unit] ?? '').trim() : '';
-      const sysStock = cols.system >= 0 ? parseCellNumber(row[cols.system]) : 0;
-      const opStock = cols.opname >= 0 ? parseCellNumber(row[cols.opname]) : 0;
-      const diffQty = parseCellNumber(row[cols.diffQty]);
-      const valUnit = cols.valUnit >= 0 ? parseCellNumber(row[cols.valUnit]) : 0;
-      const diffVal = parseCellNumber(row[cols.diffVal]);
+      const sysStock = cols.system >= 0 ? parseCellNumber(row[cols.system], false) : 0;
+      const opStock = cols.opname >= 0 ? parseCellNumber(row[cols.opname], false) : 0;
+      const rawDiffQtyCell = row[cols.diffQty];
+      const diffQty =
+        isBlankCell(rawDiffQtyCell) && cols.system >= 0 && cols.opname >= 0
+          ? Math.round((opStock - sysStock) * 1e6) / 1e6
+          : parseCellNumber(rawDiffQtyCell, false);
+      const valUnit = cols.valUnit >= 0 ? parseCellNumber(row[cols.valUnit], true) : 0;
+      const rawDiffValCell = row[cols.diffVal];
+      const diffVal =
+        isBlankCell(rawDiffValCell) && valUnit !== 0
+          ? diffQty * valUnit
+          : parseCellNumber(rawDiffValCell, true);
       const info = cols.info >= 0 ? String(row[cols.info] ?? '').trim() : '';
       const category =
         cols.category >= 0 ? String(row[cols.category] ?? '').trim() : '';
-      const branch = cols.branch >= 0 ? String(row[cols.branch] ?? '').trim() : '';
+      const branch =
+        cols.branch >= 0
+          ? sanitizeBranchLabel(String(row[cols.branch] ?? '').trim())
+          : '';
       const opnameNumber =
         cols.opnameNumber >= 0
           ? String(row[cols.opnameNumber] ?? '').trim()
@@ -1959,7 +2125,7 @@ export function computeSummary(
       if (!locationName && r[11]) locationName = sanitizeBranchLabel(r[11]);
       if (r[6] < 0) negVal += r[6];
       else if (r[6] > 0) posVal += r[6];
-      if (Math.abs(r[4]) > 1e-9 || Math.abs(r[6]) > 0.5) diffCount++;
+      if (classifyStockState(r[6], r[4]) !== 'zero') diffCount++;
     }
     cumNeg += negVal;
     const totalCount = dayRows.length;
@@ -1975,6 +2141,7 @@ export function computeSummary(
   });
 
   const productMap: Record<string, ProductStat> = {};
+  const productUnitLabels: Record<string, Record<string, string>> = {};
   const categoryMap: Record<string, CategoryStat> = {};
   const purposeSet = new Set<string>();
   let totalNeg = 0;
@@ -1984,7 +2151,8 @@ export function computeSummary(
   let hasExtendedColumns = false;
 
   for (const date of activeDates) {
-    const converted = getConvertedRows(data[date]);
+    const converted = getConvertedRows(data[date] ?? []);
+    const dayAnySeen = new Set<string>();
     const dayNegSeen = new Set<string>();
     const dayPosSeen = new Set<string>();
     const dayPasSeen = new Set<string>();
@@ -2023,6 +2191,7 @@ export function computeSummary(
           posQtyByUnit: {},
           qtyByUnit: {},
         };
+        productUnitLabels[name] = {};
       }
       const stat = productMap[name];
       if (!stat.category || stat.category === 'Lainnya') {
@@ -2035,22 +2204,33 @@ export function computeSummary(
       if (purpose && !stat.purposes.includes(purpose)) {
         stat.purposes.push(purpose);
       }
-      stat.totalDays++;
+      if (!dayAnySeen.has(name)) {
+        stat.totalDays++;
+        dayAnySeen.add(name);
+      }
 
-      const unit = r[1] || 'Unit';
-      const isNeg = r[6] < 0 || r[4] < -1e-9;
-      const isPos = !isNeg && (r[6] > 0 || r[4] > 1e-9);
-      const isDiff = isNeg || isPos;
+      const rawUnitStr = (r[1] || 'Unit').trim() || 'Unit';
+      const unitKeyLower = rawUnitStr.toLowerCase();
+      if (!productUnitLabels[name][unitKeyLower]) {
+        productUnitLabels[name][unitKeyLower] = rawUnitStr;
+      }
+      const unit = productUnitLabels[name][unitKeyLower];
+
+      const rowState = classifyStockState(r[6], r[4]);
+      const isNeg = rowState === 'neg';
+      const isPos = rowState === 'pos';
+      const isDiff = rowState !== 'zero';
+
+      if (r[6] < 0) stat.negVal += r[6];
+      else if (r[6] > 0) stat.posVal += r[6];
 
       if (isNeg) {
-        stat.negVal += r[6];
         stat.negQtyByUnit[unit] = (stat.negQtyByUnit[unit] ?? 0) + r[4];
         if (!dayNegSeen.has(name)) {
           stat.negDays++;
           dayNegSeen.add(name);
         }
       } else if (isPos) {
-        stat.posVal += r[6];
         stat.posQtyByUnit[unit] = (stat.posQtyByUnit[unit] ?? 0) + r[4];
         if (!dayPosSeen.has(name)) {
           stat.posDays++;
@@ -2105,15 +2285,20 @@ export function computeSummary(
   const netTotal = totalNeg + totalPos;
 
   const products = Object.values(productMap);
-  const isProdNeg = (p: ProductStat) =>
-    p.netVal < -0.5 || Object.values(p.qtyByUnit).some((q) => q < -1e-9);
-  const isProdPos = (p: ProductStat) =>
-    !isProdNeg(p) &&
-    (p.netVal > 0.5 || Object.values(p.qtyByUnit).some((q) => q > 1e-9));
+  const getProductState = (p: ProductStat): 'neg' | 'pos' | 'zero' => {
+    if (p.netVal < -0.5) return 'neg';
+    if (p.netVal > 0.5) return 'pos';
+    const qtyVals = Object.values(p.qtyByUnit);
+    if (qtyVals.some((q) => q < -1e-9)) return 'neg';
+    if (qtyVals.some((q) => q > 1e-9)) return 'pos';
+    return 'zero';
+  };
+  const isProdNeg = (p: ProductStat) => getProductState(p) === 'neg';
+  const isProdPos = (p: ProductStat) => getProductState(p) === 'pos';
   const negProductCount = products.filter(isProdNeg).length;
   const posProductCount = products.filter(isProdPos).length;
   const pasProductCount = products.filter(
-    (p) => !isProdNeg(p) && !isProdPos(p)
+    (p) => getProductState(p) === 'zero'
   ).length;
   const topDeficits = products
     .filter(isProdNeg)

@@ -5,23 +5,44 @@ import {
   HelpCircle, Info, MapPin, PackageSearch, PanelLeftOpen, Search, SlidersHorizontal, X,
 } from 'lucide-react';
 import {
-  buildSelisihFormulaBreakdown, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
+  buildSelisihFormulaBreakdown, classifyStockState, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
   formatDateRangeFullLabel, formatMonthId, formatQty, formatQtyMap, formatRupiah, formatSignedQty,
   type ConvertedStockRow, type ProductStat, type StockDataset, type StockRow, type SummaryResult, type ViewScope,
 } from '../../lib/stockOpname';
 import { Sheet } from './Sheet';
 
 /* ---------- helpers ---------- */
-const sign = (v: number) => (v < -1e-9 ? '−' : v > 1e-9 ? '+' : '');
+const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
 const rp = (v: number) => `${sign(v)}${formatCompactRupiah(Math.abs(v))}`;
-const rpFull = (v: number) => `${sign(v)}${formatRupiah(Math.abs(v))}`;
-const tone = (v: number, q = 0) => (v < -1e-9 || q < -1e-9 ? 'neg' : v > 1e-9 || q > 1e-9 ? 'pos' : 'zero');
+const rpFull = (v: number) => `${sign(v)}${formatRupiah(Math.abs(v), false)}`;
+const tone = (v: number, q = 0) => classifyStockState(v, q);
 const dayNum = (d: string) => Number(d.slice(8));
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const dow = (d: string) => DOW[new Date(`${d}T00:00:00`).getDay()] ?? '';
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
-interface Rec { date: string; raw: StockRow; meta: ConvertedStockRow; row: StockRow }
+interface UnitAggregate {
+  unit: string;
+  sys: number;
+  fis: number;
+  diffQty: number;
+}
+
+interface MultiDayRecMeta {
+  daysCount: number;
+  rowsCount: number;
+  unitBreakdown: UnitAggregate[];
+  rawUnitDiffs: { unit: string; diffQty: number }[];
+  hasMixedUnits: boolean;
+}
+
+interface Rec {
+  date: string;
+  raw: StockRow;
+  meta: ConvertedStockRow;
+  row: StockRow;
+  multiDay?: MultiDayRecMeta;
+}
 
 function useCountUp(value: number, ms = 700) {
   const [v, setV] = useState(value);
@@ -476,26 +497,33 @@ function ItemToolbar({ q, setQ, sort, setSort, placeholder }: { q: string; setQ:
 /* =================== HARIAN =================== */
 const HARIAN_ALLOWED_RAW_NAMES = [
   'Air Mineral Botol',
+  'Air Mineral',
   'Beras',
   'DBL - Ayam Potong Dadu',
   'DBL - Ayam WFC 1.1',
+  'DBL - Ayam WFC',
   'DBL - Cabai Rawit',
+  'DBL - Cabe Rawit',
   'DBL - Sayap',
   'Fresh Milk',
   'Gelato',
   'Kecap Manis',
   'Minyak Goreng',
   'SKM Carnation @2Kg',
+  'SKM Carnation 2Kg',
+  'SKM Carnation',
   'Tong Tji Super Jasmine Tea',
   'Tong Tji Jasmine Tea',
   'Telur Ayam',
   'Tepung WizzChick (Tepung Krispi)',
+  'Tepung WizzChick',
   'WIP - Adonan Pangsit',
   'WIP - Ayam Tabur',
   'WIP - Bola Keju',
   'WIP - Bumbu Mie',
   'WIP - Ceker',
   'WIP - Ebi Furai (New)',
+  'WIP - Ebi Furai',
   'WIP - Kulit Pangsit',
   'WIP - Kulit Udang Rambutan',
   'WIP - Lumpia Ayam',
@@ -507,12 +535,17 @@ const HARIAN_ALLOWED_RAW_NAMES = [
   'WIP - Udang Keju',
   'WIP - Udang Rambutan',
   'Bungkus Dimsum / Sushi',
+  'Bungkus Dimsum',
   'Bungkus Mie / Rice Bowl',
+  'Bungkus Mie',
 ];
 
 function normalizeHarianItemKey(name: string): string {
   return String(name ?? '')
     .toLowerCase()
+    .replace(/\bwizzmie\b/gi, '')
+    .replace(/\s*[-–—]\s*/g, ' - ')
+    .replace(/(\d),(\d)/g, '$1.$2')
     .replace(/\s*\(\s*/g, ' (')
     .replace(/\s*\)\s*/g, ') ')
     .replace(/\s*@\s*/g, ' @')
@@ -535,6 +568,193 @@ function isAllowedInHarian(productName: string): boolean {
   const lower = productName.toLowerCase().trim();
   if (HARIAN_ALLOWED_SET.has(lower)) return true;
   return HARIAN_ALLOWED_SET.has(normalizeHarianItemKey(productName));
+}
+
+function buildAggregatedProductItems(
+  recs: Rec[],
+  productMap: Record<string, ProductStat>,
+  activePeriodText: string,
+  filterFn?: (ps: ProductStat) => boolean
+): Item[] {
+  const aggMap = new Map<
+    string,
+    {
+      units: Map<string, UnitAggregate>;
+      rawUnits: Map<string, { unit: string; diffQty: number }>;
+      dateSet: Set<string>;
+      rowsCount: number;
+      latestRec: Rec | null;
+    }
+  >();
+
+  for (const r of recs) {
+    const name = r.row[0];
+    let cur = aggMap.get(name);
+    if (!cur) {
+      cur = {
+        units: new Map(),
+        rawUnits: new Map(),
+        dateSet: new Set(),
+        rowsCount: 0,
+        latestRec: null,
+      };
+      aggMap.set(name, cur);
+    }
+
+    const convUnitRaw = (r.row[1] || 'Unit').trim() || 'Unit';
+    const convUnitKey = convUnitRaw.toLowerCase();
+    const uEntry = cur.units.get(convUnitKey) ?? {
+      unit: convUnitRaw,
+      sys: 0,
+      fis: 0,
+      diffQty: 0,
+    };
+    uEntry.sys += r.row[2];
+    uEntry.fis += r.row[3];
+    uEntry.diffQty += r.row[4];
+    cur.units.set(convUnitKey, uEntry);
+
+    const rawUnitLabel = (r.raw[1] || convUnitRaw).trim() || convUnitRaw;
+    const rawUnitKey = rawUnitLabel.toLowerCase();
+    const rawEntry = cur.rawUnits.get(rawUnitKey) ?? {
+      unit: rawUnitLabel,
+      diffQty: 0,
+    };
+    rawEntry.diffQty += Number(r.raw[4]) || 0;
+    cur.rawUnits.set(rawUnitKey, rawEntry);
+
+    cur.dateSet.add(r.date);
+    cur.rowsCount += 1;
+    cur.latestRec = r;
+  }
+
+  const productList = Object.values(productMap);
+  const filteredProducts = filterFn ? productList.filter(filterFn) : productList;
+
+  return filteredProducts.map((ps) => {
+    const agg = aggMap.get(ps.name);
+    const unitBreakdown = agg ? Array.from(agg.units.values()) : [];
+    const rawUnitDiffs = agg ? Array.from(agg.rawUnits.values()) : [];
+    const hasMixedUnits = unitBreakdown.length > 1;
+    const primaryUnit =
+      unitBreakdown[0]?.unit ?? Object.keys(ps.qtyByUnit)[0] ?? '';
+    const singleAgg = !hasMixedUnits ? unitBreakdown[0] ?? null : null;
+    const latest = agg?.latestRec ?? null;
+
+    const diffQty = singleAgg
+      ? singleAgg.diffQty
+      : hasMixedUnits
+      ? unitBreakdown.some((u) => u.diffQty < -1e-9) &&
+        !unitBreakdown.some((u) => u.diffQty > 1e-9)
+        ? -1
+        : unitBreakdown.some((u) => u.diffQty > 1e-9) &&
+          !unitBreakdown.some((u) => u.diffQty < -1e-9)
+        ? 1
+        : 0
+      : (ps.qtyByUnit[primaryUnit] ?? 0);
+
+    const qtyText = hasMixedUnits
+      ? unitBreakdown
+          .filter((u) => Math.abs(u.diffQty) > 1e-9)
+          .map((u) => `${formatSignedQty(u.diffQty)} ${u.unit}`)
+          .join(', ') || '0'
+      : `${formatSignedQty(diffQty)} ${primaryUnit}`.trim();
+
+    const packText = hasMixedUnits
+      ? ''
+      : formatCompactContainerDiff(diffQty, primaryUnit, ps.name);
+
+    let synthRec: Rec | undefined;
+    if (latest && agg) {
+      const unitPrice =
+        ps.lastUnitPrice || latest.row[5] || Number(latest.raw[5]) || 0;
+      const singleRaw = rawUnitDiffs.length === 1 ? rawUnitDiffs[0] : null;
+      const singleUnitWasConverted =
+        !hasMixedUnits &&
+        Boolean(singleRaw) &&
+        Boolean(singleAgg) &&
+        singleRaw!.unit.toLowerCase() !== singleAgg!.unit.toLowerCase();
+
+      const rawTuple: StockRow = [
+        ps.name,
+        singleRaw ? singleRaw.unit : rawUnitDiffs.map((u) => u.unit).join(' / ') || primaryUnit,
+        singleAgg ? singleAgg.sys : 0,
+        singleAgg ? singleAgg.fis : 0,
+        singleRaw ? singleRaw.diffQty : 0,
+        Number(latest.raw[5]) || unitPrice,
+        ps.netVal,
+        latest.raw[7] ||
+          `Akumulasi ${agg.dateSet.size} hari opname pada ${activePeriodText}`,
+        ps.category || latest.raw[8] || '',
+        latest.raw[9] || '',
+        latest.raw[10]
+          ? `${latest.raw[10]} (${agg.dateSet.size} Hari)`
+          : `${agg.dateSet.size} Hari Opname`,
+        ps.location || latest.raw[11] || '',
+        ps.purposes.join(', ') || latest.raw[12] || '',
+        ps.code || latest.raw[13] || '',
+        ps.subcategory || latest.raw[14] || '',
+        latest.raw[15] || '',
+      ];
+      const convertedTuple: StockRow = [
+        ps.name,
+        primaryUnit,
+        singleAgg ? singleAgg.sys : 0,
+        singleAgg ? singleAgg.fis : 0,
+        singleAgg ? singleAgg.diffQty : diffQty,
+        unitPrice,
+        ps.netVal,
+        rawTuple[7],
+        rawTuple[8],
+        rawTuple[9],
+        rawTuple[10],
+        rawTuple[11],
+        rawTuple[12],
+        rawTuple[13],
+        rawTuple[14],
+        rawTuple[15],
+      ];
+      const meta: ConvertedStockRow = {
+        ...latest.meta,
+        row: convertedTuple,
+        originalUnit: singleRaw ? singleRaw.unit : primaryUnit,
+        originalDiffQty: singleRaw ? singleRaw.diffQty : diffQty,
+        wasConverted: singleUnitWasConverted,
+      };
+      synthRec = {
+        date: latest.date,
+        raw: rawTuple,
+        meta,
+        row: convertedTuple,
+        multiDay: {
+          daysCount: agg.dateSet.size,
+          rowsCount: agg.rowsCount,
+          unitBreakdown,
+          rawUnitDiffs,
+          hasMixedUnits,
+        },
+      };
+    }
+
+    return {
+      key: ps.name,
+      name: ps.name,
+      code: ps.code,
+      cat: ps.category,
+      sub: ps.subcategory,
+      unit: primaryUnit,
+      purposes: ps.purposes,
+      sys: singleAgg ? singleAgg.sys : null,
+      fis: singleAgg ? singleAgg.fis : null,
+      qty: diffQty,
+      qtyText,
+      packText,
+      val: ps.netVal,
+      info: '',
+      so: latest?.raw[10] ?? '',
+      rec: synthRec,
+    };
+  });
 }
 
 const SHORT_MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -562,7 +782,7 @@ function HarianCatatanPerTanggalCard({
   activeMonth,
   periodText,
   productHistoryRecs,
-  selectedOverrideDate,
+  selectedOverrideRec,
   onClearOverride,
   onSelectHistoryRec,
   onCloseSplit,
@@ -572,13 +792,21 @@ function HarianCatatanPerTanggalCard({
   activeMonth: string;
   periodText?: string;
   productHistoryRecs: Rec[];
-  selectedOverrideDate: string | null;
+  selectedOverrideRec: Rec | null;
   onClearOverride: () => void;
   onSelectHistoryRec: (r: Rec) => void;
   onCloseSplit?: () => void;
   isFloatingMiddle?: boolean;
 }) {
   const accumLabel = periodText || formatMonthId(activeMonth);
+  const dateCounts = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const hr of productHistoryRecs) {
+      map.set(hr.date, (map.get(hr.date) ?? 0) + 1);
+    }
+    return map;
+  }, [productHistoryRecs]);
+  const uniqueDaysCount = dateCounts.size;
   return (
     <section className="stokku-panel p-5">
       <div className="flex items-start justify-between gap-2">
@@ -588,7 +816,7 @@ function HarianCatatanPerTanggalCard({
               Catatan per tanggal
             </h3>
             <span className="text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890] shrink-0">
-              {productHistoryRecs.length} hari
+              {uniqueDaysCount} hari{productHistoryRecs.length > uniqueDaysCount ? ` · ${productHistoryRecs.length} baris` : ''}
             </span>
           </div>
           {isFloatingMiddle && productName && (
@@ -616,14 +844,14 @@ function HarianCatatanPerTanggalCard({
           type="button"
           onClick={onClearOverride}
           className={`mt-3 w-full px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 text-[12px] font-bold transition-colors cursor-pointer ${
-            selectedOverrideDate === null
+            selectedOverrideRec === null
               ? 'bg-[#FFF5F2] border-[#F4CFC6] text-[#B4301E] dark:bg-[#2E1816] dark:border-[#4A2521] dark:text-[#FCA5A5]'
               : 'bg-[#FAF8F4] border-[#EAE4DB] text-[#5C564E] hover:text-[#211F1C] dark:bg-[#221E1B] dark:border-[#322D28] dark:text-[#C5BFB6] dark:hover:text-white'
           }`}
         >
           <span className="truncate">Akumulasi {accumLabel}</span>
           <span className="text-[10.5px] font-semibold opacity-80 shrink-0">
-            {selectedOverrideDate === null ? 'Sedang dilihat' : 'Lihat total'}
+            {selectedOverrideRec === null ? 'Sedang dilihat' : 'Lihat total'}
           </span>
         </button>
       )}
@@ -632,7 +860,8 @@ function HarianCatatanPerTanggalCard({
         {productHistoryRecs.slice().reverse().map((hr, idx) => {
           const hrTone = tone(hr.row[6], hr.row[4]);
           const hrPack = formatCompactContainerDiff(hr.row[4], hr.row[1], hr.row[0]);
-          const isDateActive = selectedOverrideDate === hr.date;
+          const isDateActive = selectedOverrideRec === hr;
+          const hasMultiOnDate = (dateCounts.get(hr.date) ?? 0) > 1;
           const hrValCls =
             hrTone === 'neg'
               ? 'text-[#B4301E] dark:text-[#F87171]'
@@ -662,6 +891,11 @@ function HarianCatatanPerTanggalCard({
                   <span className="ml-1.5 text-[11px] font-medium text-[#7A746B] dark:text-[#9E9890]">
                     ({dow(hr.date)})
                   </span>
+                  {hasMultiOnDate && hr.raw[10] && (
+                    <span className="ml-1.5 text-[10px] font-mono font-semibold text-[#7A746B] dark:text-[#9E9890]">
+                      · {hr.raw[10]}
+                    </span>
+                  )}
                 </div>
                 <div className="text-[11px] font-mono tabular-nums text-[#7A746B] dark:text-[#9E9890] truncate">
                   Sistem {formatQty(hr.row[2])} → Fisik {formatQty(hr.row[3])} {hr.row[1]}
@@ -712,15 +946,28 @@ function HarianDetailCards({
   const [showFormulaSteps, setShowFormulaSteps] = useState(false);
   const r = rec.row;
   const raw = rec.raw;
+  const multi = !isDay && !isOverride ? rec.multiDay : undefined;
+  const hasMixedUnits = Boolean(multi?.hasMixedUnits);
   const f = useMemo(() => buildSelisihFormulaBreakdown(rec.meta), [rec.meta]);
-  const pack = formatCompactContainerDiff(r[4], r[1], r[0]);
+  const pack = hasMixedUnits ? '' : formatCompactContainerDiff(r[4], r[1], r[0]);
   const recTone = tone(r[6], r[4]);
   const initials = getItemInitials(r[0]);
-  const statusText = raw[15] || 'Authorized';
+  const statusText = (raw[15] || '').trim();
   const accumLabel = periodText || formatMonthId(activeMonth);
   const dateSub = isOverride || isDay ? formatDateId(rec.date) : `Akumulasi ${accumLabel}`;
   const skuSub = raw[13] ? `${raw[13]} · ${dateSub}` : dateSub;
   const displayVal = recTone === 'neg' && Math.abs(r[6]) <= 0.5 ? '−Rp 0' : rpFull(r[6]);
+  const diffHeadlineText = hasMixedUnits && multi
+    ? multi.unitBreakdown
+        .filter((u) => Math.abs(u.diffQty) > 1e-9)
+        .map((u) => `${formatSignedQty(u.diffQty)} ${u.unit}`)
+        .join(', ') || '0'
+    : `${formatSignedQty(r[4])} ${r[1]}${pack ? ` · ${pack}` : ''}`;
+  const rawExcelUnitText = multi
+    ? multi.rawUnitDiffs
+        .map((u) => `${u.unit} (${formatSignedQty(u.diffQty)})`)
+        .join(', ') || '—'
+    : `${raw[1] || r[1]} (${formatSignedQty(raw[4])})`;
 
   const avatarToneCls =
     recTone === 'neg'
@@ -779,9 +1026,11 @@ function HarianDetailCards({
               </p>
             </div>
           </div>
-          <span className="px-2.5 py-1 rounded-lg bg-[#E6F6EC] dark:bg-[#163324] text-[#1F7A4C] dark:text-[#4ADE80] text-[11px] font-bold shrink-0">
-            {statusText}
-          </span>
+          {statusText && (
+            <span className="px-2.5 py-1 rounded-lg bg-[#E6F6EC] dark:bg-[#163324] text-[#1F7A4C] dark:text-[#4ADE80] text-[11px] font-bold shrink-0">
+              {statusText}
+            </span>
+          )}
         </div>
 
         <div className={`mt-4 rounded-xl border p-4 ${heroBoxCls}`}>
@@ -792,40 +1041,94 @@ function HarianDetailCards({
             {displayVal}
           </div>
           <p className={`mt-1.5 text-[12px] font-medium leading-relaxed ${subToneCls}`}>
-            {formatSignedQty(r[4])} {r[1]}
-            {pack ? ` · ${pack}` : ''} dari catatan sistem
+            {diffHeadlineText} dari catatan sistem
           </p>
         </div>
       </section>
 
       {/* CARD 2: STOK BREAKDOWN + KONVERSI KEMASAN */}
       <section className="stokku-panel p-5">
-        <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
-          Stok
-        </h3>
-
-        <div className="mt-3.5 space-y-2.5 text-[13.5px]">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">Sistem</span>
-            <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-              {formatQty(r[2])} {r[1]}
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display font-extrabold text-[14.5px] text-[#211F1C] dark:text-[#F8F5EF]">
+            Stok
+          </h3>
+          {multi && (
+            <span className="text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+              Total {multi.daysCount} hari
             </span>
-          </div>
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">Fisik</span>
-            <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-              {formatQty(r[3])} {r[1]}
-            </span>
-          </div>
-          <div className="pt-2.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-3">
-            <span className="font-bold text-[#211F1C] dark:text-[#F8F5EF]">Selisih</span>
-            <span className={`font-mono tabular-nums font-extrabold ${valToneCls}`}>
-              {formatSignedQty(r[4])} {r[1]}
-            </span>
-          </div>
+          )}
         </div>
 
-        {(f.specText || f.conversionSteps.length > 0 || f.wasConvertedFromFile) && (
+        {hasMixedUnits && multi ? (
+          <div className="mt-3.5 space-y-3">
+            {multi.unitBreakdown.map((u) => {
+              const uTone = tone(0, u.diffQty);
+              const uCls =
+                uTone === 'neg'
+                  ? 'text-[#B4301E] dark:text-[#F87171]'
+                  : uTone === 'pos'
+                  ? 'text-[#28794F] dark:text-[#4ADE80]'
+                  : 'text-[#211F1C] dark:text-[#F8F5EF]';
+              return (
+                <div
+                  key={u.unit}
+                  className="rounded-xl border border-[#EAE4DB] dark:border-[#2C2723] bg-[#FAF8F4] dark:bg-[#211D1A] p-3 space-y-1.5 text-[12.5px]"
+                >
+                  <div className="text-[11px] font-extrabold text-[#7A746B] dark:text-[#A8A29E]">
+                    Satuan {u.unit}
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">Total sistem</span>
+                    <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                      {formatQty(u.sys)} {u.unit}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">Total fisik</span>
+                    <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                      {formatQty(u.fis)} {u.unit}
+                    </span>
+                  </div>
+                  <div className="pt-1.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-3">
+                    <span className="font-bold text-[#211F1C] dark:text-[#F8F5EF]">Selisih</span>
+                    <span className={`font-mono tabular-nums font-extrabold ${uCls}`}>
+                      {formatSignedQty(u.diffQty)} {u.unit}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="mt-3.5 space-y-2.5 text-[13.5px]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">
+                {multi ? `Total sistem (${multi.daysCount} hr)` : 'Sistem'}
+              </span>
+              <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                {formatQty(r[2])} {r[1]}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[#7A746B] dark:text-[#A8A29E] font-medium">
+                {multi ? `Total fisik (${multi.daysCount} hr)` : 'Fisik'}
+              </span>
+              <span className="font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                {formatQty(r[3])} {r[1]}
+              </span>
+            </div>
+            <div className="pt-2.5 border-t border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-3">
+              <span className="font-bold text-[#211F1C] dark:text-[#F8F5EF]">
+                {multi ? 'Akumulasi selisih' : 'Selisih'}
+              </span>
+              <span className={`font-mono tabular-nums font-extrabold ${valToneCls}`}>
+                {formatSignedQty(r[4])} {r[1]}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {!hasMixedUnits && (f.specText || f.conversionSteps.length > 0 || f.wasConvertedFromFile) && (
           <div className="mt-4 rounded-xl bg-[#F5F2EB] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28] px-3.5 py-2.5">
             <div className="flex items-center justify-between gap-2 text-[12px] text-[#5C564E] dark:text-[#D0C9C0]">
               <span className="inline-flex items-center gap-2 min-w-0">
@@ -878,9 +1181,15 @@ function HarianDetailCards({
             { label: 'Grup produk', value: raw[14] || raw[12] || '—' },
             { label: 'Kategori', value: raw[8] || '—' },
             { label: 'Keperluan', value: raw[12] || '—' },
-            { label: 'Harga satuan', value: `${formatRupiah(r[5], false)} / ${r[1]}`, num: true },
+            {
+              label: 'Harga satuan',
+              value: hasMixedUnits
+                ? 'Bervariasi per satuan'
+                : `${formatRupiah(r[5], false)} / ${r[1]}`,
+              num: !hasMixedUnits,
+            },
             { label: 'No. Stock Opname', value: raw[10] || '—', num: true },
-            { label: 'Satuan Excel', value: `${raw[1] || r[1]} (${formatSignedQty(raw[4])})`, num: true },
+            { label: 'Satuan Excel', value: rawExcelUnitText, num: true },
             { label: 'Cabang / Lokasi', value: [raw[9], raw[11]].filter(Boolean).join(' · ') || '—' },
           ].map((row) => (
             <div key={row.label} className="py-2.5 flex items-baseline justify-between gap-3">
@@ -913,7 +1222,7 @@ function HarianDetailCards({
           activeMonth={activeMonth}
           periodText={accumLabel}
           productHistoryRecs={productHistoryRecs}
-          selectedOverrideDate={null}
+          selectedOverrideRec={null}
           onClearOverride={onClearOverride}
           onSelectHistoryRec={onSelectHistoryRec}
         />
@@ -924,20 +1233,28 @@ function HarianDetailCards({
 
 export function HarianV2(p: StockViewProps) {
   const isDay = p.viewScope === 'day';
-  const harianScope: ViewScope = isDay ? 'day' : 'month';
-  const harianData = useMemo(() => {
-    const out: StockDataset = {};
+  const isRange = p.viewScope === 'range';
+  const { harianData, usingFallbackAll } = useMemo(() => {
+    const filteredOut: StockDataset = {};
+    let activeMonthMatches = 0;
     for (const [date, rows] of Object.entries(p.data)) {
-      out[date] = (rows ?? []).filter((r) => isAllowedInHarian(r[0]));
+      const matched = (rows ?? []).filter((r) => isAllowedInHarian(r[0]));
+      if (matched.length > 0) {
+        filteredOut[date] = matched;
+        if (date.startsWith(p.activeMonth)) activeMonthMatches += matched.length;
+      }
     }
-    return out;
-  }, [p.data]);
+    if (activeMonthMatches === 0) {
+      return { harianData: p.data, usingFallbackAll: true };
+    }
+    return { harianData: filteredOut, usingFallbackAll: false };
+  }, [p.data, p.activeMonth]);
+
   const s = useMemo(
-    () => computeSummary(harianData, p.activeMonth, harianScope, p.activeDay, p.activeRange),
-    [harianData, p.activeMonth, harianScope, p.activeDay, p.activeRange]
+    () => computeSummary(harianData, p.activeMonth, p.viewScope, p.activeDay, p.activeRange),
+    [harianData, p.activeMonth, p.viewScope, p.activeDay, p.activeRange]
   );
-  const dates = useMemo(() => (isDay ? [p.activeDay] : s.activeDates), [isDay, p.activeDay, s.activeDates]);
-  const recs = useRecords(harianData, dates);
+  const recs = useRecords(harianData, s.activeDates);
   const allRecs = useRecords(harianData, s.allMonthDates);
 
   const [filter, setFilter] = useState<Filt>('neg');
@@ -967,12 +1284,18 @@ export function HarianV2(p: StockViewProps) {
     setOverrideRec(null);
     setSheetOpen(false);
     setPcFocusSplit(false);
-  }, [p.activeDay, p.viewScope, p.activeMonth]);
+  }, [p.activeDay, p.viewScope, p.activeMonth, p.activeRange.start, p.activeRange.end]);
 
   useEffect(() => {
     setFilter('neg');
     setPcFocusSplit(false);
   }, [p.resetKey]);
+
+  const activePeriodText = useMemo(() => {
+    if (isDay) return formatDateId(s.resolvedDate || p.activeDay);
+    if (isRange) return formatDateRangeFullLabel(s.rangeStart, s.rangeEnd);
+    return formatMonthId(p.activeMonth);
+  }, [isDay, isRange, s.resolvedDate, s.rangeStart, s.rangeEnd, p.activeDay, p.activeMonth]);
 
   const items: Item[] = useMemo(() => {
     if (isDay) {
@@ -995,130 +1318,13 @@ export function HarianV2(p: StockViewProps) {
         rec: r,
       }));
     }
-    const aggMap = new Map<
-      string,
-      {
-        sys: number;
-        fis: number;
-        diffQty: number;
-        unit: string;
-        rawSys: number;
-        rawFis: number;
-        rawDiffQty: number;
-        rawUnit: string;
-        latestRec: Rec | null;
-        daysCount: number;
-      }
-    >();
-    for (const r of recs) {
-      const name = r.row[0];
-      const cur = aggMap.get(name) ?? {
-        sys: 0,
-        fis: 0,
-        diffQty: 0,
-        unit: r.row[1],
-        rawSys: 0,
-        rawFis: 0,
-        rawDiffQty: 0,
-        rawUnit: r.raw[1] || r.row[1],
-        latestRec: null,
-        daysCount: 0,
-      };
-      cur.sys += r.row[2];
-      cur.fis += r.row[3];
-      cur.diffQty += r.row[4];
-      cur.rawSys += Number(r.raw[2]) || 0;
-      cur.rawFis += Number(r.raw[3]) || 0;
-      cur.rawDiffQty += Number(r.raw[4]) || 0;
-      if (!cur.unit && r.row[1]) cur.unit = r.row[1];
-      if (!cur.rawUnit && r.raw[1]) cur.rawUnit = r.raw[1];
-      cur.latestRec = r;
-      cur.daysCount += 1;
-      aggMap.set(name, cur);
-    }
-    return Object.values(s.productMap)
-      .filter((ps) => isAllowedInHarian(ps.name))
-      .map((ps) => {
-        const fallbackUnit = Object.keys(ps.qtyByUnit)[0] ?? '';
-        const agg = aggMap.get(ps.name);
-        const unit = agg?.unit || fallbackUnit;
-        const diffQty = agg ? agg.diffQty : (ps.qtyByUnit[unit] ?? 0);
-        const latest = agg?.latestRec ?? null;
-
-        let synthRec: Rec | undefined;
-        if (latest && agg) {
-          const unitPrice = ps.lastUnitPrice || latest.row[5] || Number(latest.raw[5]) || 0;
-          const rawTuple: StockRow = [
-            ps.name,
-            agg.rawUnit || unit,
-            agg.rawSys,
-            agg.rawFis,
-            agg.rawDiffQty,
-            Number(latest.raw[5]) || unitPrice,
-            ps.netVal,
-            latest.raw[7] || `Akumulasi ${agg.daysCount} hari opname pada ${formatMonthId(p.activeMonth)}`,
-            ps.category || latest.raw[8] || '',
-            latest.raw[9] || '',
-            latest.raw[10] ? `${latest.raw[10]} (${agg.daysCount} Hari)` : `${agg.daysCount} Hari Opname`,
-            ps.location || latest.raw[11] || '',
-            ps.purposes.join(', ') || latest.raw[12] || '',
-            ps.code || latest.raw[13] || '',
-            ps.subcategory || latest.raw[14] || '',
-            latest.raw[15] || 'Authorized',
-          ];
-          const convertedTuple: StockRow = [
-            ps.name,
-            unit,
-            agg.sys,
-            agg.fis,
-            diffQty,
-            unitPrice,
-            ps.netVal,
-            rawTuple[7],
-            rawTuple[8],
-            rawTuple[9],
-            rawTuple[10],
-            rawTuple[11],
-            rawTuple[12],
-            rawTuple[13],
-            rawTuple[14],
-            rawTuple[15],
-          ];
-          const meta: ConvertedStockRow = {
-            ...latest.meta,
-            row: convertedTuple,
-            originalUnit: agg.rawUnit || unit,
-            originalDiffQty: agg.rawDiffQty,
-            wasConverted: (agg.rawUnit || unit).toLowerCase() !== unit.toLowerCase(),
-          };
-          synthRec = {
-            date: latest.date,
-            raw: rawTuple,
-            meta,
-            row: convertedTuple,
-          };
-        }
-
-        return {
-          key: ps.name,
-          name: ps.name,
-          code: ps.code,
-          cat: ps.category,
-          sub: ps.subcategory,
-          unit,
-          purposes: ps.purposes,
-          sys: agg ? agg.sys : null,
-          fis: agg ? agg.fis : null,
-          qty: diffQty,
-          qtyText: `${formatSignedQty(diffQty)} ${unit}`.trim(),
-          packText: formatCompactContainerDiff(diffQty, unit, ps.name),
-          val: ps.netVal,
-          info: '',
-          so: latest?.raw[10] ?? '',
-          rec: synthRec,
-        };
-      });
-  }, [isDay, recs, s.productMap, p.activeMonth]);
+    return buildAggregatedProductItems(
+      recs,
+      s.productMap,
+      activePeriodText,
+      usingFallbackAll ? undefined : (ps) => isAllowedInHarian(ps.name)
+    );
+  }, [isDay, recs, s.productMap, activePeriodText, usingFallbackAll]);
 
   const counts = useMemo(() => {
     return {
@@ -1149,10 +1355,10 @@ export function HarianV2(p: StockViewProps) {
   const productHistoryRecs = useMemo(
     () =>
       (isDay
-        ? allRecs.filter((r) => s.activeDates.includes(r.date) || r.date === p.activeDay)
+        ? allRecs.filter((r) => s.activeDates.includes(r.date))
         : recs
       ).filter((r) => r.row[0] === activeProductName),
-    [isDay, allRecs, recs, s.activeDates, p.activeDay, activeProductName]
+    [isDay, allRecs, recs, s.activeDates, activeProductName]
   );
 
   const isThreeColPc =
@@ -1186,7 +1392,7 @@ export function HarianV2(p: StockViewProps) {
   const detailEyebrow = activeRec
     ? overrideRec || isDay
       ? formatDateId(activeRec.date)
-      : `${formatMonthId(p.activeMonth)} · ${activeRec.raw[8] || selectedItem?.cat || ''}`
+      : `${activePeriodText} · ${activeRec.raw[8] || selectedItem?.cat || ''}`
     : '';
 
   const renderRightInspector = (hideHistoryCard = false) => {
@@ -1203,6 +1409,7 @@ export function HarianV2(p: StockViewProps) {
         isDay={isDay}
         isOverride={Boolean(overrideRec)}
         activeMonth={p.activeMonth}
+        periodText={activePeriodText}
         productHistoryRecs={productHistoryRecs}
         hideHistoryCard={hideHistoryCard}
         onClearOverride={() => setOverrideRec(null)}
@@ -1220,7 +1427,7 @@ export function HarianV2(p: StockViewProps) {
             Harian
           </h1>
           <p className="text-xs text-[#77736D] dark:text-[#A8A29E] truncate">
-            {isDay ? formatDateId(p.activeDay) : formatMonthId(p.activeMonth)}
+            {activePeriodText}
           </p>
         </div>
         <button
@@ -1248,11 +1455,11 @@ export function HarianV2(p: StockViewProps) {
                 : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
             }`}
           >
-            Semua tanggal
+            {isRange ? `Rentang (${s.activeDates.length} hari)` : 'Semua tanggal'}
           </button>
 
           {s.allMonthDates.map((d) => {
-            const active = isDay && d === p.activeDay;
+            const active = isDay && d === (s.resolvedDate || p.activeDay);
             return (
               <button
                 key={d}
@@ -1619,7 +1826,7 @@ export function HarianV2(p: StockViewProps) {
                     {/* Col 3: Stok Sistem + Selisih Qty */}
                     <div className="text-right min-w-0">
                       <div className="text-[12.5px] font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF] truncate">
-                        {it.sys !== null ? `${formatQty(it.sys)} ${it.unit}` : it.qtyText}
+                        {it.sys !== null ? `${formatQty(it.sys)} ${it.unit}` : 'Multi-satuan'}
                       </div>
                       <div className={`text-[11px] font-mono tabular-nums font-semibold truncate mt-0.5 ${valCls}`}>
                         {it.qtyText}
@@ -1669,8 +1876,9 @@ export function HarianV2(p: StockViewProps) {
             <HarianCatatanPerTanggalCard
               productName={activeProductName}
               activeMonth={p.activeMonth}
+              periodText={activePeriodText}
               productHistoryRecs={productHistoryRecs}
-              selectedOverrideDate={overrideRec?.date ?? null}
+              selectedOverrideRec={overrideRec}
               onClearOverride={() => setOverrideRec(null)}
               onSelectHistoryRec={(hr) => setOverrideRec(hr)}
               onCloseSplit={() => setPcFocusSplit(false)}
@@ -1711,8 +1919,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   const s = p.summary;
   const isDay = p.viewScope === 'day';
   const isRange = p.viewScope === 'range';
-  const dates = useMemo(() => (isDay ? [p.activeDay] : s.activeDates), [isDay, p.activeDay, s.activeDates]);
-  const recs = useRecords(p.data, dates);
+  const recs = useRecords(p.data, s.activeDates);
   const allRecs = useRecords(p.data, s.allMonthDates);
 
   const [q, setQ] = useState('');
@@ -1752,10 +1959,10 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   }, [p.resetKey]);
 
   const activePeriodText = useMemo(() => {
-    if (isDay) return formatDateId(p.activeDay);
-    if (isRange) return formatDateRangeFullLabel(p.activeRange.start, p.activeRange.end);
+    if (isDay) return formatDateId(s.resolvedDate || p.activeDay);
+    if (isRange) return formatDateRangeFullLabel(s.rangeStart, s.rangeEnd);
     return formatMonthId(p.activeMonth);
-  }, [isDay, isRange, p.activeDay, p.activeRange.start, p.activeRange.end, p.activeMonth]);
+  }, [isDay, isRange, s.resolvedDate, s.rangeStart, s.rangeEnd, p.activeDay, p.activeMonth]);
 
   const items: Item[] = useMemo(() => {
     if (isDay) {
@@ -1779,129 +1986,13 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
       }));
     }
 
-    const aggMap = new Map<
-      string,
-      {
-        sys: number;
-        fis: number;
-        diffQty: number;
-        unit: string;
-        rawSys: number;
-        rawFis: number;
-        rawDiffQty: number;
-        rawUnit: string;
-        latestRec: Rec | null;
-        daysCount: number;
-      }
-    >();
-    for (const r of recs) {
-      const name = r.row[0];
-      const cur = aggMap.get(name) ?? {
-        sys: 0,
-        fis: 0,
-        diffQty: 0,
-        unit: r.row[1],
-        rawSys: 0,
-        rawFis: 0,
-        rawDiffQty: 0,
-        rawUnit: r.raw[1] || r.row[1],
-        latestRec: null,
-        daysCount: 0,
-      };
-      cur.sys += r.row[2];
-      cur.fis += r.row[3];
-      cur.diffQty += r.row[4];
-      cur.rawSys += Number(r.raw[2]) || 0;
-      cur.rawFis += Number(r.raw[3]) || 0;
-      cur.rawDiffQty += Number(r.raw[4]) || 0;
-      if (!cur.unit && r.row[1]) cur.unit = r.row[1];
-      if (!cur.rawUnit && r.raw[1]) cur.rawUnit = r.raw[1];
-      cur.latestRec = r;
-      cur.daysCount += 1;
-      aggMap.set(name, cur);
-    }
-
-    return Object.values(s.productMap).map((ps) => {
-      const fallbackUnit = Object.keys(ps.qtyByUnit)[0] ?? '';
-      const agg = aggMap.get(ps.name);
-      const unit = agg?.unit || fallbackUnit;
-      const diffQty = agg ? agg.diffQty : (ps.qtyByUnit[unit] ?? 0);
-      const latest = agg?.latestRec ?? null;
-
-      let synthRec: Rec | undefined;
-      if (latest && agg) {
-        const unitPrice = ps.lastUnitPrice || latest.row[5] || Number(latest.raw[5]) || 0;
-        const rawTuple: StockRow = [
-          ps.name,
-          agg.rawUnit || unit,
-          agg.rawSys,
-          agg.rawFis,
-          agg.rawDiffQty,
-          Number(latest.raw[5]) || unitPrice,
-          ps.netVal,
-          latest.raw[7] || `Akumulasi ${agg.daysCount} hari opname pada ${activePeriodText}`,
-          ps.category || latest.raw[8] || '',
-          latest.raw[9] || '',
-          latest.raw[10] ? `${latest.raw[10]} (${agg.daysCount} Hari)` : `${agg.daysCount} Hari Opname`,
-          ps.location || latest.raw[11] || '',
-          ps.purposes.join(', ') || latest.raw[12] || '',
-          ps.code || latest.raw[13] || '',
-          ps.subcategory || latest.raw[14] || '',
-          latest.raw[15] || 'Authorized',
-        ];
-        const convertedTuple: StockRow = [
-          ps.name,
-          unit,
-          agg.sys,
-          agg.fis,
-          diffQty,
-          unitPrice,
-          ps.netVal,
-          rawTuple[7],
-          rawTuple[8],
-          rawTuple[9],
-          rawTuple[10],
-          rawTuple[11],
-          rawTuple[12],
-          rawTuple[13],
-          rawTuple[14],
-          rawTuple[15],
-        ];
-        const meta: ConvertedStockRow = {
-          ...latest.meta,
-          row: convertedTuple,
-          originalUnit: agg.rawUnit || unit,
-          originalDiffQty: agg.rawDiffQty,
-          wasConverted: (agg.rawUnit || unit).toLowerCase() !== unit.toLowerCase(),
-        };
-        synthRec = {
-          date: latest.date,
-          raw: rawTuple,
-          meta,
-          row: convertedTuple,
-        };
-      }
-
-      return {
-        key: ps.name,
-        name: ps.name,
-        code: ps.code,
-        cat: ps.category,
-        sub: ps.subcategory,
-        unit,
-        purposes: ps.purposes,
-        sys: agg ? agg.sys : null,
-        fis: agg ? agg.fis : null,
-        qty: diffQty,
-        qtyText: `${formatSignedQty(diffQty)} ${unit}`.trim(),
-        packText: formatCompactContainerDiff(diffQty, unit, ps.name),
-        val: ps.netVal,
-        info: '',
-        so: latest?.raw[10] ?? '',
-        rec: synthRec,
-      };
-    });
+    return buildAggregatedProductItems(recs, s.productMap, activePeriodText);
   }, [isDay, recs, s.productMap, activePeriodText]);
+
+  const allItemsPasCount = useMemo(
+    () => items.filter((i) => passF('pas', i.val, i.qty)).length,
+    [items]
+  );
 
   const cats = useMemo(() => [...new Set(items.map((x) => x.cat || 'Lainnya'))].sort(), [items]);
   const base = useMemo(
@@ -1941,10 +2032,10 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
   const productHistoryRecs = useMemo(
     () =>
       (isDay
-        ? allRecs.filter((r) => s.activeDates.includes(r.date) || r.date === p.activeDay)
+        ? allRecs.filter((r) => s.activeDates.includes(r.date))
         : recs
       ).filter((r) => r.row[0] === activeProductName),
-    [isDay, allRecs, recs, s.activeDates, p.activeDay, activeProductName]
+    [isDay, allRecs, recs, s.activeDates, activeProductName]
   );
 
   const isThreeColPc =
@@ -2046,7 +2137,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
           </button>
 
           {s.allMonthDates.map((d) => {
-            const active = isDay && d === p.activeDay;
+            const active = isDay && d === (s.resolvedDate || p.activeDay);
             return (
               <button
                 key={d}
@@ -2162,7 +2253,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
               {items.length}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
-              {s.activeDates.length} hari · {s.pasProductCount} barang pas
+              {s.activeDates.length} hari · {allItemsPasCount} barang pas
             </div>
           </div>
         </div>
@@ -2431,7 +2522,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
                     {/* Col 3: Stok Sistem + Selisih Qty */}
                     <div className="text-right min-w-0">
                       <div className="text-[12.5px] font-mono tabular-nums font-bold text-[#211F1C] dark:text-[#F8F5EF] truncate">
-                        {it.sys !== null ? `${formatQty(it.sys)} ${it.unit}` : it.qtyText}
+                        {it.sys !== null ? `${formatQty(it.sys)} ${it.unit}` : 'Multi-satuan'}
                       </div>
                       <div className={`text-[11px] font-mono tabular-nums font-semibold truncate mt-0.5 ${valCls}`}>
                         {it.qtyText}
@@ -2483,7 +2574,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
               activeMonth={p.activeMonth}
               periodText={activePeriodText}
               productHistoryRecs={productHistoryRecs}
-              selectedOverrideDate={overrideRec?.date ?? null}
+              selectedOverrideRec={overrideRec}
               onClearOverride={() => setOverrideRec(null)}
               onSelectHistoryRec={(hr) => setOverrideRec(hr)}
               onCloseSplit={() => setPcFocusSplit(false)}

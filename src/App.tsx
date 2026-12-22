@@ -513,6 +513,8 @@ export default function App() {
       const parsedPnlItems: PendingPnlUploadItem[] = [];
       const poSummaries: string[] = [];
 
+      const batchParsedStock: StockDataset = {};
+
       for (const file of list) {
         const buffer = await file.arrayBuffer();
         const reportType = detectExcelReportType(buffer);
@@ -537,7 +539,51 @@ export default function App() {
         hasStockFiles = true;
         const parsed = parseExcelBuffer(buffer);
         for (const dateKey of Object.keys(parsed)) {
-          const rowsForDate = parsed[dateKey];
+          const incomingRows = parsed[dateKey];
+          if (!batchParsedStock[dateKey]) {
+            batchParsedStock[dateKey] = [...incomingRows];
+          } else {
+            const seenKeys = new Set(
+              batchParsedStock[dateKey].map((r) =>
+                [
+                  (r[0] ?? '').trim(),
+                  (r[1] ?? '').trim(),
+                  Math.round((Number(r[2]) || 0) * 1e4),
+                  Math.round((Number(r[3]) || 0) * 1e4),
+                  Math.round((Number(r[4]) || 0) * 1e4),
+                  Math.round((Number(r[5]) || 0) * 100),
+                  Math.round((Number(r[6]) || 0) * 100),
+                  (r[10] ?? '').trim(),
+                  (r[11] ?? '').trim(),
+                  (r[13] ?? '').trim(),
+                ].join('|')
+              )
+            );
+            for (const r of incomingRows) {
+              const rowSig = [
+                (r[0] ?? '').trim(),
+                (r[1] ?? '').trim(),
+                Math.round((Number(r[2]) || 0) * 1e4),
+                Math.round((Number(r[3]) || 0) * 1e4),
+                Math.round((Number(r[4]) || 0) * 1e4),
+                Math.round((Number(r[5]) || 0) * 100),
+                Math.round((Number(r[6]) || 0) * 100),
+                (r[10] ?? '').trim(),
+                (r[11] ?? '').trim(),
+                (r[13] ?? '').trim(),
+              ].join('|');
+              if (!seenKeys.has(rowSig)) {
+                seenKeys.add(rowSig);
+                batchParsedStock[dateKey].push(r);
+              }
+            }
+          }
+        }
+      }
+
+      if (hasStockFiles) {
+        for (const dateKey of Object.keys(batchParsedStock)) {
+          const rowsForDate = batchParsedStock[dateKey];
           if (nextData[dateKey]) {
             if (areStockDateRowsEqual(nextData[dateKey], rowsForDate)) {
               if (
