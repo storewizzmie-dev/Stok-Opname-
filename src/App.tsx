@@ -522,7 +522,10 @@ export default function App() {
         if (reportType === 'po') {
           const parsedPo = parsePoExcelBuffer(buffer, file.name);
           const nextPoStore = mergeIngestResult(loadPoStoreFromStorage(), parsedPo);
-          savePoStoreToStorage(nextPoStore);
+          const saved = savePoStoreToStorage(nextPoStore);
+          if (!saved.ok && saved.error) {
+            throw new Error(saved.error);
+          }
           poSummaries.push(parsedPo.summary);
           continue;
         }

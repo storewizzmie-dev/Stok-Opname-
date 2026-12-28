@@ -31,6 +31,7 @@ import type { KedatanganItem } from './KedatanganView';
 import {
   DAYS_ID,
   TRACKED_PRODUCTS,
+  addDaysIso,
   buildCopyPoText,
   buildWeeklySummary,
   calculatePo,
@@ -99,6 +100,15 @@ function formatShortDayDateId(isoDate: string): string {
   return `${dayName}, ${dayNum} ${monthLabel}`;
 }
 
+function formatUpdatedAtShortId(isoTimestamp?: string | null): string {
+  if (!isoTimestamp) return '';
+  const dt = new Date(isoTimestamp);
+  if (Number.isNaN(dt.getTime())) return '';
+  const day = dt.getDate();
+  const monthLabel = MONTHS_SHORT_ID[dt.getMonth()] ?? '';
+  return `${day} ${monthLabel}`;
+}
+
 function parseExcelInWorker(
   file: File,
   onProgress: (pct: number, stage: string) => void
@@ -165,11 +175,7 @@ export function PoBahanView({
   const [uploadStatuses, setUploadStatuses] = useState<UploadFileStatus[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsingBatch, setIsParsingBatch] = useState(false);
-  const [weeklyUploadStatuses, setWeeklyUploadStatuses] = useState<
-    UploadFileStatus[]
-  >([]);
-  const [isWeeklyDragging, setIsWeeklyDragging] = useState(false);
-  const [isWeeklyParsing, setIsWeeklyParsing] = useState(false);
+  const [showAllUnmatchedMenus, setShowAllUnmatchedMenus] = useState(false);
   const [expandedSampleItems, setExpandedSampleItems] = useState<
     Record<string, boolean>
   >({});
@@ -186,7 +192,6 @@ export function PoBahanView({
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const weeklyFileInputRef = useRef<HTMLInputElement>(null);
   const resultSectionRef = useRef<HTMLDivElement>(null);
 
   // Sync if Pengaturan unified upload added POS files externally
@@ -222,6 +227,10 @@ export function PoBahanView({
     () => (store.recipe ? Object.keys(store.recipe).length : 0),
     [store.recipe]
   );
+  const allRecipeMenuCount = useMemo(
+    () => (store.allRecipe ? Object.keys(store.allRecipe).length : 0),
+    [store.allRecipe]
+  );
 
   const weeklyStatus = useMemo(
     () =>
@@ -234,11 +243,11 @@ export function PoBahanView({
   );
 
   const summaryWeekDates = useMemo(() => {
-    if (weeklyStatus.source === 'weekly_upload' && weeklyStatus.weekDates.length > 0) {
+    if (weeklyStatus.hasData && weeklyStatus.weekDates.length > 0) {
       return weeklyStatus.weekDates;
     }
     return recapDates.slice(-7);
-  }, [weeklyStatus.source, weeklyStatus.weekDates, recapDates]);
+  }, [weeklyStatus.hasData, weeklyStatus.weekDates, recapDates]);
 
   const weeklySummary = useMemo(
     () =>
@@ -291,6 +300,9 @@ export function PoBahanView({
     setUploadStatuses(initialStatuses);
 
     let workingStore = loadPoStoreFromStorage();
+    let batchRecapDates: string[] | null = null;
+    let batchDailyDates: string[] | null = null;
+    let storageError: string | null = null;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
@@ -299,7 +311,7 @@ export function PoBahanView({
       setUploadStatuses((prev) =>
         prev.map((s) =>
           s.id === statusId
-            ? { ...s, pct: 12, message: 'Membaca file...' }
+            ? { ...s, pct: 12, message: 'Membaca & mengenali jenis laporan...' }
             : s
         )
       );
@@ -314,9 +326,24 @@ export function PoBahanView({
         });
 
         workingStore = mergeIngestResult(workingStore, res);
-        savePoStoreToStorage(workingStore);
+        const saved = savePoStoreToStorage(workingStore);
+        if (!saved.ok && saved.error) {
+          storageError = saved.error;
+        }
         setStore(workingStore);
         onStoreUpdated?.();
+
+        if (res.kind === 'recap' && res.recap) {
+          const ds = Object.keys(res.recap).sort();
+          batchRecapDates = batchRecapDates
+            ? [...new Set([...batchRecapDates, ...ds])].sort()
+            : ds;
+        } else if (res.kind === 'daily' && res.daily) {
+          const ds = Object.keys(res.daily).sort();
+          batchDailyDates = batchDailyDates
+            ? [...new Set([...batchDailyDates, ...ds])].sort()
+            : ds;
+        }
 
         setUploadStatuses((prev) =>
           prev.map((s) =>
@@ -338,117 +365,64 @@ export function PoBahanView({
       }
     }
 
-    setIsParsingBatch(false);
-  }, [onStoreUpdated]);
-
-  const handleWeeklyFiles = useCallback(async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList).filter((f) =>
-      /\.(xlsx?|csv)$/i.test(f.name)
-    );
-    if (!files.length) {
-      setInlineNotice({
-        tone: 'warn',
-        text: 'Pilih file Excel (.xlsx/.xls) atau CSV (.csv) Sales Menu Recapitulation By Time Report dan Daily Sales Summary Report untuk 7 hari terbaru.',
-      });
-      return;
-    }
-
-    setIsWeeklyParsing(true);
-    setInlineNotice(null);
-
-    const initialStatuses: UploadFileStatus[] = files.map((f, idx) => ({
-      id: `wk-${Date.now()}-${idx}-${f.name}`,
-      fileName: f.name,
-      state: 'parsing',
-      pct: 5,
-      message: 'Menunggu antrean...',
-    }));
-    setWeeklyUploadStatuses(initialStatuses);
-
-    let workingStore = loadPoStoreFromStorage();
-    let batchRecapDates: string[] | null = null;
-    let batchDailyDates: string[] | null = null;
-
-    for (let i = 0; i < files.length; i++) {
-      const file = files[i];
-      const statusId = initialStatuses[i].id;
-
-      setWeeklyUploadStatuses((prev) =>
-        prev.map((s) =>
-          s.id === statusId
-            ? { ...s, pct: 12, message: 'Membaca file minggu terbaru...' }
-            : s
-        )
+    if (batchRecapDates !== null || batchDailyDates !== null) {
+      const maxBatchCount = Math.max(
+        batchRecapDates?.length ?? 0,
+        batchDailyDates?.length ?? 0
       );
+      const allBatchDates = [
+        ...(batchRecapDates ?? []),
+        ...(batchDailyDates ?? []),
+      ].sort();
+      const newestBatchDate = allBatchDates[allBatchDates.length - 1] ?? '';
+      const allStoredDates = [
+        ...Object.keys(workingStore.recap),
+        ...Object.keys(workingStore.daily),
+      ].sort();
+      const newestStoredDate = allStoredDates[allStoredDates.length - 1] ?? '';
 
-      try {
-        const res = await parseExcelInWorker(file, (pct, stage) => {
-          setWeeklyUploadStatuses((prev) =>
-            prev.map((s) =>
-              s.id === statusId ? { ...s, pct, message: stage } : s
-            )
+      if (maxBatchCount > 10) {
+        // Full monthly / multi-week upload: let weekly status auto-detect the latest Mon-Sun week
+        setSettings((prev) => ({
+          ...prev,
+          lastWeeklyUpload: null,
+        }));
+      } else if (newestBatchDate && (!newestStoredDate || newestBatchDate >= newestStoredDate)) {
+        // Compact weekly batch (<= 10 days) for the latest period
+        const batchMinDate = allBatchDates[0] ?? newestBatchDate;
+        const batchWindowStart = addDaysIso(batchMinDate, -6);
+        const batchWindowEnd = addDaysIso(newestBatchDate, 6);
+
+        setSettings((prev) => {
+          const prevRecap = prev.lastWeeklyUpload?.recapDates ?? [];
+          const prevDaily = prev.lastWeeklyUpload?.dailyDates ?? [];
+          const keepPrevRecap = prevRecap.filter(
+            (d) => d >= batchWindowStart && d <= batchWindowEnd
           );
+          const keepPrevDaily = prevDaily.filter(
+            (d) => d >= batchWindowStart && d <= batchWindowEnd
+          );
+
+          return {
+            ...prev,
+            lastWeeklyUpload: {
+              recapDates: batchRecapDates ?? keepPrevRecap,
+              dailyDates: batchDailyDates ?? keepPrevDaily,
+              uploadedAt: new Date().toISOString(),
+            },
+          };
         });
-
-        workingStore = mergeIngestResult(workingStore, res);
-        savePoStoreToStorage(workingStore);
-        setStore(workingStore);
-        onStoreUpdated?.();
-
-        if (res.kind === 'recap' && res.recap) {
-          const ds = Object.keys(res.recap).sort();
-          batchRecapDates = batchRecapDates
-            ? [...new Set([...batchRecapDates, ...ds])].sort()
-            : ds;
-        } else if (res.kind === 'daily' && res.daily) {
-          const ds = Object.keys(res.daily).sort();
-          batchDailyDates = batchDailyDates
-            ? [...new Set([...batchDailyDates, ...ds])].sort()
-            : ds;
-        }
-
-        const extraNote =
-          res.kind === 'menu_material' || res.kind === 'material_usage'
-            ? ' (Tersimpan. Upload mingguan cukup Sales Menu Recapitulation By Time Report & Daily Sales Summary Report)'
-            : '';
-
-        setWeeklyUploadStatuses((prev) =>
-          prev.map((s) =>
-            s.id === statusId
-              ? {
-                  ...s,
-                  state: 'done',
-                  pct: 100,
-                  message: `${res.summary}${extraNote}`,
-                }
-              : s
-          )
-        );
-      } catch (err) {
-        const msg =
-          err instanceof Error ? err.message : 'Gagal membaca file Excel.';
-        setWeeklyUploadStatuses((prev) =>
-          prev.map((s) =>
-            s.id === statusId
-              ? { ...s, state: 'error', pct: 100, message: msg }
-              : s
-          )
-        );
       }
     }
 
-    if (batchRecapDates !== null || batchDailyDates !== null) {
-      setSettings((prev) => ({
-        ...prev,
-        lastWeeklyUpload: {
-          recapDates: batchRecapDates ?? prev.lastWeeklyUpload?.recapDates ?? [],
-          dailyDates: batchDailyDates ?? prev.lastWeeklyUpload?.dailyDates ?? [],
-          uploadedAt: new Date().toISOString(),
-        },
-      }));
+    if (storageError) {
+      setInlineNotice({
+        tone: 'err',
+        text: storageError,
+      });
     }
 
-    setIsWeeklyParsing(false);
+    setIsParsingBatch(false);
   }, [onStoreUpdated]);
 
   const handleCalculate = () => {
@@ -463,6 +437,13 @@ export function PoBahanView({
       setInlineNotice({
         tone: 'warn',
         text: 'Lengkapi tanggal sisa stok kemarin dan tanggal PO untuk besok terlebih dahulu.',
+      });
+      return;
+    }
+    if (settings.stockDate > settings.targetDate) {
+      setInlineNotice({
+        tone: 'warn',
+        text: `Tanggal sisa stok (${settings.stockDate}) tidak boleh lebih baru dari tanggal PO (${settings.targetDate}). Sesuaikan tanggal terlebih dahulu.`,
       });
       return;
     }
@@ -508,8 +489,18 @@ export function PoBahanView({
       });
       return;
     }
+    const needsTargetShift = !settings.targetDate || res.latestDate >= settings.targetDate;
+    const nextTargetDate = needsTargetShift
+      ? addDaysIso(res.latestDate, 1)
+      : settings.targetDate;
+
     setSettings((prev) => ({
       ...prev,
+      stockDate: res.latestDate!,
+      targetDate:
+        !prev.targetDate || res.latestDate! >= prev.targetDate
+          ? addDaysIso(res.latestDate!, 1)
+          : prev.targetDate,
       stockInputs: {
         ...prev.stockInputs,
         ...res.matched,
@@ -517,7 +508,9 @@ export function PoBahanView({
     }));
     setInlineNotice({
       tone: 'ok',
-      text: `Stok berhasil diisi untuk ${res.count} bahan dari Stok Opname terbaru (${res.latestDate}). Semua angka masih bisa diedit manual.`,
+      text: needsTargetShift
+        ? `Stok berhasil diisi untuk ${res.count} bahan dari Stok Opname terbaru (${res.latestDate}). Tanggal sisa stok disinkronkan ke ${res.latestDate} dan tanggal PO disesuaikan ke ${nextTargetDate}.`
+        : `Stok berhasil diisi untuk ${res.count} bahan dari Stok Opname terbaru (${res.latestDate}) dan tanggal sisa stok otomatis disinkronkan. Semua angka masih bisa diedit manual.`,
     });
   };
 
@@ -556,11 +549,13 @@ export function PoBahanView({
       usage: null,
       allRecipe: null,
       allProductMeta: null,
+      knownPackages: null,
+      recipeUpdatedAt: null,
     });
     onStoreUpdated?.();
     setSettings((prev) => ({ ...prev, lastWeeklyUpload: null }));
     setUploadStatuses([]);
-    setWeeklyUploadStatuses([]);
+    setShowAllUnmatchedMenus(false);
     setExpandedSampleItems({});
     setCalcResult(null);
     setSelectedMobileItem(null);
@@ -686,7 +681,7 @@ export function PoBahanView({
           )}
         </div>
 
-        {/* Hidden file inputs for the 2 distinct upload buttons */}
+        {/* Single Hidden File Input for Smart Auto-Detect Upload */}
         <input
           ref={fileInputRef}
           type="file"
@@ -698,53 +693,39 @@ export function PoBahanView({
             e.target.value = '';
           }}
         />
-        <input
-          ref={weeklyFileInputRef}
-          type="file"
-          accept=".xlsx,.xls,.csv"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            if (e.target.files) void handleWeeklyFiles(e.target.files);
-            e.target.value = '';
-          }}
-        />
 
-        {/* Two Distinct Upload Buttons (1: 4 POS Files, 2: Data 7 Hari Terbaru) */}
+        {/* Single Unified Smart Auto-Detect Upload Dropzone */}
         <div
           data-no-countup
-          className="grid grid-cols-1 md:grid-cols-2 gap-3"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer.files?.length) {
+              void handleFiles(e.dataTransfer.files);
+            }
+          }}
+          className={`rounded-2xl border-2 border-dashed p-4 sm:p-5 transition-colors space-y-3.5 ${
+            isDragging
+              ? 'border-[#2563EB] dark:border-[#FF3D8B] bg-[#DBEAFE] dark:bg-[#243B7A]'
+              : 'border-[#93C5FD] dark:border-[#3454A3] bg-[#EFF6FF] dark:bg-[#172857]'
+          }`}
         >
-          {/* Button 1: Upload 4 File Laporan POS */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              if (e.dataTransfer.files?.length) {
-                void handleFiles(e.dataTransfer.files);
-              }
-            }}
-            className={`rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors ${
-              isDragging
-                ? 'border-[#2563EB] dark:border-[#FF3D8B] bg-[#DBEAFE] dark:bg-[#243B7A]'
-                : 'border-[#93C5FD] dark:border-[#3454A3] bg-[#EFF6FF] dark:bg-[#172857]'
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl grid place-items-center bg-[#2563EB] dark:bg-[#FF3D8B] text-white shadow-md shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl grid place-items-center bg-[#2563EB] dark:bg-[#FF3D8B] text-white shadow-md shrink-0">
                 <FileSpreadsheet className="w-5 h-5" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                  Upload 4 File Laporan POS (Awal / Bulanan)
+                <div className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                  Upload File Laporan POS (Otomatis Kenali Jenis Laporan)
                 </div>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
-                  Untuk upload lengkap: <b>Sales Menu Recapitulation By Time Report</b>, <b>Daily Sales Summary Report</b>, <b>Sales Menu Material Usage Report</b> (resep), dan <b>Sales Material Usage Report</b>.
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                  Pilih atau seret 1 sampai 4 file sekaligus (Excel <b>.xlsx/.xls</b> atau <b>.csv</b>). Sistem otomatis mengenali isi file, menggabungkan tanggal baru tanpa duplikat, dan menjaga 10 minggu terakhir (70 hari).
                 </p>
               </div>
             </div>
@@ -752,63 +733,36 @@ export function PoBahanView({
               type="button"
               disabled={isParsingBatch}
               onClick={() => fileInputRef.current?.click()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FF3D8B] dark:hover:bg-[#E11D74] shadow-md transition-colors cursor-pointer disabled:opacity-60"
+              className="sm:w-auto w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FF3D8B] dark:hover:bg-[#E11D74] shadow-md transition-colors cursor-pointer disabled:opacity-60 shrink-0"
             >
               <Upload className="w-4 h-4 shrink-0" />
               <span>
                 {isParsingBatch
-                  ? 'Memproses 4 File POS...'
-                  : 'Upload 4 File Laporan POS'}
+                  ? 'Memproses File POS...'
+                  : 'Pilih File Laporan POS'}
               </span>
             </button>
           </div>
 
-          {/* Button 2: Upload Data 7 Hari Terbaru (2 File Mingguan) */}
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsWeeklyDragging(true);
-            }}
-            onDragLeave={() => setIsWeeklyDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsWeeklyDragging(false);
-              if (e.dataTransfer.files?.length) {
-                void handleWeeklyFiles(e.dataTransfer.files);
-              }
-            }}
-            className={`rounded-2xl border-2 p-4 sm:p-5 flex flex-col justify-between gap-3 transition-colors ${
-              isWeeklyDragging
-                ? 'border-[#16A34A] dark:border-[#22C55E] bg-[#DCFCE7] dark:bg-[#143D36]'
-                : 'border-[#86EFAC] dark:border-[#22C55E]/60 bg-[#F0FDF4] dark:bg-[#112B3C]'
-            }`}
-          >
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl grid place-items-center bg-[#16A34A] dark:bg-[#22C55E] text-white dark:text-[#0F1B3D] shadow-md shrink-0">
-                <CalendarCheck2 className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-                  Upload Data 7 Hari Terbaru (Mingguan)
-                </div>
-                <p className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
-                  Cukup 2 file (Senin–Minggu): <b>Sales Menu Recapitulation By Time Report</b> + <b>Daily Sales Summary Report</b>. Resep tersimpan dipakai ulang, maks. 10 minggu disimpan.
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              disabled={isWeeklyParsing}
-              onClick={() => weeklyFileInputRef.current?.click()}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white dark:text-[#0F1B3D] bg-[#16A34A] hover:bg-[#15803D] dark:bg-[#22C55E] dark:hover:bg-[#4ADE80] shadow-md transition-colors cursor-pointer disabled:opacity-60"
-            >
-              <CalendarCheck2 className="w-4 h-4 shrink-0" />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-[#BFDBFE] dark:border-[#2E4A8F] text-[11px] text-slate-700 dark:text-slate-300">
+            <div className="flex items-start gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
               <span>
-                {isWeeklyParsing
-                  ? 'Memproses Data 7 Hari...'
-                  : 'Upload Data 7 Hari Terbaru'}
+                <b>Awal / Bulanan:</b> upload 4 file laporan POS sekaligus.
               </span>
-            </button>
+            </div>
+            <div className="flex items-start gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-[#16A34A] dark:text-[#22C55E] shrink-0" />
+              <span>
+                <b>Rutin Mingguan (7 hari):</b> cukup 2 file (<b>Recap</b> + <b>Daily Summary</b>).
+              </span>
+            </div>
+            <div className="flex items-start gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 text-[#EA580C] dark:text-[#FF8A1E] shrink-0" />
+              <span>
+                <b>Ada Menu / Resep Baru:</b> cukup upload 1 file <b>Sales Menu Material Usage</b>.
+              </span>
+            </div>
           </div>
         </div>
 
@@ -834,7 +788,7 @@ export function PoBahanView({
                 : 'Belum diupload'}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
-              {recapDates.length} hari tercatat
+              {recapDates.length} hari tercatat (maks. 70 hari)
             </div>
           </div>
 
@@ -859,24 +813,42 @@ export function PoBahanView({
             </div>
           </div>
 
-          <div className="rounded-xl p-3 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755]">
+          <div
+            className={`rounded-xl p-3 border bg-white dark:bg-[#162755] ${
+              analytics.unmatchedMenus.length > 0
+                ? 'border-[#FF8A1E]'
+                : 'border-[#BFDBFE] dark:border-[#2E4A8F]'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-extrabold tracking-tight text-slate-600 dark:text-slate-300 leading-snug">
                 Sales Menu Material Usage Report
               </span>
               <span
                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                  recipeMenuCount > 0 ? 'bg-[#22C55E]' : 'bg-slate-400'
+                  analytics.unmatchedMenus.length > 0
+                    ? 'bg-[#FF8A1E]'
+                    : recipeMenuCount > 0
+                    ? 'bg-[#22C55E]'
+                    : 'bg-slate-400'
                 }`}
               />
             </div>
             <div className="text-xs font-bold text-slate-900 dark:text-white mt-1 truncate">
               {recipeMenuCount > 0
-                ? `${recipeMenuCount} menu punya resep`
+                ? `${recipeMenuCount} menu bahan PO${
+                    allRecipeMenuCount > recipeMenuCount
+                      ? ` (${allRecipeMenuCount} total)`
+                      : ''
+                  }`
                 : 'Belum diupload'}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
-              9 bahan utama dilacak
+            <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5 truncate">
+              {analytics.unmatchedMenus.length > 0
+                ? `${analytics.unmatchedMenus.length} menu baru belum punya resep`
+                : store.recipeUpdatedAt
+                ? `Diperbarui ${formatUpdatedAtShortId(store.recipeUpdatedAt)} · 9 bahan utama`
+                : '9 bahan utama dilacak'}
             </div>
           </div>
 
@@ -897,7 +869,9 @@ export function PoBahanView({
                 : 'Belum diupload'}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-300 mt-0.5">
-              Pembanding akurasi resep
+              {analytics.validation.status === 'expired'
+                ? 'Periode lama · opsional diperbarui'
+                : 'Pembanding akurasi resep (opsional)'}
             </div>
           </div>
         </div>
@@ -960,10 +934,68 @@ export function PoBahanView({
             </div>
           )}
 
+          {analytics.validation.status === 'expired' && (
+            <div className="rounded-xl px-3.5 py-2.5 border border-[#93C5FD] dark:border-[#3454A3] bg-[#EFF6FF] dark:bg-[#162755] text-xs font-semibold text-[#1D4ED8] dark:text-blue-200 flex items-center gap-2">
+              <Info className="w-4 h-4 shrink-0" />
+              <span>{analytics.validation.message}</span>
+            </div>
+          )}
+
           {analytics.validation.status === 'mismatch' && (
             <div className="rounded-xl px-3.5 py-2.5 border border-rose-500 bg-rose-50 dark:bg-[#2D1633] text-xs font-semibold text-rose-700 dark:text-rose-300 flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>{analytics.validation.message}</span>
+            </div>
+          )}
+
+          {analytics.unmatchedMenus.length > 0 && (
+            <div className="rounded-xl px-3.5 py-3 border border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A] text-xs font-semibold text-[#C2410C] dark:text-[#FF8A1E] flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+              <div className="space-y-1.5 min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-extrabold">
+                    {analytics.unmatchedMenus.length} menu terjual belum punya resep di Sales Menu Material Usage Report
+                  </div>
+                  <button
+                    type="button"
+                    disabled={isParsingBatch}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-extrabold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    <Upload className="w-3 h-3 shrink-0" />
+                    <span>Upload Resep Terbaru</span>
+                  </button>
+                </div>
+                <p className="font-medium text-slate-700 dark:text-orange-200/90 leading-snug">
+                  Pemakaian bahan untuk menu di bawah ini belum ikut terhitung di estimasi PO (dianggap 0 kg). Upload file <b>Sales Menu Material Usage Report</b> terbaru ke kotak upload di atas agar resep menu baru terbaca.
+                </p>
+                <ul className="list-disc pl-4 space-y-0.5 font-medium text-slate-800 dark:text-orange-100">
+                  {(showAllUnmatchedMenus
+                    ? analytics.unmatchedMenus
+                    : analytics.unmatchedMenus.slice(0, 5)
+                  ).map((m) => (
+                    <li key={m.key}>
+                      <b>{m.menuName}</b>
+                      {m.menuCategory ? ` (${m.menuCategory})` : ''} —{' '}
+                      <b>{m.totalSold.toLocaleString('id-ID')} porsi</b> terjual
+                      {m.recent7Sold > 0
+                        ? ` (${m.recent7Sold.toLocaleString('id-ID')} porsi di 7 hari terakhir)`
+                        : ''}
+                    </li>
+                  ))}
+                </ul>
+                {analytics.unmatchedMenus.length > 5 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllUnmatchedMenus((prev) => !prev)}
+                    className="inline-flex items-center gap-1 text-[11px] font-extrabold underline underline-offset-2 text-[#C2410C] dark:text-[#FF8A1E] cursor-pointer"
+                  >
+                    {showAllUnmatchedMenus
+                      ? 'Tampilkan lebih ringkas'
+                      : `Lihat semua (${analytics.unmatchedMenus.length} menu)`}
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -1009,11 +1041,11 @@ export function PoBahanView({
               data-no-countup
               className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
             >
-              Pemeriksaan otomatis setelah Anda mengupload 2 file mingguan (Senin–Minggu) lewat tombol <b>Upload Data 7 Hari Terbaru</b>.
+              Pemeriksaan otomatis minggu terbaru (Senin–Minggu) dari laporan POS yang sudah tersimpan.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {weeklyStatus.source === 'weekly_upload' && weeklyStatus.hasData && (
+            {weeklyStatus.hasData && (
               <span
                 data-no-countup
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border ${
@@ -1041,15 +1073,13 @@ export function PoBahanView({
             )}
             <button
               type="button"
-              disabled={isWeeklyParsing}
-              onClick={() => weeklyFileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16A34A] hover:bg-[#15803D] dark:bg-[#22C55E] dark:hover:bg-[#4ADE80] text-white dark:text-[#0F1B3D] text-xs font-extrabold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+              disabled={isParsingBatch}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] dark:bg-[#FF3D8B] dark:hover:bg-[#E11D74] text-white text-xs font-extrabold shadow-sm transition-colors cursor-pointer disabled:opacity-60"
             >
-              <CalendarCheck2 className="w-3.5 h-3.5" />
+              <Upload className="w-3.5 h-3.5" />
               <span>
-                {isWeeklyParsing
-                  ? 'Memproses...'
-                  : 'Upload Data 7 Hari Terbaru'}
+                {isParsingBatch ? 'Memproses...' : 'Upload Update Mingguan'}
               </span>
             </button>
           </div>
@@ -1063,52 +1093,13 @@ export function PoBahanView({
           >
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>
-              Upload dulu file Sales Menu Material Usage Report (sekali saja).
+              Upload dulu file Sales Menu Material Usage Report (sekali saja, atau setiap ada menu baru).
             </span>
           </div>
         )}
 
-        {/* Per-file Weekly Upload Progress */}
-        {weeklyUploadStatuses.length > 0 && (
-          <div data-no-countup className="space-y-2">
-            {weeklyUploadStatuses.map((st) => (
-              <div
-                key={st.id}
-                className="rounded-xl px-3.5 py-2.5 border border-[#86EFAC] dark:border-[#22C55E]/50 bg-[#F8FAFC] dark:bg-[#13224A] space-y-1.5"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-bold text-slate-900 dark:text-white truncate">
-                    {st.fileName}
-                  </span>
-                  <span
-                    className={`font-bold shrink-0 ${
-                      st.state === 'done'
-                        ? 'text-[#16A34A] dark:text-[#22C55E]'
-                        : st.state === 'error'
-                        ? 'text-rose-600 dark:text-[#FF8A1E]'
-                        : 'text-[#16A34A] dark:text-[#22C55E]'
-                    }`}
-                  >
-                    {st.state === 'parsing'
-                      ? `${st.pct}% · ${st.message}`
-                      : st.message}
-                  </span>
-                </div>
-                {st.state === 'parsing' && (
-                  <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-[#0F1B3D] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#16A34A] dark:bg-[#22C55E] transition-all duration-200"
-                      style={{ width: `${st.pct}%` }}
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Waiting State before first weekly upload vs Automatic Post-Upload Status Card */}
-        {weeklyStatus.source !== 'weekly_upload' ? (
+        {/* Waiting State before any data vs Automatic Post-Upload Status Card */}
+        {!weeklyStatus.hasData ? (
           <div
             data-no-countup
             className="rounded-2xl p-4 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#13224A] flex flex-wrap items-center justify-between gap-3"
@@ -1117,10 +1108,10 @@ export function PoBahanView({
               <Info className="w-4 h-4 mt-0.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
               <div>
                 <div className="font-extrabold text-slate-900 dark:text-white">
-                  Belum ada file Data 7 hari terbaru yang diupload
+                  Belum ada data penjualan yang diupload
                 </div>
                 <div>
-                  Klik tombol hijau <b>Upload Data 7 Hari Terbaru</b> untuk mengupload 2 file (<b>Sales Menu Recapitulation By Time Report</b> + <b>Daily Sales Summary Report</b>) satu minggu penuh (Senin–Minggu). Setelah diupload, kelengkapan hari dan jarak ke tanggal pakai akan diperiksa otomatis di sini.
+                  Upload file <b>Sales Menu Recapitulation By Time Report</b> dan <b>Daily Sales Summary Report</b> pada kotak upload di atas. Setelah diupload, kelengkapan 7 hari (Senin–Minggu) dan jarak ke tanggal PO akan diperiksa otomatis di sini.
                 </div>
               </div>
             </div>
@@ -1135,7 +1126,9 @@ export function PoBahanView({
                 Pemeriksaan Otomatis Minggu Acuan
               </div>
               <span className="text-[11px] font-bold text-[#15803D] dark:text-[#22C55E]">
-                Dari upload Data 7 hari terbaru
+                {weeklyStatus.source === 'weekly_upload'
+                  ? 'Dari upload 7 hari terbaru'
+                  : 'Terdeteksi otomatis dari minggu terbaru'}
               </span>
             </div>
 

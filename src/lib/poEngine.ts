@@ -145,6 +145,8 @@ export interface PoStoreData {
   usage: PoMaterialUsageReport | null;
   allRecipe?: PoRecipeData | null;
   allProductMeta?: Record<string, PoProductMeta> | null;
+  knownPackages?: string[] | null;
+  recipeUpdatedAt?: string | null;
 }
 
 export interface PoFileIngestResult {
@@ -156,6 +158,7 @@ export interface PoFileIngestResult {
   recipe?: PoRecipeData;
   allRecipe?: PoRecipeData;
   allProductMeta?: Record<string, PoProductMeta>;
+  knownPackages?: string[];
   usage?: PoMaterialUsageReport;
   rowCount: number;
 }
@@ -178,8 +181,17 @@ export interface PoRecipeAnomaly {
   estimatedExcessKg: number;
 }
 
+export interface PoUnmatchedMenu {
+  key: string;
+  menuName: string;
+  menuCategory: string;
+  totalSold: number;
+  recent7Sold: number;
+  lastDate: string;
+}
+
 export interface PoValidationResult {
-  status: 'idle' | 'ok' | 'mismatch';
+  status: 'idle' | 'ok' | 'mismatch' | 'expired';
   message: string;
   mismatches: PoValidationMismatch[];
   missingUsageDates?: string[];
@@ -195,6 +207,7 @@ export interface PoPreparedAnalytics {
   warnings: string[];
   recipeAnomalies: PoRecipeAnomaly[];
   fallbackMatchedMenus: string[];
+  unmatchedMenus: PoUnmatchedMenu[];
 }
 
 export interface PoForecastSample {
@@ -297,6 +310,8 @@ export const PO_STORAGE_KEYS = {
   settings: 'po_settings',
   allRecipe: 'po_all_recipe',
   allProductMeta: 'po_all_meta',
+  knownPackages: 'po_known_packages',
+  recipeUpdatedAt: 'po_recipe_updated_at',
 } as const;
 
 export function toIsoDate(d: Date): string {
@@ -315,38 +330,163 @@ export function getDayOfWeekUtc(isoStr: string): number {
   return new Date(`${isoStr}T12:00:00Z`).getUTCDay();
 }
 
+const POS_MONTH_NAMES: Record<string, number> = {
+  jan: 1, januari: 1, january: 1,
+  feb: 2, februari: 2, february: 2,
+  mar: 3, maret: 3, march: 3,
+  apr: 4, april: 4,
+  mei: 5, may: 5,
+  jun: 6, juni: 6, june: 6,
+  jul: 7, juli: 7, july: 7,
+  agu: 8, agt: 8, aug: 8, agustus: 8, august: 8,
+  sep: 9, sept: 9, september: 9,
+  okt: 10, oct: 10, oktober: 10, october: 10,
+  nov: 11, november: 11,
+  des: 12, dec: 12, desember: 12, december: 12,
+};
+
 export function isDateObject(v: unknown): v is Date {
   return Object.prototype.toString.call(v) === '[object Date]';
 }
 
-export function parseIsoDateCell(v: unknown): string | null {
+export function parseIsoDateCell(v: unknown, isDate1904 = false): string | null {
+  if (typeof v === 'number' && Number.isFinite(v) && v > 20000 && v < 100000) {
+    const parsed = XLSX.SSF.parse_date_code(v, { date1904: isDate1904 });
+    if (
+      parsed &&
+      parsed.y >= 1990 &&
+      parsed.m >= 1 &&
+      parsed.m <= 12 &&
+      parsed.d >= 1 &&
+      parsed.d <= 31
+    ) {
+      return `${parsed.y}-${String(parsed.m).padStart(2, '0')}-${String(
+        parsed.d
+      ).padStart(2, '0')}`;
+    }
+  }
   if (isDateObject(v)) {
     if (Number.isNaN(v.getTime())) return null;
-    return toIsoDate(new Date(v.getTime() + 432e5));
-  }
-  if (typeof v === 'number' && Number.isFinite(v) && v > 20000 && v < 100000) {
-    const ms = Math.round((v - 25569) * 86400 * 1000);
-    return toIsoDate(new Date(ms + 432e5));
+    return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(
+      2,
+      '0'
+    )}-${String(v.getDate()).padStart(2, '0')}`;
   }
   const s = String(v ?? '').replace(/^\uFEFF/, '').trim();
   if (!s) return null;
-  const isoMatch = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (isoMatch) {
-    return `${isoMatch[1]}-${isoMatch[2].padStart(2, '0')}-${isoMatch[3].padStart(2, '0')}`;
+
+  // Numeric Excel serial stored as string
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const serial = Number(s);
+    if (serial > 20000 && serial < 100000) {
+      return parseIsoDateCell(serial, isDate1904);
+    }
   }
-  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+
+  // YYYY-MM-DD or YYYY/MM/DD
+  const isoMatch = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (isoMatch) {
+    const m = Number(isoMatch[2]);
+    const d = Number(isoMatch[3]);
+    if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+      return `${isoMatch[1]}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+  }
+
+  // DD-MM-YYYY or DD/MM/YYYY (auto-swap if MM/DD/YYYY where 2nd part > 12)
+  const dmyMatch = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
   if (dmyMatch) {
-    return `${dmyMatch[3]}-${dmyMatch[2].padStart(2, '0')}-${dmyMatch[1].padStart(2, '0')}`;
+    let p1 = Number(dmyMatch[1]);
+    let p2 = Number(dmyMatch[2]);
+    let year = Number(dmyMatch[3]);
+    if (year < 100) year += year >= 70 ? 1900 : 2000;
+    if (p2 > 12 && p1 <= 12) {
+      [p1, p2] = [p2, p1];
+    }
+    if (p2 >= 1 && p2 <= 12 && p1 >= 1 && p1 <= 31) {
+      return `${year}-${String(p2).padStart(2, '0')}-${String(p1).padStart(2, '0')}`;
+    }
+  }
+
+  // DD Mon YYYY (ID or EN month names)
+  const namedMatch = s.match(/^(\d{1,2})[\s/-]+([a-zA-Z]+)[\s,/-]+(\d{2,4})/);
+  if (namedMatch) {
+    const day = Number(namedMatch[1]);
+    const monthNum = POS_MONTH_NAMES[namedMatch[2].toLowerCase()];
+    let year = Number(namedMatch[3]);
+    if (year < 100) year += year >= 70 ? 1900 : 2000;
+    if (monthNum && day >= 1 && day <= 31) {
+      return `${year}-${String(monthNum).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    }
   }
   return null;
 }
 
-export function excelDateToIsoKey(v: unknown): string {
-  return parseIsoDateCell(v) ?? String(v ?? '').trim().slice(0, 10);
+export function excelDateToIsoKey(v: unknown, isDate1904 = false): string {
+  return parseIsoDateCell(v, isDate1904) ?? String(v ?? '').trim().slice(0, 10);
 }
 
 function cleanCellStr(v: unknown): string {
   return String(v ?? '').replace(/^\uFEFF/, '').trim();
+}
+
+export function parsePosNumber(val: unknown, isCurrency = false): number {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return val;
+  }
+  if (typeof val !== 'string') return 0;
+  let cleaned = val.replace(/^\uFEFF/, '').trim();
+  if (!cleaned) return 0;
+
+  // Normalize Unicode minus/dashes
+  cleaned = cleaned.replace(/[\u2212\u2013\u2014]/g, '-');
+
+  // Accounting negative format: (150.000) or (150,000)
+  let isParenNeg = false;
+  if (/^\(.*\)$/.test(cleaned)) {
+    isParenNeg = true;
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  const hasCurrencyPrefix = /(?:^|[\s-])(?:rp\.?|idr)\b/i.test(cleaned);
+  cleaned = cleaned.replace(/(?:rp\.?|idr)/gi, '').replace(/\s+/g, '');
+  if (!cleaned || cleaned === '-') return 0;
+
+  const hasComma = cleaned.includes(',');
+  const hasDot = cleaned.includes('.');
+  if (hasComma && hasDot) {
+    if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
+      // Indonesian style: 1.250.000,50 -> 1250000.50
+      cleaned = cleaned.replace(/\./g, '').replace(',', '.');
+    } else {
+      // US style: 1,250,000.50 -> 1250000.50
+      cleaned = cleaned.replace(/,/g, '');
+    }
+  } else if (hasComma) {
+    if (/^-?[1-9]\d{0,2}(,\d{3})+$/.test(cleaned)) {
+      cleaned = cleaned.replace(/,/g, '');
+    } else {
+      cleaned = cleaned.replace(/,/g, '.');
+    }
+  } else if (hasDot) {
+    const dotCount = (cleaned.match(/\./g) ?? []).length;
+    if (dotCount >= 2) {
+      cleaned = cleaned.replace(/\./g, '');
+    } else if (
+      (isCurrency || hasCurrencyPrefix) &&
+      /^-?[1-9]\d{0,2}\.\d{3}$/.test(cleaned)
+    ) {
+      cleaned = cleaned.replace(/\./g, '');
+    }
+  }
+
+  const parsed = Number(cleaned);
+  if (!Number.isFinite(parsed)) return 0;
+  return isParenNeg && parsed > 0 ? -parsed : parsed;
+}
+
+function isSummaryLabel(label: string): boolean {
+  return /^(grand\s*)?total\b|^subtotal\b/i.test(label.trim());
 }
 
 function normalizeUnitToKgMultiplier(unitRaw: unknown): number {
@@ -455,12 +595,29 @@ export function parseWeightKg(
   defaultUnit: 'kg' | 'g' = 'kg'
 ): number {
   if (raw === undefined || raw === null) return 0;
-  const normalized = String(raw).trim().toLowerCase().replace(',', '.');
-  const match = normalized.match(/^([\d.]+)\s*(kg|g|gr|gram)?$/);
+  const trimmed = String(raw).trim().toLowerCase();
+  if (!trimmed) return 0;
+  const match = trimmed.match(/^([\d.,]+)\s*(kg|g|gr|gram)?$/);
   if (!match) return 0;
-  const num = Number(match[1]);
-  if (!Number.isFinite(num)) return 0;
+  let numStr = match[1];
   const unit = match[2] || defaultUnit;
+
+  if (numStr.includes(',') && numStr.includes('.')) {
+    numStr =
+      numStr.lastIndexOf(',') > numStr.lastIndexOf('.')
+        ? numStr.replace(/\./g, '').replace(',', '.')
+        : numStr.replace(/,/g, '');
+  } else if (numStr.includes(',')) {
+    numStr = numStr.replace(/,/g, '.');
+  } else if (numStr.includes('.')) {
+    const dotCount = (numStr.match(/\./g) ?? []).length;
+    if (dotCount >= 2 || (unit !== 'kg' && /^[1-9]\d{0,2}\.\d{3}$/.test(numStr))) {
+      numStr = numStr.replace(/\./g, '');
+    }
+  }
+
+  const num = Number(numStr);
+  if (!Number.isFinite(num) || num < 0) return 0;
   return unit === 'kg' ? num : num / 1000;
 }
 
@@ -560,16 +717,18 @@ export function parsePoExcelBuffer(
   onProgress?: (pct: number, stage: string) => void
 ): PoFileIngestResult {
   let R: unknown[][];
+  let isDate1904 = false;
   if (isCsvBufferOrName(buffer, fileName)) {
     onProgress?.(20, 'Membaca file CSV...');
     R = parseCsvBufferToRows(buffer);
     onProgress?.(55, 'Mengurai baris CSV...');
   } else {
     onProgress?.(15, 'Membuka workbook Excel...');
-    const wb = XLSX.read(buffer, { type: 'array', cellDates: true });
+    const wb = XLSX.read(buffer, { type: 'array' });
     if (!wb.SheetNames.length) {
       throw new Error('File Excel kosong atau tidak memiliki sheet.');
     }
+    isDate1904 = Boolean(wb.Workbook?.WBProps?.date1904);
     onProgress?.(45, 'Membaca baris data...');
     const sheet = wb.Sheets[wb.SheetNames[0]];
     R = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
@@ -589,12 +748,17 @@ export function parsePoExcelBuffer(
     throw new Error('Jenis laporan tidak dikenali dari sel A1.');
   }
 
-  const findHeader = (a: string, b?: string): number =>
-    R.findIndex(
+  const normHdr = (v: unknown) =>
+    cleanCellStr(v).replace(/\s+/g, ' ').toLowerCase();
+
+  const findHeader = (a: string, b?: string): number => {
+    const al = a.toLowerCase();
+    const bl = b?.toLowerCase();
+    return R.findIndex(
       (r) =>
-        cleanCellStr(r?.[0]) === a &&
-        (b === undefined || cleanCellStr(r?.[1]) === b)
+        normHdr(r?.[0]) === al && (bl === undefined || normHdr(r?.[1]) === bl)
     );
+  };
 
   const trackedSet = new Set<string>(TRACKED_PRODUCTS);
   onProgress?.(70, 'Mengelompokkan dan menghitung data...');
@@ -602,11 +766,11 @@ export function parsePoExcelBuffer(
   if (kind === 'recap') {
     const h = findHeader('Sales Date');
     if (h < 0) throw new Error('Header "Sales Date" tidak ditemukan.');
-    const H = R[h].map((x) => cleanCellStr(x));
-    const cDate = H.indexOf('Sales Date');
-    const cMenu = H.indexOf('Menu');
-    const cCat = H.indexOf('Menu Category');
-    const cQty = H.indexOf('Qty');
+    const H = R[h].map(normHdr);
+    const cDate = H.indexOf('sales date');
+    const cMenu = H.indexOf('menu');
+    const cCat = H.indexOf('menu category');
+    const cQty = H.indexOf('qty');
     if (cDate < 0 || cMenu < 0 || cCat < 0 || cQty < 0) {
       throw new Error('Kolom Sales Date / Menu / Menu Category / Qty tidak lengkap.');
     }
@@ -616,12 +780,13 @@ export function parsePoExcelBuffer(
     for (let i = h + 1; i < R.length; i++) {
       const r = R[i];
       if (!r || !r[cDate]) continue;
-      const d = parseIsoDateCell(r[cDate]);
+      const d = parseIsoDateCell(r[cDate], isDate1904);
       if (!d) continue;
       const menuName = cleanCellStr(r[cMenu]);
       const catName = cleanCellStr(r[cCat]);
-      if (!menuName) continue;
-      const qty = Number(r[cQty]) || 0;
+      if (!menuName || isSummaryLabel(menuName)) continue;
+      const qty = parsePosNumber(r[cQty], false);
+      if (qty === 0) continue;
       const k = `${menuName}|${catName}`;
       if (!loc[d]) loc[d] = {};
       loc[d][k] = (loc[d][k] || 0) + qty;
@@ -644,9 +809,9 @@ export function parsePoExcelBuffer(
   if (kind === 'daily') {
     const h = findHeader('Sales Date');
     if (h < 0) throw new Error('Header "Sales Date" tidak ditemukan.');
-    const H = R[h].map((x) => cleanCellStr(x));
-    const cDate = H.indexOf('Sales Date');
-    const cNet = H.indexOf('Net Sales');
+    const H = R[h].map(normHdr);
+    const cDate = H.indexOf('sales date');
+    const cNet = H.indexOf('net sales');
     if (cDate < 0 || cNet < 0) throw new Error('Kolom "Sales Date" / "Net Sales" tidak ditemukan.');
 
     const daily: PoDailySalesData = {};
@@ -654,37 +819,46 @@ export function parsePoExcelBuffer(
     for (let i = h + 1; i < R.length; i++) {
       const r = R[i];
       if (!r || !r[cDate]) continue;
-      const d = parseIsoDateCell(r[cDate]);
+      if (typeof r[cDate] === 'string' && isSummaryLabel(r[cDate])) continue;
+      const d = parseIsoDateCell(r[cDate], isDate1904);
       if (!d) continue;
-      daily[d] = Number(r[cNet]) || 0;
+      daily[d] = parsePosNumber(r[cNet], true);
       n++;
     }
+    const ds = Object.keys(daily).sort();
     onProgress?.(100, 'Selesai');
     return {
       kind: 'daily',
       fileName,
       daily,
       rowCount: n,
-      summary: `Ringkasan harian (${n} hari)`,
+      summary: ds.length
+        ? `Ringkasan harian ${ds[0]} s/d ${ds[ds.length - 1]} (${ds.length} hari)`
+        : `Ringkasan harian (${n} hari)`,
     };
   }
 
   if (kind === 'menu_material') {
     const h = findHeader('Product', 'Product Code');
     if (h < 0) throw new Error('Header "Product" & "Product Code" tidak ditemukan.');
-    const H = R[h].map((x) => cleanCellStr(x));
-    const cProd = H.indexOf('Product');
-    const cProdCode = H.indexOf('Product Code');
-    const cProdCat = H.indexOf('Category');
-    const cUnit = H.indexOf('Unit');
-    const cMenu = H.indexOf('Menu');
-    const cCat = H.indexOf('Menu Category');
-    const cMenuQty = H.indexOf('Menu Qty');
-    const cQty = H.indexOf('Qty');
+    const H = R[h].map(normHdr);
+    const cProd = H.indexOf('product');
+    const cProdCode = H.indexOf('product code');
+    const cProdCat = H.indexOf('category');
+    const cUnit = H.indexOf('unit');
+    const cMenu = H.indexOf('menu');
+    const cMenuPkg = H.indexOf('menu package');
+    const cCat = H.indexOf('menu category');
+    const cMenuQty = H.indexOf('menu qty');
+    const cQty = H.indexOf('qty');
+    if (cProd < 0 || cMenu < 0 || cCat < 0 || cMenuQty < 0 || cQty < 0) {
+      throw new Error('Kolom Product / Menu / Menu Category / Menu Qty / Qty tidak lengkap.');
+    }
 
     const acc: Record<string, Record<string, { q: number; m: number }>> = {};
     const allAcc: Record<string, Record<string, { q: number; m: number }>> = {};
     const allProductMeta: Record<string, PoProductMeta> = {};
+    const knownPkgSet = new Set<string>();
     let matchedRows = 0;
     let totalRows = 0;
     for (let i = h + 1; i < R.length; i++) {
@@ -692,10 +866,16 @@ export function parsePoExcelBuffer(
       if (!r) continue;
       const p = cleanCellStr(r[cProd]);
       const menuName = cleanCellStr(r[cMenu]);
-      if (!p || !menuName) continue;
+      if (!p || !menuName || isSummaryLabel(p) || isSummaryLabel(menuName)) continue;
+      if (cMenuPkg >= 0) {
+        const pkgName = cleanCellStr(r[cMenuPkg]);
+        if (pkgName && pkgName !== '-') {
+          knownPkgSet.add(pkgName);
+        }
+      }
       const k = `${menuName}|${cleanCellStr(r[cCat])}`;
-      const rawQty = Number(r[cQty]) || 0;
-      const menuQty = Number(r[cMenuQty]) || 0;
+      const rawQty = parsePosNumber(r[cQty], false);
+      const menuQty = parsePosNumber(r[cMenuQty], false);
       if (menuQty <= 0) continue;
 
       if (!allProductMeta[p]) {
@@ -748,6 +928,7 @@ export function parsePoExcelBuffer(
       recipe,
       allRecipe,
       allProductMeta,
+      knownPackages: Array.from(knownPkgSet),
       rowCount: totalRows || matchedRows,
       summary: `Resep per menu (${Object.keys(allAcc).length} menu, ${Object.keys(allProductMeta).length} bahan)`,
     };
@@ -756,10 +937,13 @@ export function parsePoExcelBuffer(
   // kind === 'material_usage'
   const h = findHeader('Branch', 'Product');
   if (h < 0) throw new Error('Header "Branch" & "Product" tidak ditemukan.');
-  const H = R[h].map((x) => cleanCellStr(x));
-  const cProd = H.indexOf('Product');
-  const cUnit = H.indexOf('Unit');
-  const cQty = H.indexOf('Qty');
+  const H = R[h].map(normHdr);
+  const cProd = H.indexOf('product');
+  const cUnit = H.indexOf('unit');
+  const cQty = H.indexOf('qty');
+  if (cProd < 0 || cQty < 0) {
+    throw new Error('Kolom "Product" atau "Qty" tidak ditemukan.');
+  }
 
   const q: Record<string, number> = {};
   let matchedRows = 0;
@@ -767,24 +951,38 @@ export function parsePoExcelBuffer(
     const r = R[i];
     if (!r) continue;
     const p = cleanCellStr(r[cProd]);
+    if (!p || isSummaryLabel(p)) continue;
     if (trackedSet.has(p)) {
       const unitMult = cUnit >= 0 ? normalizeUnitToKgMultiplier(r[cUnit]) : 1;
-      q[p] = (q[p] || 0) + (Number(r[cQty]) || 0) * unitMult;
+      q[p] = (q[p] || 0) + parsePosNumber(r[cQty], false) * unitMult;
       matchedRows++;
     }
   }
 
-  const periodRow = R.find((r) => r && cleanCellStr(r[0]) === 'Period');
-  const perMatch = cleanCellStr(periodRow?.[1]).match(
-    /(\d\d)-(\d\d)-(\d{4})\s*-\s*(\d\d)-(\d\d)-(\d{4})/
+  const periodRow = R.find((r) => r && normHdr(r[0]) === 'period');
+  const periodText = cleanCellStr(periodRow?.[1]);
+  let fromIso = '';
+  let toIso = '';
+  const dmyRange = periodText.match(
+    /(\d{1,2})[-/](\d{1,2})[-/](\d{4})\s*[-–—]\s*(\d{1,2})[-/](\d{1,2})[-/](\d{4})/
   );
-  if (!perMatch) {
+  const isoRange = periodText.match(
+    /(\d{4})[-/](\d{1,2})[-/](\d{1,2})\s*[-–—]\s*(\d{4})[-/](\d{1,2})[-/](\d{1,2})/
+  );
+  if (dmyRange) {
+    fromIso = `${dmyRange[3]}-${dmyRange[2].padStart(2, '0')}-${dmyRange[1].padStart(2, '0')}`;
+    toIso = `${dmyRange[6]}-${dmyRange[5].padStart(2, '0')}-${dmyRange[4].padStart(2, '0')}`;
+  } else if (isoRange) {
+    fromIso = `${isoRange[1]}-${isoRange[2].padStart(2, '0')}-${isoRange[3].padStart(2, '0')}`;
+    toIso = `${isoRange[4]}-${isoRange[5].padStart(2, '0')}-${isoRange[6].padStart(2, '0')}`;
+  }
+  if (!fromIso || !toIso) {
     throw new Error('Baris "Period" (format dd-mm-yyyy - dd-mm-yyyy) tidak ditemukan.');
   }
   const usage: PoMaterialUsageReport = {
     q,
-    from: `${perMatch[3]}-${perMatch[2]}-${perMatch[1]}`,
-    to: `${perMatch[6]}-${perMatch[5]}-${perMatch[4]}`,
+    from: fromIso <= toIso ? fromIso : toIso,
+    to: fromIso <= toIso ? toIso : fromIso,
   };
 
   onProgress?.(100, 'Selesai');
@@ -858,14 +1056,25 @@ export function mergeIngestResult(
       daily: { ...prev.daily, ...result.daily },
     };
   } else if (result.kind === 'menu_material' && result.recipe) {
-    // Merge new recipes into existing recipe dictionary so uploading a shorter
-    // period (e.g. 1-day report) never wipes out menus that only sold on other days.
+    // Merge new recipes into existing dictionary so partial uploads never wipe
+    // seasonal menus that didn't sell, while any menu present in the new POS
+    // report fully replaces its previous recipe (even if tracked ingredients were removed).
+    const nextRecipe: PoRecipeData = { ...(prev.recipe ?? {}) };
+    if (result.allRecipe) {
+      for (const menuKey of Object.keys(result.allRecipe)) {
+        if (result.recipe[menuKey]) {
+          nextRecipe[menuKey] = result.recipe[menuKey];
+        } else {
+          delete nextRecipe[menuKey];
+        }
+      }
+    } else {
+      Object.assign(nextRecipe, result.recipe);
+    }
+
     next = {
       ...prev,
-      recipe: {
-        ...(prev.recipe ?? {}),
-        ...result.recipe,
-      },
+      recipe: nextRecipe,
       allRecipe: result.allRecipe
         ? {
             ...(prev.allRecipe ?? {}),
@@ -878,6 +1087,16 @@ export function mergeIngestResult(
             ...result.allProductMeta,
           }
         : prev.allProductMeta ?? null,
+      knownPackages:
+        result.knownPackages && result.knownPackages.length > 0
+          ? Array.from(
+              new Set([
+                ...(prev.knownPackages ?? []),
+                ...result.knownPackages,
+              ])
+            )
+          : prev.knownPackages ?? null,
+      recipeUpdatedAt: new Date().toISOString(),
     };
   } else if (result.kind === 'material_usage' && result.usage) {
     next = {
@@ -899,10 +1118,16 @@ export function preparePoAnalytics(
   const usageByDate: Record<string, Record<string, number>> = {};
   const fallbackMatchedSet = new Set<string>();
   const recipeAnomalies: PoRecipeAnomaly[] = [];
+  const unmatchedMap: Record<
+    string,
+    { menuName: string; menuCategory: string; totalSold: number; recent7Sold: number; lastDate: string }
+  > = {};
 
   if (store.recipe) {
     const recipe = store.recipe;
+    const allRecipe = store.allRecipe && Object.keys(store.allRecipe).length > 0 ? store.allRecipe : null;
     const recipeByMenuName: Record<string, Record<string, number>> = {};
+    const allRecipeByMenuName: Record<string, Record<string, number>> = {};
     const variantsByMenu: Record<string, { cat: string; rec: Record<string, number> }[]> = {};
 
     for (const [k, rec] of Object.entries(recipe)) {
@@ -917,8 +1142,28 @@ export function preparePoAnalytics(
       }
     }
 
-    const lookupRecipe = (k: string): Record<string, number> | null => {
-      if (recipe[k]) return recipe[k];
+    if (allRecipe) {
+      for (const [k, rec] of Object.entries(allRecipe)) {
+        const sepIdx = k.lastIndexOf('|');
+        const menuName = sepIdx >= 0 ? k.slice(0, sepIdx) : k;
+        const catName = sepIdx >= 0 ? k.slice(sepIdx + 1) : '';
+        if (!allRecipeByMenuName[menuName] || !catName.endsWith(' TA')) {
+          allRecipeByMenuName[menuName] = rec;
+        }
+      }
+    }
+
+    const knownPkgLowerSet = new Set<string>(
+      (store.knownPackages ?? []).map((p) => p.trim().toLowerCase())
+    );
+
+    const lookupInDict = (
+      dict: Record<string, Record<string, number>>,
+      byMenu: Record<string, Record<string, number>>,
+      k: string,
+      trackFallback: boolean
+    ): Record<string, number> | null => {
+      if (dict[k]) return dict[k];
       const sepIdx = k.lastIndexOf('|');
       const menuName = sepIdx >= 0 ? k.slice(0, sepIdx) : k;
       const catName = sepIdx >= 0 ? k.slice(sepIdx + 1) : '';
@@ -926,9 +1171,9 @@ export function preparePoAnalytics(
       const altCat = catName.endsWith(' TA')
         ? catName.slice(0, -3)
         : `${catName} TA`;
-      if (recipe[`${menuName}|${altCat}`]) {
-        fallbackMatchedSet.add(k);
-        return recipe[`${menuName}|${altCat}`];
+      if (dict[`${menuName}|${altCat}`]) {
+        if (trackFallback) fallbackMatchedSet.add(k);
+        return dict[`${menuName}|${altCat}`];
       }
       // Fallback 2: strip promo prefixes like "(Menu Murah) " or "[FREE]"
       const cleaned = menuName
@@ -936,29 +1181,57 @@ export function preparePoAnalytics(
         .replace(/^\[FREE\]\s*/i, '')
         .trim();
       if (cleaned && cleaned !== menuName) {
-        if (recipeByMenuName[cleaned]) {
-          fallbackMatchedSet.add(k);
-          return recipeByMenuName[cleaned];
+        if (byMenu[cleaned]) {
+          if (trackFallback) fallbackMatchedSet.add(k);
+          return byMenu[cleaned];
         }
-        if (recipeByMenuName[`Mie ${cleaned}`]) {
-          fallbackMatchedSet.add(k);
-          return recipeByMenuName[`Mie ${cleaned}`];
+        if (byMenu[`Mie ${cleaned}`]) {
+          if (trackFallback) fallbackMatchedSet.add(k);
+          return byMenu[`Mie ${cleaned}`];
         }
       }
       return null;
     };
 
+    const allRecapDatesSorted = Object.keys(store.recap).sort();
+    const recent7Set = new Set(allRecapDatesSorted.slice(-7));
+
     const totalSoldByKey: Record<string, number> = {};
-    for (const d of Object.keys(store.recap)) {
+    for (const d of allRecapDatesSorted) {
       const u: Record<string, number> = {};
       const daySales = store.recap[d];
+      const isRecent7 = recent7Set.has(d);
       for (const k of Object.keys(daySales)) {
         const qty = daySales[k] || 0;
+        if (qty <= 0) continue;
         totalSoldByKey[k] = (totalSoldByKey[k] || 0) + qty;
-        const r = lookupRecipe(k);
+        const r = lookupInDict(recipe, recipeByMenuName, k, true);
         if (r) {
           for (const p of Object.keys(r)) {
             u[p] = (u[p] || 0) + qty * r[p];
+          }
+        } else if (allRecipe) {
+          // Check whether this menu is completely missing from the full POS recipe dictionary
+          const anyRec = lookupInDict(allRecipe, allRecipeByMenuName, k, false);
+          if (!anyRec) {
+            const sepIdx = k.lastIndexOf('|');
+            const menuName = sepIdx >= 0 ? k.slice(0, sepIdx) : k;
+            const menuCategory = sepIdx >= 0 ? k.slice(sepIdx + 1) : '';
+            const isKnownPkg = knownPkgLowerSet.has(menuName.trim().toLowerCase());
+            if (!isKnownPkg) {
+              if (!unmatchedMap[k]) {
+                unmatchedMap[k] = {
+                  menuName,
+                  menuCategory,
+                  totalSold: 0,
+                  recent7Sold: 0,
+                  lastDate: d,
+                };
+              }
+              unmatchedMap[k].totalSold += qty;
+              if (isRecent7) unmatchedMap[k].recent7Sold += qty;
+              if (d > unmatchedMap[k].lastDate) unmatchedMap[k].lastDate = d;
+            }
           }
         }
       }
@@ -994,6 +1267,10 @@ export function preparePoAnalytics(
     }
     recipeAnomalies.sort((a, b) => b.estimatedExcessKg - a.estimatedExcessKg);
   }
+
+  const unmatchedMenus: PoUnmatchedMenu[] = Object.entries(unmatchedMap)
+    .map(([key, v]) => ({ key, ...v }))
+    .sort((a, b) => b.recent7Sold - a.recent7Sold || b.totalSold - a.totalSold);
 
   const outliers = new Set<string>();
   const D = store.daily;
@@ -1060,58 +1337,74 @@ export function preparePoAnalytics(
   };
 
   if (store.usage && store.recipe) {
-    // Check whether Recap covers every date in Material Usage period
-    const missingUsageDates: string[] = [];
-    if (store.usage.from && store.usage.to && store.usage.from <= store.usage.to) {
-      const totalSpanDays = diffDaysIso(store.usage.from, store.usage.to) + 1;
-      if (totalSpanDays <= 90) {
-        for (let d = store.usage.from; d <= store.usage.to; d = addDaysIso(d, 1)) {
-          if (!usageByDate[d]) missingUsageDates.push(d);
-        }
-      }
-    }
+    const storedRecapDates = Object.keys(usageByDate).sort();
+    const earliestRecap = storedRecapDates[0] ?? '';
 
-    const mismatches: PoValidationMismatch[] = [];
-    for (const p of TRACKED_PRODUCTS) {
-      let computed = 0;
-      for (const d of Object.keys(usageByDate)) {
-        if (d >= store.usage.from && d <= store.usage.to) {
-          computed += usageByDate[d][p] || 0;
-        }
-      }
-      const reported = store.usage.q[p] || 0;
-      if (reported && Math.abs(computed / reported - 1) > 0.005) {
-        mismatches.push({
-          product: p,
-          diffPct: (computed / reported - 1) * 100,
-          computedKg: computed,
-          reportedKg: reported,
-        });
-      }
-    }
-
-    if (mismatches.length > 0) {
-      const detail = mismatches
-        .map((m) => `${m.product} ${m.diffPct.toFixed(1)}%`)
-        .join(', ');
-      const missingNote =
-        missingUsageDates.length > 0
-          ? ` (${missingUsageDates.length} tanggal di periode Sales Material Usage Report ${store.usage.from} s/d ${store.usage.to} belum ada di Sales Menu Recapitulation By Time Report.)`
-          : ' Periksa rentang jam, tanggal file, atau lengkapi file Sales Menu Material Usage Report.';
+    if (
+      earliestRecap &&
+      store.usage.from &&
+      store.usage.from < earliestRecap
+    ) {
+      // Usage comparison report predates the rolling 70-day window — do not raise a false mismatch alarm
       validation = {
-        status: 'mismatch',
-        message: `Cek akurasi: ada selisih dengan laporan pemakaian (${detail}).${missingNote}`,
-        mismatches,
-        missingUsageDates,
+        status: 'expired',
+        message: `File pembanding Sales Material Usage Report (${store.usage.from} s/d ${store.usage.to}) sudah melewati batas simpan 70 hari terakhir. Unggah file Sales Material Usage Report periode terbaru bila ingin mengecek akurasi resep.`,
+        mismatches: [],
       };
     } else {
-      validation = {
-        status: 'ok',
-        message:
-          'Cek akurasi: hitungan resep × penjualan cocok 100% dengan laporan pemakaian bahan.',
-        mismatches: [],
-        missingUsageDates,
-      };
+      // Check whether Recap covers every date in Material Usage period
+      const missingUsageDates: string[] = [];
+      if (store.usage.from && store.usage.to && store.usage.from <= store.usage.to) {
+        const totalSpanDays = diffDaysIso(store.usage.from, store.usage.to) + 1;
+        if (totalSpanDays <= 90) {
+          for (let d = store.usage.from; d <= store.usage.to; d = addDaysIso(d, 1)) {
+            if (!usageByDate[d]) missingUsageDates.push(d);
+          }
+        }
+      }
+
+      const mismatches: PoValidationMismatch[] = [];
+      for (const p of TRACKED_PRODUCTS) {
+        let computed = 0;
+        for (const d of Object.keys(usageByDate)) {
+          if (d >= store.usage.from && d <= store.usage.to) {
+            computed += usageByDate[d][p] || 0;
+          }
+        }
+        const reported = store.usage.q[p] || 0;
+        if (reported && Math.abs(computed / reported - 1) > 0.005) {
+          mismatches.push({
+            product: p,
+            diffPct: (computed / reported - 1) * 100,
+            computedKg: computed,
+            reportedKg: reported,
+          });
+        }
+      }
+
+      if (mismatches.length > 0) {
+        const detail = mismatches
+          .map((m) => `${m.product} ${m.diffPct.toFixed(1)}%`)
+          .join(', ');
+        const missingNote =
+          missingUsageDates.length > 0
+            ? ` (${missingUsageDates.length} tanggal di periode Sales Material Usage Report ${store.usage.from} s/d ${store.usage.to} belum ada di Sales Menu Recapitulation By Time Report.)`
+            : ' Periksa rentang jam, tanggal file, atau lengkapi file Sales Menu Material Usage Report.';
+        validation = {
+          status: 'mismatch',
+          message: `Cek akurasi: ada selisih dengan laporan pemakaian (${detail}).${missingNote}`,
+          mismatches,
+          missingUsageDates,
+        };
+      } else {
+        validation = {
+          status: 'ok',
+          message:
+            'Cek akurasi: hitungan resep × penjualan cocok 100% dengan laporan pemakaian bahan.',
+          mismatches: [],
+          missingUsageDates,
+        };
+      }
     }
   }
 
@@ -1125,6 +1418,7 @@ export function preparePoAnalytics(
     warnings,
     recipeAnomalies,
     fallbackMatchedMenus: Array.from(fallbackMatchedSet).sort(),
+    unmatchedMenus,
   };
 }
 
@@ -1250,31 +1544,39 @@ export function inspectLatestWeekStatus(
   let recapDates: string[] = [];
   let dailyDates: string[] = [];
 
-  const hasExplicitUpload = Boolean(
-    lastWeeklyUpload &&
-      (lastWeeklyUpload.recapDates.length > 0 ||
-        lastWeeklyUpload.dailyDates.length > 0)
+  const allRecap = Object.keys(store.recap).sort();
+  const allDaily = Object.keys(store.daily).sort();
+  const allUnion = [...new Set([...allRecap, ...allDaily])].sort();
+  const latestStoredDate = allUnion.length > 0 ? allUnion[allUnion.length - 1] : '';
+
+  const explicitRecap = lastWeeklyUpload
+    ? [...new Set(lastWeeklyUpload.recapDates)].filter((d) => store.recap[d] !== undefined).sort()
+    : [];
+  const explicitDaily = lastWeeklyUpload
+    ? [...new Set(lastWeeklyUpload.dailyDates)].filter((d) => store.daily[d] !== undefined).sort()
+    : [];
+  const explicitUnion = [...new Set([...explicitRecap, ...explicitDaily])].sort();
+  const explicitLatestDate = explicitUnion.length > 0 ? explicitUnion[explicitUnion.length - 1] : '';
+
+  const useExplicitUpload = Boolean(
+    explicitUnion.length > 0 &&
+      (!latestStoredDate || explicitLatestDate >= latestStoredDate)
   );
 
-  if (hasExplicitUpload && lastWeeklyUpload) {
+  if (useExplicitUpload) {
     source = 'weekly_upload';
-    recapDates = [...new Set(lastWeeklyUpload.recapDates)].sort();
-    dailyDates = [...new Set(lastWeeklyUpload.dailyDates)].sort();
-  } else {
-    const allRecap = Object.keys(store.recap).sort();
-    const allDaily = Object.keys(store.daily).sort();
-    const allUnion = [...new Set([...allRecap, ...allDaily])].sort();
-    if (allUnion.length > 0) {
-      source = 'inferred';
-      const lastStored = allUnion[allUnion.length - 1];
-      // Find the Monday of the week containing lastStored (or 6 days back if incomplete)
-      const dow = getDayOfWeekUtc(lastStored);
-      const offsetToMonday = dow === 0 ? 6 : dow - 1;
-      const mondayOfLast = addDaysIso(lastStored, -offsetToMonday);
-      const sundayOfLast = addDaysIso(mondayOfLast, 6);
-      recapDates = allRecap.filter((d) => d >= mondayOfLast && d <= sundayOfLast);
-      dailyDates = allDaily.filter((d) => d >= mondayOfLast && d <= sundayOfLast);
-    }
+    recapDates = explicitRecap;
+    dailyDates = explicitDaily;
+  } else if (allUnion.length > 0) {
+    source = 'inferred';
+    const lastStored = allUnion[allUnion.length - 1];
+    // Find the Monday..Sunday week containing lastStored
+    const dow = getDayOfWeekUtc(lastStored);
+    const offsetToMonday = dow === 0 ? 6 : dow - 1;
+    const mondayOfLast = addDaysIso(lastStored, -offsetToMonday);
+    const sundayOfLast = addDaysIso(mondayOfLast, 6);
+    recapDates = allRecap.filter((d) => d >= mondayOfLast && d <= sundayOfLast);
+    dailyDates = allDaily.filter((d) => d >= mondayOfLast && d <= sundayOfLast);
   }
 
   const weekDates = [...new Set([...recapDates, ...dailyDates])].sort();
@@ -1639,10 +1941,20 @@ export function loadPoStoreFromStorage(): PoStoreData {
       PO_STORAGE_KEYS.allProductMeta,
       null
     ),
+    knownPackages: readJson<string[] | null>(
+      PO_STORAGE_KEYS.knownPackages,
+      null
+    ),
+    recipeUpdatedAt: readJson<string | null>(
+      PO_STORAGE_KEYS.recipeUpdatedAt,
+      null
+    ),
   };
 }
 
-export function savePoStoreToStorage(store: PoStoreData): void {
+export function savePoStoreToStorage(
+  store: PoStoreData
+): { ok: boolean; error?: string } {
   try {
     localStorage.setItem(PO_STORAGE_KEYS.recap, JSON.stringify(store.recap));
     localStorage.setItem(PO_STORAGE_KEYS.daily, JSON.stringify(store.daily));
@@ -1672,8 +1984,29 @@ export function savePoStoreToStorage(store: PoStoreData): void {
     } else {
       localStorage.removeItem(PO_STORAGE_KEYS.allProductMeta);
     }
+    if (store.knownPackages) {
+      localStorage.setItem(
+        PO_STORAGE_KEYS.knownPackages,
+        JSON.stringify(store.knownPackages)
+      );
+    } else {
+      localStorage.removeItem(PO_STORAGE_KEYS.knownPackages);
+    }
+    if (store.recipeUpdatedAt) {
+      localStorage.setItem(
+        PO_STORAGE_KEYS.recipeUpdatedAt,
+        JSON.stringify(store.recipeUpdatedAt)
+      );
+    } else {
+      localStorage.removeItem(PO_STORAGE_KEYS.recipeUpdatedAt);
+    }
+    return { ok: true };
   } catch {
-    // Ignore storage quota errors gracefully
+    return {
+      ok: false,
+      error:
+        'Penyimpanan browser penuh atau diblokir — data POS terbaru tidak dapat disimpan permanen. Hapus sebagian data lama atau kosongkan cache terlebih dahulu.',
+    };
   }
 }
 
@@ -1737,6 +2070,8 @@ export function clearAllPoDataStorage(): void {
     localStorage.removeItem(PO_STORAGE_KEYS.usage);
     localStorage.removeItem(PO_STORAGE_KEYS.allRecipe);
     localStorage.removeItem(PO_STORAGE_KEYS.allProductMeta);
+    localStorage.removeItem(PO_STORAGE_KEYS.knownPackages);
+    localStorage.removeItem(PO_STORAGE_KEYS.recipeUpdatedAt);
   } catch {
     // Ignore storage errors
   }
@@ -1783,15 +2118,24 @@ function matchPoItemName(candidateName: string): string | null {
   return null;
 }
 
-export function extractStockFromLatestOpname(stockData: StockDataset): {
+export function extractStockFromLatestOpname(
+  stockData: StockDataset,
+  preferredDate?: string
+): {
   latestDate: string | null;
   matched: Record<string, string>;
   count: number;
+  usedPreferredDate: boolean;
 } {
   const dates = Object.keys(stockData).sort();
-  if (!dates.length) return { latestDate: null, matched: {}, count: 0 };
-  const latestDate = dates[dates.length - 1];
-  const rows = stockData[latestDate] ?? [];
+  if (!dates.length) {
+    return { latestDate: null, matched: {}, count: 0, usedPreferredDate: false };
+  }
+  const hasPreferred = Boolean(preferredDate && stockData[preferredDate]?.length);
+  const targetDate = hasPreferred
+    ? (preferredDate as string)
+    : dates[dates.length - 1];
+  const rows = stockData[targetDate] ?? [];
 
   const matchedKg: Record<string, number> = {};
   for (const rawRow of rows) {
@@ -1811,7 +2155,12 @@ export function extractStockFromLatestOpname(stockData: StockDataset): {
   for (const [k, v] of Object.entries(matchedKg)) {
     matched[k] = String(Math.round(v * 1000));
   }
-  return { latestDate, matched, count: Object.keys(matched).length };
+  return {
+    latestDate: targetDate,
+    matched,
+    count: Object.keys(matched).length,
+    usedPreferredDate: hasPreferred,
+  };
 }
 
 export interface SimpleKedatanganItem {

@@ -214,13 +214,20 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
           working = mergeIngestResult(working, res);
           summaries.push(res.summary);
         }
-        savePoStoreToStorage(working);
+        const saved = savePoStoreToStorage(working);
         setStore(working);
         onPoDataUpdated?.();
-        setUploadNotice({
-          tone: 'ok',
-          text: `Data berhasil dimuat: ${summaries.join(' · ')}.`,
-        });
+        if (!saved.ok && saved.error) {
+          setUploadNotice({
+            tone: 'err',
+            text: saved.error,
+          });
+        } else {
+          setUploadNotice({
+            tone: 'ok',
+            text: `Data berhasil dimuat: ${summaries.join(' · ')}.`,
+          });
+        }
       } catch (err) {
         setUploadNotice({
           tone: 'err',
