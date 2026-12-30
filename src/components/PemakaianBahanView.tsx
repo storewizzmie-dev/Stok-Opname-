@@ -373,7 +373,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               Unggah ulang Sales Menu Material Usage Report sekali lagi
             </h2>
             <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Data penjualan harian sudah tersimpan ({analytics.allDates.length} hari: {allDateLabel}), tetapi resep yang tersimpan sebelumnya hanya memuat 12 bahan PO. Unggah file <b>Sales Menu Material Usage Report</b> (Excel atau CSV) sekali saja agar seluruh bahan seperti Bungkus Dimsum, Bungkus Mie, Cup, dan Dry Store langsung muncul di sini.
+              Data penjualan harian sudah tersimpan ({analytics.allDates.length} hari: {allDateLabel}), tetapi resep yang tersimpan sebelumnya hanya memuat bahan PO utama. Unggah file <b>Sales Menu Material Usage Report</b> (Excel atau CSV) sekali saja agar seluruh bahan seperti Bungkus Dimsum, Bungkus Mie, Cup, dan Dry Store langsung muncul di sini.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">

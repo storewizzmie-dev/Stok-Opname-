@@ -28,6 +28,7 @@ import type { StockDataset } from '../lib/stockOpname';
 import type { KedatanganItem } from './KedatanganView';
 import {
   DAYS_ID,
+  TRACKED_PRODUCTS,
   addDaysIso,
   buildCopyPoText,
   buildWeeklySummary,
@@ -108,6 +109,30 @@ function formatUpdatedAtShortId(isoTimestamp?: string | null): string {
   return `${day} ${monthLabel}`;
 }
 
+function parseDraftNumber(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (
+    !normalized ||
+    normalized === '-' ||
+    normalized === '.' ||
+    normalized === '-.'
+  ) {
+    return null;
+  }
+  const num = Number(normalized);
+  return Number.isFinite(num) ? num : null;
+}
+
+function formatPackEquiv(kg: number, packSizeKg?: number): string | null {
+  if (!packSizeKg || packSizeKg <= 0 || kg <= 0) return null;
+  const packs = kg / packSizeKg;
+  const rounded = Math.round(packs * 10) / 10;
+  const label = Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(1).replace('.', ',');
+  return `${label} pack`;
+}
+
 function parseExcelInWorker(
   file: File,
   onProgress: (pct: number, stage: string) => void
@@ -169,6 +194,16 @@ export function PoBahanView({
   const [settings, setSettings] = useState<PoSettings>(() =>
     loadPoSettingsFromStorage()
   );
+  const [paramDrafts, setParamDrafts] = useState(() => ({
+    bufferPct: String(settings.bufferPct),
+    manualAdjPct: String(settings.manualAdjPct),
+    sambalYieldKg:
+      settings.sambalYieldKg > 0 ? String(settings.sambalYieldKg) : '',
+    gramPerSereh: String(settings.gramPerSereh),
+    gramPerLimau: String(settings.gramPerLimau),
+    gramPerDaunJeruk: String(settings.gramPerDaunJeruk),
+    latestWeekWeight: String(settings.latestWeekWeight),
+  }));
   const [uploadStatuses, setUploadStatuses] = useState<UploadFileStatus[]>([]);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsingBatch, setIsParsingBatch] = useState(false);
@@ -222,8 +257,12 @@ export function PoBahanView({
   const recapDates = useMemo(() => Object.keys(store.recap).sort(), [store.recap]);
   const dailyDates = useMemo(() => Object.keys(store.daily).sort(), [store.daily]);
   const recipeMenuCount = useMemo(
-    () => (store.recipe ? Object.keys(store.recipe).length : 0),
-    [store.recipe]
+    () =>
+      Math.max(
+        store.recipe ? Object.keys(store.recipe).length : 0,
+        analytics.trackedRecipeMenuCount
+      ),
+    [store.recipe, analytics.trackedRecipeMenuCount]
   );
   const allRecipeMenuCount = useMemo(
     () => (store.allRecipe ? Object.keys(store.allRecipe).length : 0),
@@ -313,7 +352,8 @@ export function PoBahanView({
         (it) =>
           parseWeightKg(
             getIncomingInputForMidDate(settings, d, it.name, midDates),
-            'kg'
+            'kg',
+            it.packSizeKg
           ) <= 0
       )
     );
@@ -566,6 +606,15 @@ export function PoBahanView({
       incomingByDate: prev.incomingByDate ?? {},
       lastWeeklyUpload: prev.lastWeeklyUpload,
     }));
+    setParamDrafts({
+      bufferPct: String(def.bufferPct),
+      manualAdjPct: String(def.manualAdjPct),
+      sambalYieldKg: String(def.sambalYieldKg),
+      gramPerSereh: String(def.gramPerSereh),
+      gramPerLimau: String(def.gramPerLimau),
+      gramPerDaunJeruk: String(def.gramPerDaunJeruk),
+      latestWeekWeight: String(def.latestWeekWeight),
+    });
     setInlineNotice({
       tone: 'ok',
       text: 'Parameter cadangan, bobot minggu terbaru, dan sambal matah dikembalikan ke nilai standar.',
@@ -874,8 +923,8 @@ export function PoBahanView({
               {analytics.unmatchedMenus.length > 0
                 ? `${analytics.unmatchedMenus.length} menu baru belum punya resep`
                 : store.recipeUpdatedAt
-                ? `Diperbarui ${formatUpdatedAtShortId(store.recipeUpdatedAt)} · 9 bahan utama`
-                : '9 bahan utama dilacak'}
+                ? `Diperbarui ${formatUpdatedAtShortId(store.recipeUpdatedAt)} · ${TRACKED_PRODUCTS.length} bahan utama`
+                : `${TRACKED_PRODUCTS.length} bahan utama dilacak`}
             </div>
           </div>
 
@@ -1390,14 +1439,19 @@ export function PoBahanView({
               Cadangan (%)
             </span>
             <input
-              type="number"
-              value={settings.bufferPct}
-              onChange={(e) =>
+              type="text"
+              inputMode="decimal"
+              placeholder="15"
+              value={paramDrafts.bufferPct}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, bufferPct: raw }));
+                const num = parseDraftNumber(raw);
                 setSettings((prev) => ({
                   ...prev,
-                  bufferPct: Number(e.target.value) || 0,
-                }))
-              }
+                  bufferPct: num !== null ? num : 0,
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </label>
@@ -1407,14 +1461,19 @@ export function PoBahanView({
               Penyesuaian manual (%)
             </span>
             <input
-              type="number"
-              value={settings.manualAdjPct}
-              onChange={(e) =>
+              type="text"
+              inputMode="decimal"
+              placeholder="0"
+              value={paramDrafts.manualAdjPct}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, manualAdjPct: raw }));
+                const num = parseDraftNumber(raw);
                 setSettings((prev) => ({
                   ...prev,
-                  manualAdjPct: Number(e.target.value) || 0,
-                }))
-              }
+                  manualAdjPct: num !== null ? num : 0,
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </label>
@@ -1424,16 +1483,19 @@ export function PoBahanView({
               Hasil 1 resep sambal matah (kg)
             </span>
             <input
-              type="number"
-              step="0.1"
-              min="0.1"
-              value={settings.sambalYieldKg}
-              onChange={(e) =>
+              type="text"
+              inputMode="decimal"
+              placeholder="1.7"
+              value={paramDrafts.sambalYieldKg}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, sambalYieldKg: raw }));
+                const num = parseDraftNumber(raw);
                 setSettings((prev) => ({
                   ...prev,
-                  sambalYieldKg: Number(e.target.value) || 1.7,
-                }))
-              }
+                  sambalYieldKg: num !== null && num > 0 ? num : 0,
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </label>
@@ -1443,15 +1505,19 @@ export function PoBahanView({
               Gram per batang sereh
             </span>
             <input
-              type="number"
-              min="1"
-              value={settings.gramPerSereh}
-              onChange={(e) =>
+              type="text"
+              inputMode="decimal"
+              placeholder="30"
+              value={paramDrafts.gramPerSereh}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, gramPerSereh: raw }));
+                const num = parseDraftNumber(raw);
                 setSettings((prev) => ({
                   ...prev,
-                  gramPerSereh: Number(e.target.value) || 0,
-                }))
-              }
+                  gramPerSereh: num !== null && num >= 0 ? num : 0,
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </label>
@@ -1461,15 +1527,19 @@ export function PoBahanView({
               Gram per biji limau
             </span>
             <input
-              type="number"
-              min="1"
-              value={settings.gramPerLimau}
-              onChange={(e) =>
+              type="text"
+              inputMode="decimal"
+              placeholder="20"
+              value={paramDrafts.gramPerLimau}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, gramPerLimau: raw }));
+                const num = parseDraftNumber(raw);
                 setSettings((prev) => ({
                   ...prev,
-                  gramPerLimau: Number(e.target.value) || 0,
-                }))
-              }
+                  gramPerLimau: num !== null && num >= 0 ? num : 0,
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </label>
@@ -1479,16 +1549,19 @@ export function PoBahanView({
               Gram per lembar daun jeruk
             </span>
             <input
-              type="number"
-              step="0.1"
-              min="0.1"
-              value={settings.gramPerDaunJeruk}
-              onChange={(e) =>
+              type="text"
+              inputMode="decimal"
+              placeholder="0.5"
+              value={paramDrafts.gramPerDaunJeruk}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, gramPerDaunJeruk: raw }));
+                const num = parseDraftNumber(raw);
                 setSettings((prev) => ({
                   ...prev,
-                  gramPerDaunJeruk: Number(e.target.value) || 0,
-                }))
-              }
+                  gramPerDaunJeruk: num !== null && num >= 0 ? num : 0,
+                }));
+              }}
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </label>
@@ -1519,9 +1592,13 @@ export function PoBahanView({
                   <button
                     key={w}
                     type="button"
-                    onClick={() =>
-                      setSettings((prev) => ({ ...prev, latestWeekWeight: w }))
-                    }
+                    onClick={() => {
+                      setSettings((prev) => ({ ...prev, latestWeekWeight: w }));
+                      setParamDrafts((prev) => ({
+                        ...prev,
+                        latestWeekWeight: String(w),
+                      }));
+                    }}
                     className={`px-2.5 py-1 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white shadow-sm'
@@ -1534,18 +1611,22 @@ export function PoBahanView({
               })}
             </div>
             <input
-              type="number"
-              min={1}
-              max={3}
-              step={0.5}
+              type="text"
+              inputMode="decimal"
               aria-label="Bobot minggu terbaru"
-              value={settings.latestWeekWeight}
-              onChange={(e) =>
-                setSettings((prev) => ({
-                  ...prev,
-                  latestWeekWeight: clampLatestWeekWeight(Number(e.target.value)),
-                }))
-              }
+              placeholder="2"
+              value={paramDrafts.latestWeekWeight}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setParamDrafts((prev) => ({ ...prev, latestWeekWeight: raw }));
+                const num = parseDraftNumber(raw);
+                if (num !== null) {
+                  setSettings((prev) => ({
+                    ...prev,
+                    latestWeekWeight: clampLatestWeekWeight(num),
+                  }));
+                }
+              }}
               className="w-16 px-2.5 py-1.5 text-center rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D] text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
           </div>
@@ -1649,7 +1730,7 @@ export function PoBahanView({
               data-no-countup
               className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
             >
-              Isi <b>Stok sisa</b> dalam <b>gram</b> (contoh: <b>5673</b>), dan isi <b>Kiriman / PO masuk</b> di tiap hari jeda dalam <b>kg</b> (atau tambahkan <b>gr</b>).
+              Isi <b>Stok sisa</b> dalam <b>gram</b> (contoh: <b>5673</b>, atau ketik <b>18 kg</b> / <b>1 pack</b> khusus es), dan isi <b>Kiriman / PO masuk</b> di tiap hari jeda dalam <b>kg</b> (atau tambahkan <b>gr</b> / <b>pack</b>).
             </p>
           </div>
         </div>
@@ -1859,24 +1940,31 @@ export function PoBahanView({
             <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
               {itemDefs.map((it) => {
                 const rawStock = settings.stockInputs[it.name] ?? '';
-                const parsedStock = parseWeightKg(rawStock, 'g');
+                const parsedStock = parseWeightKg(rawStock, 'g', it.packSizeKg);
+                const stockPackHint = formatPackEquiv(parsedStock, it.packSizeKg);
                 let totalIncKg = 0;
 
                 if (usePerDateIncoming) {
                   for (const d of midDates) {
                     totalIncKg += parseWeightKg(
                       getIncomingInputForMidDate(settings, d, it.name, midDates),
-                      'kg'
+                      'kg',
+                      it.packSizeKg
                     );
                   }
                 } else {
-                  totalIncKg = parseWeightKg(settings.incomingInputs[it.name], 'kg');
+                  totalIncKg = parseWeightKg(
+                    settings.incomingInputs[it.name],
+                    'kg',
+                    it.packSizeKg
+                  );
                 }
 
                 const totalAvailable = parsedStock + totalIncKg;
                 const rawSingleInc = settings.incomingInputs[it.name] ?? '';
-                const hasGramSingleInc =
-                  /g/i.test(rawSingleInc) && !/kg/i.test(rawSingleInc);
+                const hasConvertedSingleInc =
+                  (/g/i.test(rawSingleInc) && !/kg/i.test(rawSingleInc)) ||
+                  /(pack|pak|bal|sak)/i.test(rawSingleInc);
 
                 return (
                   <tr
@@ -1891,6 +1979,11 @@ export function PoBahanView({
                             Sambal
                           </span>
                         )}
+                        {it.packSizeKg && (
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-[#ECFEFF] dark:bg-[#163554] text-[#0E7490] dark:text-[#67E8F9] border border-[#A5F3FC] dark:border-[#0E7490]/60">
+                            1 pack {it.packSizeKg} kg
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="px-3 py-1.5 text-right">
@@ -1898,7 +1991,7 @@ export function PoBahanView({
                         <input
                           type="text"
                           inputMode="decimal"
-                          placeholder="0 gr"
+                          placeholder={it.packSizeKg ? '0 gr / kg / pack' : '0 gr'}
                           value={rawStock}
                           onChange={(e) => updateStockInput(it.name, e.target.value)}
                           className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
@@ -1906,6 +1999,7 @@ export function PoBahanView({
                         {parsedStock > 0 && (
                           <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 mt-0.5">
                             = {Number(parsedStock.toFixed(3))} kg
+                            {stockPackHint ? ` (${stockPackHint})` : ''}
                           </span>
                         )}
                       </div>
@@ -1918,16 +2012,21 @@ export function PoBahanView({
                           it.name,
                           midDates
                         );
-                        const parsedDayInc = parseWeightKg(rawVal, 'kg');
-                        const hasGram =
-                          /g/i.test(rawVal) && !/kg/i.test(rawVal);
+                        const parsedDayInc = parseWeightKg(
+                          rawVal,
+                          'kg',
+                          it.packSizeKg
+                        );
+                        const hasConverted =
+                          (/g/i.test(rawVal) && !/kg/i.test(rawVal)) ||
+                          /(pack|pak|bal|sak)/i.test(rawVal);
                         return (
                           <td key={d} className="px-3 py-1.5 text-right">
                             <div className="inline-flex flex-col items-end">
                               <input
                                 type="text"
                                 inputMode="decimal"
-                                placeholder="0 kg"
+                                placeholder={it.packSizeKg ? '0 kg / pack' : '0 kg'}
                                 value={rawVal}
                                 onChange={(e) =>
                                   updateIncomingByDateInput(
@@ -1938,9 +2037,9 @@ export function PoBahanView({
                                 }
                                 className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
                               />
-                              {hasGram && parsedDayInc > 0 && (
+                              {hasConverted && parsedDayInc > 0 && (
                                 <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
-                                  = {parsedDayInc.toFixed(2)} kg
+                                  = {Number(parsedDayInc.toFixed(2))} kg
                                 </span>
                               )}
                             </div>
@@ -1953,16 +2052,16 @@ export function PoBahanView({
                           <input
                             type="text"
                             inputMode="decimal"
-                            placeholder="0 kg"
+                            placeholder={it.packSizeKg ? '0 kg / pack' : '0 kg'}
                             value={rawSingleInc}
                             onChange={(e) =>
                               updateIncomingInput(it.name, e.target.value)
                             }
                             className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
                           />
-                          {hasGramSingleInc && totalIncKg > 0 && (
+                          {hasConvertedSingleInc && totalIncKg > 0 && (
                             <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
-                              = {totalIncKg.toFixed(2)} kg
+                              = {Number(totalIncKg.toFixed(2))} kg
                             </span>
                           )}
                         </div>
@@ -2125,15 +2224,22 @@ export function PoBahanView({
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
-                        <span
-                          className={`px-3 py-1 rounded-full text-xs font-black tabular-nums ${
-                            isOrder
-                              ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white'
-                              : 'bg-[#F0FDF4] dark:bg-[#112B3C] text-[#15803D] dark:text-[#22C55E] border border-[#22C55E]'
-                          }`}
-                        >
-                          {isOrder ? `PO ${r.poKg} kg` : 'Cukup'}
-                        </span>
+                        <div className="flex flex-col items-end">
+                          <span
+                            className={`px-3 py-1 rounded-full text-xs font-black tabular-nums ${
+                              isOrder
+                                ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white'
+                                : 'bg-[#F0FDF4] dark:bg-[#112B3C] text-[#15803D] dark:text-[#22C55E] border border-[#22C55E]'
+                            }`}
+                          >
+                            {isOrder ? `PO ${r.poKg} kg` : 'Cukup'}
+                          </span>
+                          {isOrder && r.packSizeKg && (
+                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300 mt-0.5">
+                              ≈ {formatPackEquiv(r.poKg, r.packSizeKg)}
+                            </span>
+                          )}
+                        </div>
                         <ChevronRight className="w-4 h-4 text-slate-400" />
                       </div>
                     </div>
@@ -2278,9 +2384,16 @@ export function PoBahanView({
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">
                             {r.poKg > 0 ? (
-                              <span className="inline-block px-2.5 py-0.5 rounded-full text-sm font-black bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
-                                {r.poKg}
-                              </span>
+                              <div className="inline-flex flex-col items-end">
+                                <span className="inline-block px-2.5 py-0.5 rounded-full text-sm font-black bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
+                                  {r.poKg}
+                                </span>
+                                {r.packSizeKg && (
+                                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300 mt-0.5">
+                                    ≈ {formatPackEquiv(r.poKg, r.packSizeKg)}
+                                  </span>
+                                )}
+                              </div>
                             ) : (
                               <span className="font-bold text-[#15803D] dark:text-[#22C55E]">
                                 -
@@ -2454,7 +2567,7 @@ export function PoBahanView({
                 data-no-countup
                 className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
               >
-                Pemakaian 12 bahan selama{' '}
+                Pemakaian {itemDefs.length} bahan selama{' '}
                 <b>
                   {summaryWeekDates[0]} s/d{' '}
                   {summaryWeekDates[summaryWeekDates.length - 1]}
@@ -2742,7 +2855,7 @@ export function PoBahanView({
               <span>Riwayat Pemakaian</span>
             </div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-              Pemakaian Hari Sebelumnya (kg) — 12 Bahan PO
+              Pemakaian Hari Sebelumnya (kg) — {itemDefs.length} Bahan PO
             </h2>
             <p
               data-no-countup
@@ -3010,6 +3123,11 @@ export function PoBahanView({
                   ? `${selectedMobileItem.poKg} kg`
                   : '0 kg (Cukup)'}
               </div>
+              {selectedMobileItem.poKg > 0 && selectedMobileItem.packSizeKg && (
+                <div className="text-xs font-bold text-[#0E7490] dark:text-[#67E8F9] mt-0.5">
+                  ≈ {formatPackEquiv(selectedMobileItem.poKg, selectedMobileItem.packSizeKg)} (1 pack = {selectedMobileItem.packSizeKg} kg)
+                </div>
+              )}
               <div className="s3-sub mt-1">
                 Cukup sampai: <b>{selectedMobileItem.enoughUntil}</b>
               </div>

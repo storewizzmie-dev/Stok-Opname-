@@ -24,9 +24,37 @@ export const TRACKED_PRODUCTS = [
   'Daun Bawang',
   'Buah Apel',
   SAMBAL_MATAH_KEY,
+  'Es Tube',
+  'Es Serut',
 ] as const;
 
 export type TrackedProduct = (typeof TRACKED_PRODUCTS)[number];
+
+const TRACKED_PRODUCT_LOOKUP: Record<string, TrackedProduct> = {
+  selada: 'Selada',
+  kubis: 'Kubis',
+  wortel: 'Wortel',
+  strawberry: 'Strawberry',
+  ketimun: 'Ketimun',
+  'jeruk nipis': 'Jeruk Nipis',
+  'daun bawang': 'Daun Bawang',
+  'buah apel': 'Buah Apel',
+  'wip - sambal matah': SAMBAL_MATAH_KEY,
+  'es tube': 'Es Tube',
+  'ice tube': 'Es Tube',
+  'es serut': 'Es Serut',
+  'ice serut': 'Es Serut',
+};
+
+export function canonicalizeTrackedProduct(rawName: unknown): TrackedProduct | null {
+  const norm = String(rawName ?? '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  if (!norm) return null;
+  return TRACKED_PRODUCT_LOOKUP[norm] ?? null;
+}
 
 export type PoReportKind =
   | 'recap'
@@ -78,6 +106,7 @@ export interface PoItemDefinition {
   factor: number;
   defaultMinPo: number;
   isDerivedFromSambal: boolean;
+  packSizeKg?: number;
 }
 
 export interface PoProductMeta {
@@ -209,6 +238,7 @@ export interface PoPreparedAnalytics {
   recipeAnomalies: PoRecipeAnomaly[];
   fallbackMatchedMenus: string[];
   unmatchedMenus: PoUnmatchedMenu[];
+  trackedRecipeMenuCount: number;
 }
 
 export interface PoForecastSample {
@@ -223,6 +253,7 @@ export interface PoItemResult {
   name: string;
   sourceKey: TrackedProduct;
   isDerivedFromSambal: boolean;
+  packSizeKg?: number;
   stockKg: number;
   incomingKg: number;
   incomingByMidDate: Record<string, number>;
@@ -492,9 +523,18 @@ function isSummaryLabel(label: string): boolean {
   return /^(grand\s*)?total\b|^subtotal\b/i.test(label.trim());
 }
 
-function normalizeUnitToKgMultiplier(unitRaw: unknown): number {
+function normalizeUnitToKgMultiplier(
+  unitRaw: unknown,
+  productName?: TrackedProduct | string
+): number {
   const u = cleanCellStr(unitRaw).toLowerCase();
   if (u === 'gr' || u === 'g' || u === 'gram') return 0.001;
+  if (
+    (productName === 'Es Tube' || productName === 'Es Serut') &&
+    (u === 'pack' || u.startsWith('pack ') || u === 'pak' || u === 'bal' || u === 'sak')
+  ) {
+    return 18;
+  }
   return 1;
 }
 
@@ -595,12 +635,13 @@ function parseCsvBufferToRows(buffer: ArrayBuffer): unknown[][] {
  */
 export function parseWeightKg(
   raw: string | number | undefined | null,
-  defaultUnit: 'kg' | 'g' = 'kg'
+  defaultUnit: 'kg' | 'g' = 'kg',
+  packSizeKg?: number
 ): number {
   if (raw === undefined || raw === null) return 0;
   const trimmed = String(raw).trim().toLowerCase();
   if (!trimmed) return 0;
-  const match = trimmed.match(/^([\d.,]+)\s*(kg|g|gr|gram)?$/);
+  const match = trimmed.match(/^([\d.,]+)\s*(kg|g|gr|gram|pack|pak|bal|sak)?$/);
   if (!match) return 0;
   let numStr = match[1];
   const unit = match[2] || defaultUnit;
@@ -614,13 +655,17 @@ export function parseWeightKg(
     numStr = numStr.replace(/,/g, '.');
   } else if (numStr.includes('.')) {
     const dotCount = (numStr.match(/\./g) ?? []).length;
-    if (dotCount >= 2 || (unit !== 'kg' && /^[1-9]\d{0,2}\.\d{3}$/.test(numStr))) {
+    const isGramUnit = unit === 'g' || unit === 'gr' || unit === 'gram';
+    if (dotCount >= 2 || (isGramUnit && /^[1-9]\d{0,2}\.\d{3}$/.test(numStr))) {
       numStr = numStr.replace(/\./g, '');
     }
   }
 
   const num = Number(numStr);
   if (!Number.isFinite(num) || num < 0) return 0;
+  if (unit === 'pack' || unit === 'pak' || unit === 'bal' || unit === 'sak') {
+    return packSizeKg && packSizeKg > 0 ? num * packSizeKg : num;
+  }
   return unit === 'kg' ? num : num / 1000;
 }
 
@@ -646,10 +691,11 @@ function avg(arr: number[]): number {
 }
 
 export function getPoItemDefinitions(params: PoSambalParams): PoItemDefinition[] {
-  const y = Number(params.sambalYieldKg) || 1.7;
-  const gs = (Number(params.gramPerSereh) || 0) / 1000;
-  const gl = (Number(params.gramPerLimau) || 0) / 1000;
-  const gd = (Number(params.gramPerDaunJeruk) || 0) / 1000;
+  const parsedYield = Number(params.sambalYieldKg);
+  const y = Number.isFinite(parsedYield) && parsedYield > 0 ? parsedYield : 1.7;
+  const gs = Math.max(0, Number(params.gramPerSereh) || 0) / 1000;
+  const gl = Math.max(0, Number(params.gramPerLimau) || 0) / 1000;
+  const gd = Math.max(0, Number(params.gramPerDaunJeruk) || 0) / 1000;
 
   return [
     { name: 'Selada', sourceKey: 'Selada', factor: 1, defaultMinPo: 1, isDerivedFromSambal: false },
@@ -664,6 +710,8 @@ export function getPoItemDefinitions(params: PoSambalParams): PoItemDefinition[]
     { name: 'Sereh', sourceKey: SAMBAL_MATAH_KEY, factor: (6 * gs) / y, defaultMinPo: 0, isDerivedFromSambal: true },
     { name: 'Jeruk Limau', sourceKey: SAMBAL_MATAH_KEY, factor: (5 * gl) / y, defaultMinPo: 0, isDerivedFromSambal: true },
     { name: 'Daun Jeruk', sourceKey: SAMBAL_MATAH_KEY, factor: (10 * gd) / y, defaultMinPo: 0, isDerivedFromSambal: true },
+    { name: 'Es Tube', sourceKey: 'Es Tube', factor: 1, defaultMinPo: 0, isDerivedFromSambal: false, packSizeKg: 18 },
+    { name: 'Es Serut', sourceKey: 'Es Serut', factor: 1, defaultMinPo: 0, isDerivedFromSambal: false, packSizeKg: 18 },
   ];
 }
 
@@ -799,7 +847,6 @@ export function parsePoExcelBuffer(
     );
   };
 
-  const trackedSet = new Set<string>(TRACKED_PRODUCTS);
   onProgress?.(70, 'Mengelompokkan dan menghitung data...');
 
   if (kind === 'recap') {
@@ -931,12 +978,13 @@ export function parsePoExcelBuffer(
       allAcc[k][p].m += menuQty;
       totalRows++;
 
-      if (!trackedSet.has(p)) continue;
+      const canonical = canonicalizeTrackedProduct(p);
+      if (!canonical) continue;
       if (!acc[k]) acc[k] = {};
-      if (!acc[k][p]) acc[k][p] = { q: 0, m: 0 };
-      const unitMult = cUnit >= 0 ? normalizeUnitToKgMultiplier(r[cUnit]) : 1;
-      acc[k][p].q += rawQty * unitMult;
-      acc[k][p].m += menuQty;
+      if (!acc[k][canonical]) acc[k][canonical] = { q: 0, m: 0 };
+      const unitMult = cUnit >= 0 ? normalizeUnitToKgMultiplier(r[cUnit], canonical) : 1;
+      acc[k][canonical].q += rawQty * unitMult;
+      acc[k][canonical].m += menuQty;
       matchedRows++;
     }
 
@@ -991,9 +1039,10 @@ export function parsePoExcelBuffer(
     if (!r) continue;
     const p = cleanCellStr(r[cProd]);
     if (!p || isSummaryLabel(p)) continue;
-    if (trackedSet.has(p)) {
-      const unitMult = cUnit >= 0 ? normalizeUnitToKgMultiplier(r[cUnit]) : 1;
-      q[p] = (q[p] || 0) + parsePosNumber(r[cQty], false) * unitMult;
+    const canonical = canonicalizeTrackedProduct(p);
+    if (canonical) {
+      const unitMult = cUnit >= 0 ? normalizeUnitToKgMultiplier(r[cUnit], canonical) : 1;
+      q[canonical] = (q[canonical] || 0) + parsePosNumber(r[cQty], false) * unitMult;
       matchedRows++;
     }
   }
@@ -1162,9 +1211,44 @@ export function preparePoAnalytics(
     { menuName: string; menuCategory: string; totalSold: number; recent7Sold: number; lastDate: string }
   > = {};
 
-  if (store.recipe) {
-    const recipe = store.recipe;
-    const allRecipe = store.allRecipe && Object.keys(store.allRecipe).length > 0 ? store.allRecipe : null;
+  const allRecipe =
+    store.allRecipe && Object.keys(store.allRecipe).length > 0
+      ? store.allRecipe
+      : null;
+
+  // Build effective tracked recipe: start from store.recipe and backfill any newly tracked
+  // products (such as Es Tube & Es Serut) from store.allRecipe + store.allProductMeta so
+  // existing saved datasets work immediately without requiring a re-upload.
+  let effectiveRecipe: PoRecipeData | null = null;
+  if (store.recipe || allRecipe) {
+    effectiveRecipe = {};
+    if (store.recipe) {
+      for (const [k, rec] of Object.entries(store.recipe)) {
+        effectiveRecipe[k] = { ...rec };
+      }
+    }
+    if (allRecipe) {
+      for (const [k, rawRec] of Object.entries(allRecipe)) {
+        for (const [rawProd, nativePerPortion] of Object.entries(rawRec)) {
+          const canonical = canonicalizeTrackedProduct(rawProd);
+          if (!canonical) continue;
+          if (!effectiveRecipe[k]) effectiveRecipe[k] = {};
+          if (effectiveRecipe[k][canonical] === undefined) {
+            const unit = store.allProductMeta?.[rawProd]?.unit;
+            const mult = normalizeUnitToKgMultiplier(unit, canonical);
+            effectiveRecipe[k][canonical] = nativePerPortion * mult;
+          }
+        }
+      }
+    }
+  }
+
+  const trackedRecipeMenuCount = effectiveRecipe
+    ? Object.keys(effectiveRecipe).length
+    : 0;
+
+  if (effectiveRecipe) {
+    const recipe = effectiveRecipe;
     const recipeByMenuName: Record<string, Record<string, number>> = {};
     const allRecipeByMenuName: Record<string, Record<string, number>> = {};
     const variantsByMenu: Record<string, { cat: string; rec: Record<string, number> }[]> = {};
@@ -1458,6 +1542,7 @@ export function preparePoAnalytics(
     recipeAnomalies,
     fallbackMatchedMenus: Array.from(fallbackMatchedSet).sort(),
     unmatchedMenus,
+    trackedRecipeMenuCount,
   };
 }
 
@@ -1812,19 +1897,19 @@ export function calculatePo(
       : '';
 
   const items: PoItemResult[] = defs.map((it) => {
-    const stockKg = parseWeightKg(settings.stockInputs[it.name], 'g');
+    const stockKg = parseWeightKg(settings.stockInputs[it.name], 'g', it.packSizeKg);
     const incomingByMidDate: Record<string, number> = {};
     let incomingKg = 0;
 
     if (usePerDateIncoming) {
       for (const d of midDates) {
         const raw = getIncomingInputForMidDate(settings, d, it.name, midDates);
-        const kg = parseWeightKg(raw, 'kg');
+        const kg = parseWeightKg(raw, 'kg', it.packSizeKg);
         incomingByMidDate[d] = kg;
         incomingKg += kg;
       }
     } else {
-      incomingKg = parseWeightKg(settings.incomingInputs[it.name], 'kg');
+      incomingKg = parseWeightKg(settings.incomingInputs[it.name], 'kg', it.packSizeKg);
     }
 
     const totalAvailableTodayKg = stockKg + incomingKg;
@@ -1950,6 +2035,7 @@ export function calculatePo(
       name: it.name,
       sourceKey: it.sourceKey,
       isDerivedFromSambal: it.isDerivedFromSambal,
+      packSizeKg: it.packSizeKg,
       stockKg,
       incomingKg,
       incomingByMidDate,
@@ -2190,6 +2276,8 @@ const ITEM_MATCH_ALIASES: Record<string, string[]> = {
   Sereh: ['sereh', 'serai'],
   'Jeruk Limau': ['jeruk limau', 'limau'],
   'Daun Jeruk': ['daun jeruk'],
+  'Es Tube': ['es tube', 'ice tube'],
+  'Es Serut': ['es serut', 'ice serut'],
 };
 
 function matchPoItemName(candidateName: string): string | null {
