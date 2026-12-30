@@ -10,7 +10,6 @@ import {
   ChevronRight,
   ClipboardCheck,
   Copy,
-  Database,
   FileSpreadsheet,
   Info,
   Layers,
@@ -21,7 +20,6 @@ import {
   Sparkles,
   Trash2,
   TrendingUp,
-  Truck,
   Upload,
 } from 'lucide-react';
 import { MotionCard, MotionSection } from './AnimationPrimitives';
@@ -30,7 +28,6 @@ import type { StockDataset } from '../lib/stockOpname';
 import type { KedatanganItem } from './KedatanganView';
 import {
   DAYS_ID,
-  TRACKED_PRODUCTS,
   addDaysIso,
   buildCopyPoText,
   buildWeeklySummary,
@@ -38,11 +35,13 @@ import {
   clampLatestWeekWeight,
   clearAllPoDataStorage,
   createDefaultPoSettings,
-  extractIncomingFromKedatangan,
-  extractStockFromLatestOpname,
+  formatCompactDayDateId,
   formatKg1,
   formatKgSmart,
   getDayOfWeekUtc,
+  getIncomingInputForMidDate,
+  getLocalTodayIso,
+  getMidDatesBetween,
   getPoItemDefinitions,
   inspectLatestWeekStatus,
   loadPoSettingsFromStorage,
@@ -163,8 +162,6 @@ function parseExcelInWorker(
 }
 
 export function PoBahanView({
-  stockData,
-  kedatanganItems,
   externalSyncTick = 0,
   onStoreUpdated,
 }: PoBahanViewProps) {
@@ -179,7 +176,8 @@ export function PoBahanView({
   const [expandedSampleItems, setExpandedSampleItems] = useState<
     Record<string, boolean>
   >({});
-  const [historyLimit, setHistoryLimit] = useState<number>(30);
+  const [historyLimit, setHistoryLimit] = useState<number>(14);
+  const [historyDayFilter, setHistoryDayFilter] = useState<number | 'all'>('all');
   const [calcResult, setCalcResult] = useState<PoCalculationOutput | null>(null);
   const [selectedMobileItem, setSelectedMobileItem] =
     useState<PoItemResult | null>(null);
@@ -263,10 +261,63 @@ export function PoBahanView({
     () => Object.keys(analytics.usageByDate).sort().reverse(),
     [analytics.usageByDate]
   );
-  const displayedHistoryDates = useMemo(
-    () => usageDatesDesc.slice(0, historyLimit),
-    [usageDatesDesc, historyLimit]
+  const filteredHistoryDates = useMemo(
+    () =>
+      historyDayFilter === 'all'
+        ? usageDatesDesc
+        : usageDatesDesc.filter((d) => getDayOfWeekUtc(d) === historyDayFilter),
+    [usageDatesDesc, historyDayFilter]
   );
+  const displayedHistoryDates = useMemo(
+    () => filteredHistoryDates.slice(0, historyLimit),
+    [filteredHistoryDates, historyLimit]
+  );
+  const historySummary = useMemo(() => {
+    const avgByItem: Record<string, number> = {};
+    for (const def of itemDefs) avgByItem[def.name] = 0;
+    let salesSum = 0;
+    let salesCount = 0;
+    for (const d of displayedHistoryDates) {
+      const rowUsage = analytics.usageByDate[d] ?? {};
+      for (const def of itemDefs) {
+        avgByItem[def.name] += (rowUsage[def.sourceKey] || 0) * def.factor;
+      }
+      if (store.daily[d] !== undefined && store.daily[d] > 0) {
+        salesSum += store.daily[d];
+        salesCount++;
+      }
+    }
+    const n = displayedHistoryDates.length;
+    if (n > 0) {
+      for (const def of itemDefs) {
+        avgByItem[def.name] = avgByItem[def.name] / n;
+      }
+    }
+    return {
+      avgByItem,
+      avgSales: salesCount > 0 ? salesSum / salesCount : 0,
+    };
+  }, [displayedHistoryDates, itemDefs, analytics.usageByDate, store.daily]);
+
+  const todayIso = useMemo(() => getLocalTodayIso(), []);
+  const midDates = useMemo(
+    () => getMidDatesBetween(settings.stockDate, settings.targetDate),
+    [settings.stockDate, settings.targetDate]
+  );
+  const usePerDateIncoming = midDates.length >= 1 && midDates.length <= 3;
+
+  const emptyLaterMidDates = useMemo(() => {
+    if (midDates.length < 2 || midDates.length > 3) return [];
+    return midDates.slice(1).filter((d) =>
+      itemDefs.every(
+        (it) =>
+          parseWeightKg(
+            getIncomingInputForMidDate(settings, d, it.name, midDates),
+            'kg'
+          ) <= 0
+      )
+    );
+  }, [midDates, itemDefs, settings]);
 
   const toggleSampleRow = (itemName: string) => {
     setExpandedSampleItems((prev) => ({
@@ -480,66 +531,6 @@ export function PoBahanView({
     }
   };
 
-  const handleFillFromOpname = () => {
-    const res = extractStockFromLatestOpname(stockData);
-    if (!res.latestDate || res.count === 0) {
-      setInlineNotice({
-        tone: 'warn',
-        text: 'Belum ada data Stok Opname yang cocok untuk 12 bahan PO.',
-      });
-      return;
-    }
-    const needsTargetShift = !settings.targetDate || res.latestDate >= settings.targetDate;
-    const nextTargetDate = needsTargetShift
-      ? addDaysIso(res.latestDate, 1)
-      : settings.targetDate;
-
-    setSettings((prev) => ({
-      ...prev,
-      stockDate: res.latestDate!,
-      targetDate:
-        !prev.targetDate || res.latestDate! >= prev.targetDate
-          ? addDaysIso(res.latestDate!, 1)
-          : prev.targetDate,
-      stockInputs: {
-        ...prev.stockInputs,
-        ...res.matched,
-      },
-    }));
-    setInlineNotice({
-      tone: 'ok',
-      text: needsTargetShift
-        ? `Stok berhasil diisi untuk ${res.count} bahan dari Stok Opname terbaru (${res.latestDate}). Tanggal sisa stok disinkronkan ke ${res.latestDate} dan tanggal PO disesuaikan ke ${nextTargetDate}.`
-        : `Stok berhasil diisi untuk ${res.count} bahan dari Stok Opname terbaru (${res.latestDate}) dan tanggal sisa stok otomatis disinkronkan. Semua angka masih bisa diedit manual.`,
-    });
-  };
-
-  const handleFillFromKedatangan = () => {
-    const res = extractIncomingFromKedatangan(
-      kedatanganItems,
-      settings.stockDate,
-      settings.targetDate
-    );
-    if (res.count === 0) {
-      setInlineNotice({
-        tone: 'warn',
-        text: `Tidak ditemukan kiriman bahan PO di menu Kedatangan antara ${settings.stockDate} sampai sebelum ${settings.targetDate}.`,
-      });
-      return;
-    }
-    setSettings((prev) => ({
-      ...prev,
-      incomingInputs: {
-        ...prev.incomingInputs,
-        ...res.matched,
-      },
-    }));
-    setInlineNotice({
-      tone: 'ok',
-      text: `Kiriman berhasil diisi untuk ${res.count} bahan dari menu Kedatangan (${res.datesCovered.join(', ')}).`,
-    });
-  };
-
   const handleResetAllData = () => {
     clearAllPoDataStorage();
     setStore({
@@ -572,6 +563,7 @@ export function PoBahanView({
       ...def,
       stockInputs: prev.stockInputs,
       incomingInputs: prev.incomingInputs,
+      incomingByDate: prev.incomingByDate ?? {},
       lastWeeklyUpload: prev.lastWeeklyUpload,
     }));
     setInlineNotice({
@@ -591,6 +583,41 @@ export function PoBahanView({
     setSettings((prev) => ({
       ...prev,
       incomingInputs: { ...prev.incomingInputs, [name]: val },
+    }));
+  };
+
+  const updateIncomingByDateInput = (
+    dateIso: string,
+    name: string,
+    val: string
+  ) => {
+    setSettings((prev) => {
+      const prevForDate = prev.incomingByDate?.[dateIso] ?? {};
+      const nextByDate = {
+        ...(prev.incomingByDate ?? {}),
+        [dateIso]: {
+          ...prevForDate,
+          [name]: val,
+        },
+      };
+      return {
+        ...prev,
+        incomingByDate: nextByDate,
+        incomingInputs:
+          midDates.length === 1 && midDates[0] === dateIso
+            ? { ...prev.incomingInputs, [name]: val }
+            : prev.incomingInputs,
+      };
+    });
+  };
+
+  const applyPoDatePreset = (offsetDaysFromToday: 1 | 2) => {
+    const baseStock = addDaysIso(todayIso, -1);
+    const nextTarget = addDaysIso(todayIso, offsetDaysFromToday);
+    setSettings((prev) => ({
+      ...prev,
+      stockDate: baseStock,
+      targetDate: nextTarget,
     }));
   };
 
@@ -1322,7 +1349,7 @@ export function PoBahanView({
         >
           <label className="block space-y-1">
             <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              Tanggal sisa stok kemarin
+              Tanggal stok awal (tutup toko)
             </span>
             <input
               type="date"
@@ -1333,13 +1360,15 @@ export function PoBahanView({
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
             <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-              Sisa tutup toko kemarin (H-1)
+              {settings.stockDate
+                ? `${formatShortDayDateId(settings.stockDate)} · Sisa tutup toko`
+                : 'Pilih tanggal sisa stok'}
             </span>
           </label>
 
           <label className="block space-y-1">
             <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-              Tanggal PO untuk besok
+              Tanggal target PO (hari pakai)
             </span>
             <input
               type="date"
@@ -1350,7 +1379,9 @@ export function PoBahanView({
               className="w-full px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
             />
             <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-              Hari pemakaian bahan yang dipesan (H+1)
+              {settings.targetDate
+                ? `${formatShortDayDateId(settings.targetDate)} · Jeda ${midDates.length} hari`
+                : 'Pilih tanggal pemakaian PO'}
             </span>
           </label>
 
@@ -1598,76 +1629,261 @@ export function PoBahanView({
         </div>
       </MotionSection>
 
-      {/* SECTION 3: STOK & KIRIMAN PER BAHAN */}
+      {/* SECTION 3: STOK AWAL & KIRIMAN PER TANGGAL JEDA */}
       <MotionSection className="s3-card space-y-4" delay={0.07}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="s3-eyebrow flex items-center gap-1.5">
               <Package className="w-3.5 h-3.5" />
-              <span>3. Stok Sisa Kemarin &amp; Kiriman Hari Ini</span>
+              <span>3. Stok Awal &amp; Kiriman Masuk per Tanggal</span>
             </div>
+            <h2 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
+              Hitung PO untuk{' '}
+              <span className="text-[#1D4ED8] dark:text-[#FF3D8B]">
+                {settings.targetDate
+                  ? formatShortDayDateId(settings.targetDate)
+                  : 'Pilih tanggal'}
+              </span>
+            </h2>
             <p
               data-no-countup
-              className="text-xs text-slate-600 dark:text-slate-300 mt-1"
+              className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
             >
-              Isi <b>Stok sisa kemarin</b> dalam <b>gram</b> (contoh: <b>5673</b> atau <b>5673 gr</b>), sistem otomatis mengubah ke kg. <b>Kiriman hari ini</b> diisi dalam kg (contoh: <b>5</b> atau <b>5,5</b>, atau sertakan satuan <b>gr</b>). Total tersedia hari ini otomatis dijumlahkan.
+              Isi <b>Stok sisa</b> dalam <b>gram</b> (contoh: <b>5673</b>), dan isi <b>Kiriman / PO masuk</b> di tiap hari jeda dalam <b>kg</b> (atau tambahkan <b>gr</b>).
             </p>
           </div>
-
-          {/* Optional Stage 2 Auto-fill Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleFillFromOpname}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
-            >
-              <Database className="w-3.5 h-3.5" />
-              <span>Isi stok dari Stok Opname terbaru</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleFillFromKedatangan}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] text-xs font-bold text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer"
-            >
-              <Truck className="w-3.5 h-3.5" />
-              <span>Isi kiriman dari menu Kedatangan</span>
-            </button>
-          </div>
         </div>
+
+        {/* Inline Date Selector + Quick Presets (H+1 / H+2) + Visual Timeline */}
+        {(() => {
+          const h1Date = addDaysIso(todayIso, 1);
+          const h2Date = addDaysIso(todayIso, 2);
+          const yesterdayIso = addDaysIso(todayIso, -1);
+          const isH1Active =
+            settings.stockDate === yesterdayIso && settings.targetDate === h1Date;
+          const isH2Active =
+            settings.stockDate === yesterdayIso && settings.targetDate === h2Date;
+
+          return (
+            <div
+              data-no-countup
+              className="rounded-2xl p-3.5 sm:p-4 border border-[#93C5FD] dark:border-[#3454A3] bg-[#EFF6FF] dark:bg-[#162755] space-y-3"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-extrabold text-slate-900 dark:text-white">
+                  Atur Tanggal Perhitungan (Hari ini: {formatShortDayDateId(todayIso)})
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => applyPoDatePreset(1)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                      isH1Active
+                        ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white border-[#2563EB] dark:border-[#FF3D8B] shadow-sm'
+                        : 'bg-white dark:bg-[#0F1B3D] text-slate-700 dark:text-white border-[#BFDBFE] dark:border-[#2E4A8F] hover:border-[#2563EB] dark:hover:border-[#FF3D8B]'
+                    }`}
+                  >
+                    PO Besok ({formatCompactDayDateId(h1Date)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyPoDatePreset(2)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                      isH2Active
+                        ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white border-[#2563EB] dark:border-[#FF3D8B] shadow-sm'
+                        : 'bg-white dark:bg-[#0F1B3D] text-slate-700 dark:text-white border-[#BFDBFE] dark:border-[#2E4A8F] hover:border-[#2563EB] dark:hover:border-[#FF3D8B]'
+                    }`}
+                  >
+                    PO Lusa / H+2 ({formatCompactDayDateId(h2Date)})
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      Stok Awal (Tutup Toko)
+                    </div>
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      {settings.stockDate
+                        ? formatShortDayDateId(settings.stockDate)
+                        : '-'}
+                    </div>
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Tanggal stok awal"
+                    value={settings.stockDate}
+                    onChange={(e) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        stockDate: e.target.value,
+                      }))
+                    }
+                    className="px-2 py-1 rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between gap-2 rounded-xl px-3 py-2 border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D]">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#1D4ED8] dark:text-[#FF3D8B]">
+                      Target PO (Hari Pakai)
+                    </div>
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white truncate">
+                      {settings.targetDate
+                        ? formatShortDayDateId(settings.targetDate)
+                        : '-'}
+                    </div>
+                  </div>
+                  <input
+                    type="date"
+                    aria-label="Tanggal target PO"
+                    value={settings.targetDate}
+                    onChange={(e) =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        targetDate: e.target.value,
+                      }))
+                    }
+                    className="px-2 py-1 rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755] text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                  />
+                </label>
+              </div>
+
+              {/* Visual Calculation Flow Timeline */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 pt-1 border-t border-[#BFDBFE] dark:border-[#2E4A8F]">
+                <span className="px-2 py-1 rounded-lg bg-white dark:bg-[#0F1B3D] border border-[#BFDBFE] dark:border-[#2E4A8F]">
+                  Stok {formatCompactDayDateId(settings.stockDate)}
+                </span>
+                {midDates.length > 0 && (
+                  <>
+                    <span className="font-black text-[#16A34A] dark:text-[#22C55E]">+</span>
+                    <span className="px-2 py-1 rounded-lg bg-[#F0FDF4] dark:bg-[#112B3C] text-[#15803D] dark:text-[#22C55E] border border-[#86EFAC] dark:border-[#22C55E]/50">
+                      Kiriman{' '}
+                      {midDates.length <= 3
+                        ? midDates.map((d) => formatCompactDayDateId(d)).join(' & ')
+                        : `${formatCompactDayDateId(midDates[0])} – ${formatCompactDayDateId(
+                            midDates[midDates.length - 1]
+                          )}`}
+                    </span>
+                    <span className="font-black text-[#EA580C] dark:text-[#FF8A1E]">−</span>
+                    <span className="px-2 py-1 rounded-lg bg-[#FFF7ED] dark:bg-[#231E3A] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FDBA74] dark:border-[#FF8A1E]/50">
+                      Pakai jeda ({midDates.length} hari)
+                    </span>
+                  </>
+                )}
+                <span className="font-black text-[#2563EB] dark:text-[#FF3D8B]">→</span>
+                <span className="px-2 py-1 rounded-lg bg-[#2563EB] dark:bg-[#FF3D8B] text-white">
+                  PO {formatCompactDayDateId(settings.targetDate)}
+                </span>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Anti-lupa Reminder when multi-day gap has empty later PO/delivery column */}
+        {emptyLaterMidDates.length > 0 && (
+          <div
+            data-no-countup
+            className="rounded-xl px-3.5 py-2.5 border border-[#FF8A1E] bg-[#FFF7ED] dark:bg-[#231E3A] text-xs font-semibold text-[#C2410C] dark:text-[#FF8A1E] flex items-start gap-2"
+          >
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>
+              Ada <b>{midDates.length} hari jeda</b> sebelum{' '}
+              <b>{formatShortDayDateId(settings.targetDate)}</b>, tetapi kolom kiriman/PO untuk{' '}
+              <b>
+                {emptyLaterMidDates.map((d) => formatShortDayDateId(d)).join(' & ')}
+              </b>{' '}
+              masih kosong semua (0). Jika sudah ada PO yang dipesan untuk hari tersebut, masukkan angkanya di kolom terkait agar PO{' '}
+              <b>{formatCompactDayDateId(settings.targetDate)}</b> tidak dobel.
+            </span>
+          </div>
+        )}
 
         <div data-no-countup className="overflow-x-auto rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]">
           <table className="w-full text-xs sm:text-sm border-collapse tabular-nums">
             <thead>
               <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-700 dark:text-white border-b border-[#BFDBFE] dark:border-[#2E4A8F]">
-                <th className="text-left px-3 py-2.5 font-extrabold whitespace-nowrap">
+                <th className="sticky left-0 z-10 bg-[#EFF6FF] dark:bg-[#1C3066] text-left px-3 py-2.5 font-extrabold whitespace-nowrap border-r border-[#BFDBFE] dark:border-[#2E4A8F]">
                   Bahan
                 </th>
                 <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
-                  Stok sisa kemarin (gram)
+                  <div>Stok Sisa (gram)</div>
+                  <div className="text-[10px] font-bold text-[#1D4ED8] dark:text-[#FF3D8B]">
+                    {settings.stockDate
+                      ? formatCompactDayDateId(settings.stockDate)
+                      : '-'}
+                  </div>
                 </th>
+                {usePerDateIncoming ? (
+                  midDates.map((d, idx) => (
+                    <th
+                      key={d}
+                      className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap"
+                    >
+                      <div>
+                        {idx === 0 ? 'Kiriman' : 'Kiriman / PO'} ({formatCompactDayDateId(d)})
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-300">
+                        {d === todayIso
+                          ? 'Datang hari ini (kg)'
+                          : idx === 0
+                          ? 'Masuk hari jeda 1 (kg)'
+                          : 'PO sudah dipesan (kg)'}
+                      </div>
+                    </th>
+                  ))
+                ) : (
+                  <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
+                    <div>Kiriman Masuk (kg)</div>
+                    <div className="text-[10px] font-bold text-slate-500 dark:text-slate-300">
+                      {midDates.length > 0
+                        ? `${formatCompactDayDateId(midDates[0])} – ${formatCompactDayDateId(
+                            midDates[midDates.length - 1]
+                          )}`
+                        : formatCompactDayDateId(settings.stockDate)}
+                    </div>
+                  </th>
+                )}
                 <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
-                  Kiriman hari ini (kg)
-                </th>
-                <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
-                  Total tersedia hari ini
+                  <div>Total Tersedia</div>
+                  <div className="text-[10px] font-bold text-slate-500 dark:text-slate-300">
+                    {midDates.length > 0
+                      ? `s/d ${formatCompactDayDateId(midDates[midDates.length - 1])}`
+                      : formatCompactDayDateId(settings.targetDate)}
+                  </div>
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
               {itemDefs.map((it) => {
                 const rawStock = settings.stockInputs[it.name] ?? '';
-                const rawInc = settings.incomingInputs[it.name] ?? '';
                 const parsedStock = parseWeightKg(rawStock, 'g');
-                const parsedInc = parseWeightKg(rawInc, 'kg');
-                const totalToday = parsedStock + parsedInc;
-                const hasGramInc = /g/i.test(rawInc) && !/kg/i.test(rawInc);
+                let totalIncKg = 0;
+
+                if (usePerDateIncoming) {
+                  for (const d of midDates) {
+                    totalIncKg += parseWeightKg(
+                      getIncomingInputForMidDate(settings, d, it.name, midDates),
+                      'kg'
+                    );
+                  }
+                } else {
+                  totalIncKg = parseWeightKg(settings.incomingInputs[it.name], 'kg');
+                }
+
+                const totalAvailable = parsedStock + totalIncKg;
+                const rawSingleInc = settings.incomingInputs[it.name] ?? '';
+                const hasGramSingleInc =
+                  /g/i.test(rawSingleInc) && !/kg/i.test(rawSingleInc);
 
                 return (
                   <tr
                     key={it.name}
-                    className="hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E] transition-colors"
+                    className="group hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E] transition-colors"
                   >
-                    <td className="px-3 py-2 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                    <td className="sticky left-0 z-10 bg-white dark:bg-[#13224A] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#182B5E] px-3 py-2 font-bold text-slate-900 dark:text-white whitespace-nowrap border-r border-[#DBEAFE] dark:border-[#243B7A]">
                       <div className="flex items-center gap-2">
                         <span>{it.name}</span>
                         {it.isDerivedFromSambal && (
@@ -1694,27 +1910,66 @@ export function PoBahanView({
                         )}
                       </div>
                     </td>
-                    <td className="px-3 py-1.5 text-right">
-                      <div className="inline-flex flex-col items-end">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="0"
-                          value={rawInc}
-                          onChange={(e) =>
-                            updateIncomingInput(it.name, e.target.value)
-                          }
-                          className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
-                        />
-                        {hasGramInc && parsedInc > 0 && (
-                          <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
-                            = {parsedInc.toFixed(2)} kg
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                    {usePerDateIncoming ? (
+                      midDates.map((d) => {
+                        const rawVal = getIncomingInputForMidDate(
+                          settings,
+                          d,
+                          it.name,
+                          midDates
+                        );
+                        const parsedDayInc = parseWeightKg(rawVal, 'kg');
+                        const hasGram =
+                          /g/i.test(rawVal) && !/kg/i.test(rawVal);
+                        return (
+                          <td key={d} className="px-3 py-1.5 text-right">
+                            <div className="inline-flex flex-col items-end">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                placeholder="0 kg"
+                                value={rawVal}
+                                onChange={(e) =>
+                                  updateIncomingByDateInput(
+                                    d,
+                                    it.name,
+                                    e.target.value
+                                  )
+                                }
+                                className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                              />
+                              {hasGram && parsedDayInc > 0 && (
+                                <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
+                                  = {parsedDayInc.toFixed(2)} kg
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                        );
+                      })
+                    ) : (
+                      <td className="px-3 py-1.5 text-right">
+                        <div className="inline-flex flex-col items-end">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0 kg"
+                            value={rawSingleInc}
+                            onChange={(e) =>
+                              updateIncomingInput(it.name, e.target.value)
+                            }
+                            className="w-24 sm:w-28 px-2.5 py-1.5 text-right rounded-lg border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#0F1B3D] text-xs sm:text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                          />
+                          {hasGramSingleInc && totalIncKg > 0 && (
+                            <span className="text-[10px] text-slate-500 dark:text-slate-300 mt-0.5">
+                              = {totalIncKg.toFixed(2)} kg
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-right font-extrabold text-[#1D4ED8] dark:text-[#FF3D8B] whitespace-nowrap">
-                      {formatKg1(totalToday)} kg
+                      {formatKg1(totalAvailable)} kg
                     </td>
                   </tr>
                 );
@@ -1851,11 +2106,11 @@ export function PoBahanView({
                           ) : null}
                         </div>
                         <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-                          Tersedia hari ini{' '}
+                          Tersedia{' '}
                           <b className="text-[#1D4ED8] dark:text-white">
                             {formatKgSmart(r.totalAvailableTodayKg)} kg
                           </b>{' '}
-                          · Sisa besok{' '}
+                          · Sisa awal {formatCompactDayDateId(calcResult.targetDate)}{' '}
                           <b
                             className={
                               isShort
@@ -1895,6 +2150,21 @@ export function PoBahanView({
             </div>
 
             {/* Desktop Wide Table (>= 768px) with Expandable "Sampel yang dipakai" */}
+            {(() => {
+              const calcStockLabel = formatCompactDayDateId(calcResult.stockDate);
+              const calcTargetLabel = formatCompactDayDateId(calcResult.targetDate);
+              const calcMidLabel =
+                calcResult.midDates.length === 1
+                  ? formatCompactDayDateId(calcResult.midDates[0])
+                  : calcResult.midDates.length > 1
+                  ? `${formatCompactDayDateId(
+                      calcResult.midDates[0]
+                    )} – ${formatCompactDayDateId(
+                      calcResult.midDates[calcResult.midDates.length - 1]
+                    )}`
+                  : 'Tanpa jeda';
+
+              return (
             <div
               data-no-countup
               className="hidden md:block overflow-x-auto rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]"
@@ -1906,22 +2176,37 @@ export function PoBahanView({
                       Bahan
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Stok sisa kemarin
+                      <div>Stok Awal</div>
+                      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                        {calcStockLabel}
+                      </div>
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Kiriman hari ini
+                      <div>Kiriman Masuk</div>
+                      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                        {calcMidLabel}
+                      </div>
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Total tersedia hari ini
+                      Total Tersedia
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Terpakai hari ini
+                      <div>Terpakai Jeda</div>
+                      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                        {calcMidLabel}
+                      </div>
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Sisa untuk besok
+                      <div>Sisa Awal</div>
+                      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                        {calcTargetLabel}
+                      </div>
                     </th>
                     <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                      Target besok
+                      <div>Target Pakai</div>
+                      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                        {calcTargetLabel}
+                      </div>
                     </th>
                     <th className="text-right px-3 py-2.5 font-extrabold whitespace-nowrap">
                       PO (kg)
@@ -1951,6 +2236,11 @@ export function PoBahanView({
                           <td className="px-3 py-2.5 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
                             <div className="flex flex-col gap-1">
                               <span>{r.name}</span>
+                              {r.stockoutDates.length > 0 && (
+                                <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-[#2D1633] text-rose-700 dark:text-rose-300 border border-rose-400">
+                                  habis di {r.stockoutDates.map((d) => formatCompactDayDateId(d)).join(', ')}
+                                </span>
+                              )}
                               {r.usedFallbackSamples ? (
                                 <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
                                   estimasi hari lain ({r.sampleCount})
@@ -2115,6 +2405,8 @@ export function PoBahanView({
                 </tbody>
               </table>
             </div>
+              );
+            })()}
 
             {/* Method Explanation Note */}
             <div
@@ -2450,8 +2742,17 @@ export function PoBahanView({
               <span>Riwayat Pemakaian</span>
             </div>
             <h2 className="text-base font-extrabold text-slate-900 dark:text-white mt-0.5">
-              Pemakaian Hari Sebelumnya (kg)
+              Pemakaian Hari Sebelumnya (kg) — 12 Bahan PO
             </h2>
+            <p
+              data-no-countup
+              className="text-xs text-slate-600 dark:text-slate-300 mt-0.5"
+            >
+              {historyDayFilter === 'all'
+                ? `Menampilkan ${displayedHistoryDates.length} dari ${filteredHistoryDates.length} hari tercatat.`
+                : `Menampilkan ${displayedHistoryDates.length} hari ${DAYS_ID[historyDayFilter]} (dari total ${filteredHistoryDates.length} hari ${DAYS_ID[historyDayFilter]}).`}{' '}
+              Bahan sambal matah (Bawang Merah, Sereh, Jeruk Limau, Daun Jeruk) dihitung otomatis dari resep.
+            </p>
           </div>
 
           <div
@@ -2460,8 +2761,7 @@ export function PoBahanView({
           >
             {[
               { label: '14 hari', val: 14 },
-              { label: '30 hari', val: 30 },
-              { label: 'Semua hari', val: 9999 },
+              { label: 'Semua', val: 9999 },
             ].map((opt) => {
               const active = historyLimit === opt.val;
               return (
@@ -2482,34 +2782,90 @@ export function PoBahanView({
           </div>
         </div>
 
+        {/* Day-of-Week Filter Bar (Semua / Senin .. Minggu) */}
+        <div
+          data-no-countup
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          {(
+            [
+              { label: 'Semua Hari', val: 'all' as const },
+              { label: 'Senin', val: 1 },
+              { label: 'Selasa', val: 2 },
+              { label: 'Rabu', val: 3 },
+              { label: 'Kamis', val: 4 },
+              { label: 'Jumat', val: 5 },
+              { label: 'Sabtu', val: 6 },
+              { label: 'Minggu', val: 0 },
+            ] as const
+          ).map((opt) => {
+            const active = historyDayFilter === opt.val;
+            return (
+              <button
+                key={String(opt.val)}
+                type="button"
+                onClick={() => setHistoryDayFilter(opt.val)}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white border-[#2563EB] dark:border-[#FF3D8B] shadow-sm'
+                    : 'bg-white dark:bg-[#162755] text-slate-700 dark:text-slate-200 border-[#BFDBFE] dark:border-[#2E4A8F] hover:border-[#2563EB] dark:hover:border-[#FF3D8B]'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+
         {displayedHistoryDates.length === 0 ? (
           <div className="rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#F8FAFC] dark:bg-[#162755] p-6 text-center text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-            Belum ada data pemakaian harian. Upload file <b>Sales Menu Recapitulation By Time Report</b> dan{' '}
-            <b>Sales Menu Material Usage Report</b> terlebih dahulu.
+            {usageDatesDesc.length === 0 ? (
+              <>
+                Belum ada data pemakaian harian. Upload file{' '}
+                <b>Sales Menu Recapitulation By Time Report</b> dan{' '}
+                <b>Sales Menu Material Usage Report</b> terlebih dahulu.
+              </>
+            ) : (
+              <>
+                Belum ada data untuk hari{' '}
+                <b>
+                  {historyDayFilter === 'all'
+                    ? 'yang dipilih'
+                    : DAYS_ID[historyDayFilter]}
+                </b>
+                .
+              </>
+            )}
           </div>
         ) : (
           <div
             data-no-countup
-            className="overflow-auto max-h-[480px] rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]"
+            className="overflow-auto max-h-[500px] rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F]"
           >
             <table className="w-full text-xs border-collapse tabular-nums">
-              <thead className="sticky top-0 z-10">
+              <thead className="sticky top-0 z-20">
                 <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] text-slate-700 dark:text-white border-b border-[#BFDBFE] dark:border-[#2E4A8F]">
-                  <th className="text-left px-3 py-2.5 font-extrabold whitespace-nowrap">
-                    Tanggal
-                  </th>
-                  <th className="text-left px-2.5 py-2.5 font-extrabold whitespace-nowrap">
-                    Hari
+                  <th className="sticky left-0 z-30 bg-[#EFF6FF] dark:bg-[#1C3066] text-left px-3 py-2.5 font-extrabold whitespace-nowrap border-r border-[#BFDBFE] dark:border-[#2E4A8F] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.14)]">
+                    Tanggal / Hari
                   </th>
                   <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
                     Penjualan (jt)
                   </th>
-                  {TRACKED_PRODUCTS.map((p) => (
+                  {itemDefs.map((def) => (
                     <th
-                      key={p}
+                      key={def.name}
                       className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap"
                     >
-                      {p.replace('WIP - ', '')}
+                      <div>{def.name}</div>
+                      <div
+                        className={`text-[10px] font-bold ${
+                          def.isDerivedFromSambal
+                            ? 'text-[#1D4ED8] dark:text-[#FF3D8B]'
+                            : 'text-slate-500 dark:text-slate-300'
+                        }`}
+                      >
+                        {def.isDerivedFromSambal ? 'kg · Sambal' : '(kg)'}
+                      </div>
                     </th>
                   ))}
                 </tr>
@@ -2520,27 +2876,39 @@ export function PoBahanView({
                   const isLatestWeek = latestWeekDateSet.has(d);
                   const salesVal = store.daily[d];
                   const rowUsage = analytics.usageByDate[d] ?? {};
+                  const dayName = DAYS_ID[getDayOfWeekUtc(d)];
+                  const stickyCellBg = isOutlier
+                    ? 'bg-[#FFF7ED] dark:bg-[#2A203B]'
+                    : isLatestWeek
+                    ? 'bg-[#EFF6FF] dark:bg-[#1A2E66]'
+                    : 'bg-white dark:bg-[#13224A] group-hover:bg-[#F8FAFC] dark:group-hover:bg-[#182B5E]';
+
                   return (
                     <tr
                       key={d}
                       className={
                         isOutlier
-                          ? `bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] font-bold ${
-                              isLatestWeek
-                                ? 'border-l-4 border-l-[#2563EB] dark:border-l-[#FF3D8B]'
-                                : ''
-                            }`
+                          ? 'group bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] font-bold'
                           : isLatestWeek
-                          ? 'bg-[#EFF6FF] dark:bg-[#1A2E66] text-slate-900 dark:text-white border-l-4 border-l-[#2563EB] dark:border-l-[#FF3D8B]'
-                          : 'text-slate-800 dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E]'
+                          ? 'group bg-[#EFF6FF] dark:bg-[#1A2E66] text-slate-900 dark:text-white'
+                          : 'group text-slate-800 dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-[#182B5E]'
                       }
                     >
-                      <td className="px-3 py-2 whitespace-nowrap font-bold">
+                      <td
+                        className={`sticky left-0 z-10 ${stickyCellBg} px-3 py-2 whitespace-nowrap font-bold border-r border-[#DBEAFE] dark:border-[#243B7A] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.12)] ${
+                          isLatestWeek
+                            ? 'border-l-4 border-l-[#2563EB] dark:border-l-[#FF3D8B]'
+                            : ''
+                        }`}
+                      >
                         <div className="flex items-center gap-1.5">
-                          <span>{d}</span>
+                          <span className="font-extrabold">{d}</span>
+                          <span className="text-[11px] font-bold opacity-80">
+                            {dayName.slice(0, 3)}
+                          </span>
                           {isLatestWeek && (
                             <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#DBEAFE] dark:bg-[#243B7A] text-[#1D4ED8] dark:text-[#FF3D8B] border border-[#93C5FD] dark:border-[#3B5CC4]">
-                              Minggu baru
+                              Baru
                             </span>
                           )}
                           {isOutlier && (
@@ -2550,24 +2918,47 @@ export function PoBahanView({
                           )}
                         </div>
                       </td>
-                      <td className="px-2.5 py-2 whitespace-nowrap">
-                        {DAYS_ID[getDayOfWeekUtc(d)]}
-                      </td>
                       <td className="px-2.5 py-2 text-right whitespace-nowrap">
-                        {salesVal ? formatKg1(salesVal / 1e6) : '-'}
+                        {salesVal ? `${formatKg1(salesVal / 1e6)} jt` : '-'}
                       </td>
-                      {TRACKED_PRODUCTS.map((p) => (
-                        <td
-                          key={p}
-                          className="px-2.5 py-2 text-right whitespace-nowrap"
-                        >
-                          {formatKg1(rowUsage[p] || 0)}
-                        </td>
-                      ))}
+                      {itemDefs.map((def) => {
+                        const kg = (rowUsage[def.sourceKey] || 0) * def.factor;
+                        return (
+                          <td
+                            key={def.name}
+                            className="px-2.5 py-2 text-right whitespace-nowrap"
+                          >
+                            {formatKgSmart(kg)} kg
+                          </td>
+                        );
+                      })}
                     </tr>
                   );
                 })}
               </tbody>
+              <tfoot className="border-t-2 border-[#93C5FD] dark:border-[#3454A3]">
+                <tr className="bg-[#EFF6FF] dark:bg-[#1C3066] font-extrabold text-slate-900 dark:text-white">
+                  <td className="sticky left-0 z-10 bg-[#EFF6FF] dark:bg-[#1C3066] px-3 py-2.5 whitespace-nowrap border-r border-[#BFDBFE] dark:border-[#2E4A8F] shadow-[2px_0_6px_-2px_rgba(15,23,42,0.14)]">
+                    Rata-rata{' '}
+                    {historyDayFilter === 'all'
+                      ? `(${displayedHistoryDates.length} hari)`
+                      : `${DAYS_ID[historyDayFilter]} (${displayedHistoryDates.length}×)`}
+                  </td>
+                  <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                    {historySummary.avgSales > 0
+                      ? `${formatKg1(historySummary.avgSales / 1e6)} jt`
+                      : '-'}
+                  </td>
+                  {itemDefs.map((def) => (
+                    <td
+                      key={def.name}
+                      className="px-2.5 py-2.5 text-right whitespace-nowrap text-[#1D4ED8] dark:text-[#FF3D8B]"
+                    >
+                      {formatKgSmart(historySummary.avgByItem[def.name] || 0)} kg
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
             </table>
           </div>
         )}
@@ -2578,7 +2969,7 @@ export function PoBahanView({
         >
           <span className="inline-flex items-center gap-2">
             <span className="inline-block w-3 h-3 rounded bg-[#2563EB] dark:bg-[#FF3D8B] shrink-0" />
-            <span>Garis tepi &amp; label <b>Minggu baru</b> menandai 7 hari minggu terbaru.</span>
+            <span>Garis tepi &amp; label <b>Baru</b> menandai 7 hari minggu terbaru.</span>
           </span>
           <span className="inline-flex items-center gap-2">
             <span className="inline-block w-3 h-3 rounded bg-[#FF8A1E] shrink-0" />
@@ -2721,29 +3112,40 @@ export function PoBahanView({
                 <>
                   <dl className="s3-fields">
                     <div className="s3-field">
-                      <dt>Stok sisa kemarin</dt>
+                      <dt>Stok awal</dt>
                       <div className={dateSubClass}>{stockDateLabel}</div>
                       <dd>{formatKgSmart(selectedMobileItem.stockKg)} kg</dd>
                     </div>
                     <div className="s3-field">
-                      <dt>Kiriman hari ini</dt>
-                      <div className={dateSubClass}>{midDateLabel}</div>
+                      <dt>Kiriman masuk</dt>
+                      <div className={dateSubClass}>
+                        {activeMidDates.length > 1
+                          ? activeMidDates
+                              .map(
+                                (d) =>
+                                  `${formatCompactDayDateId(d)}: ${formatKgSmart(
+                                    selectedMobileItem.incomingByMidDate?.[d] || 0
+                                  )} kg`
+                              )
+                              .join(' · ')
+                          : midDateLabel}
+                      </div>
                       <dd>{formatKgSmart(selectedMobileItem.incomingKg)} kg</dd>
                     </div>
                     <div className="s3-field">
-                      <dt>Total tersedia hari ini</dt>
+                      <dt>Total tersedia</dt>
                       <div className={dateSubClass}>{midDateLabel}</div>
                       <dd className="text-[#1D4ED8] dark:text-[#FF3D8B] font-extrabold">
                         {formatKgSmart(selectedMobileItem.totalAvailableTodayKg)} kg
                       </dd>
                     </div>
                     <div className="s3-field">
-                      <dt>Perkiraan terpakai hari ini</dt>
+                      <dt>Terpakai jeda</dt>
                       <div className={dateSubClass}>{usedMidDateLabel}</div>
                       <dd>{formatKgSmart(selectedMobileItem.usedBetweenKg)} kg</dd>
                     </div>
                     <div className="s3-field">
-                      <dt>Perkiraan sisa besok</dt>
+                      <dt>Perkiraan sisa awal</dt>
                       <div className={dateSubClass}>{targetDateLabel}</div>
                       <dd
                         className={
@@ -2756,7 +3158,7 @@ export function PoBahanView({
                       </dd>
                     </div>
                     <div className="s3-field">
-                      <dt>Target kebutuhan besok</dt>
+                      <dt>Target kebutuhan</dt>
                       <div className={dateSubClass}>{targetDateLabel}</div>
                       <dd>{formatKgSmart(selectedMobileItem.targetNeedKg)} kg</dd>
                     </div>

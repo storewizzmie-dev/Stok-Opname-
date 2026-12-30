@@ -67,6 +67,7 @@ export interface PoSettings extends PoSambalParams {
   minPoByItem: Record<string, number>;
   stockInputs: Record<string, string>;
   incomingInputs: Record<string, string>;
+  incomingByDate?: Record<string, Record<string, string>>;
   stockInputUnit?: 'g';
   lastWeeklyUpload: PoWeeklyUploadMeta | null;
 }
@@ -224,10 +225,12 @@ export interface PoItemResult {
   isDerivedFromSambal: boolean;
   stockKg: number;
   incomingKg: number;
+  incomingByMidDate: Record<string, number>;
   totalAvailableTodayKg: number;
   usedBetweenKg: number;
   actualMidDateCount: number;
   forecastMidDateCount: number;
+  stockoutDates: string[];
   initialRemainingKg: number;
   targetNeedKg: number;
   rawForecastTargetKg: number;
@@ -693,9 +696,45 @@ export function createDefaultPoSettings(): PoSettings {
     minPoByItem,
     stockInputs,
     incomingInputs,
+    incomingByDate: {},
     stockInputUnit: 'g',
     lastWeeklyUpload: null,
   };
+}
+
+export function getMidDatesBetween(
+  stockDate: string,
+  targetDate: string
+): string[] {
+  const midDates: string[] = [];
+  if (stockDate && targetDate && stockDate < targetDate) {
+    for (
+      let d = addDaysIso(stockDate, 1);
+      d < targetDate;
+      d = addDaysIso(d, 1)
+    ) {
+      midDates.push(d);
+      if (midDates.length > 60) break;
+    }
+  }
+  return midDates;
+}
+
+export function getIncomingInputForMidDate(
+  settings: PoSettings,
+  dateIso: string,
+  itemName: string,
+  midDates: string[]
+): string {
+  const byDate = settings.incomingByDate?.[dateIso];
+  if (byDate && Object.prototype.hasOwnProperty.call(byDate, itemName)) {
+    return byDate[itemName] ?? '';
+  }
+  // Backward-compatible fallback when a single gap day has not yet been edited in incomingByDate
+  if (midDates.length === 1 && byDate === undefined) {
+    return settings.incomingInputs?.[itemName] ?? '';
+  }
+  return '';
 }
 
 export function detectPoReportKindFromA1(a1Text: string): PoReportKind | null {
@@ -1756,24 +1795,38 @@ export function calculatePo(
   const bufferMult = 1 + bufferPct / 100;
   const defs = getPoItemDefinitions(settings);
 
-  const midDates: string[] = [];
-  if (stockDate < targetDate) {
-    for (
-      let d = addDaysIso(stockDate, 1);
-      d < targetDate;
-      d = addDaysIso(d, 1)
-    ) {
-      midDates.push(d);
-      if (midDates.length > 60) break;
-    }
-  }
+  const midDates = getMidDatesBetween(stockDate, targetDate);
+  const usePerDateIncoming = midDates.length >= 1 && midDates.length <= 3;
 
   const last7Dates = allUsageDates.slice(-7);
   const lastDate = allUsageDates[allUsageDates.length - 1];
+  const stockShortLabel = formatCompactDayDateId(stockDate);
+  const targetShortLabel = formatCompactDayDateId(targetDate);
+  const midRangeLabel =
+    midDates.length === 1
+      ? formatCompactDayDateId(midDates[0])
+      : midDates.length > 1
+      ? `${formatCompactDayDateId(midDates[0])} – ${formatCompactDayDateId(
+          midDates[midDates.length - 1]
+        )}`
+      : '';
 
   const items: PoItemResult[] = defs.map((it) => {
     const stockKg = parseWeightKg(settings.stockInputs[it.name], 'g');
-    const incomingKg = parseWeightKg(settings.incomingInputs[it.name], 'kg');
+    const incomingByMidDate: Record<string, number> = {};
+    let incomingKg = 0;
+
+    if (usePerDateIncoming) {
+      for (const d of midDates) {
+        const raw = getIncomingInputForMidDate(settings, d, it.name, midDates);
+        const kg = parseWeightKg(raw, 'kg');
+        incomingByMidDate[d] = kg;
+        incomingKg += kg;
+      }
+    } else {
+      incomingKg = parseWeightKg(settings.incomingInputs[it.name], 'kg');
+    }
+
     const totalAvailableTodayKg = stockKg + incomingKg;
     const minPoKg = 0;
 
@@ -1804,17 +1857,43 @@ export function calculatePo(
     let usedBetweenKg = 0;
     let actualMidDateCount = 0;
     let forecastMidDateCount = 0;
-    for (const d of midDates) {
-      if (analytics.usageByDate[d]) {
-        usedBetweenKg += actualUsageOn(d);
-        actualMidDateCount++;
-      } else {
-        usedBetweenKg += F(d);
-        forecastMidDateCount++;
+    const stockoutDates: string[] = [];
+    let initialRemainingKg = totalAvailableTodayKg;
+
+    if (usePerDateIncoming) {
+      // Physically accurate day-by-day simulation: closing stock cannot go below 0
+      let runningStock = stockKg;
+      for (const d of midDates) {
+        const incOnDay = incomingByMidDate[d] || 0;
+        const hasActual = Boolean(analytics.usageByDate[d]);
+        const usedOnDay = hasActual ? actualUsageOn(d) : F(d);
+        if (hasActual) actualMidDateCount++;
+        else forecastMidDateCount++;
+        usedBetweenKg += usedOnDay;
+        runningStock = runningStock + incOnDay - usedOnDay;
+        if (runningStock < -1e-9) {
+          stockoutDates.push(d);
+          runningStock = 0;
+        }
       }
+      initialRemainingKg = Math.max(0, runningStock);
+    } else if (midDates.length > 0) {
+      for (const d of midDates) {
+        if (analytics.usageByDate[d]) {
+          usedBetweenKg += actualUsageOn(d);
+          actualMidDateCount++;
+        } else {
+          usedBetweenKg += F(d);
+          forecastMidDateCount++;
+        }
+      }
+      const rawRem = totalAvailableTodayKg - usedBetweenKg;
+      if (rawRem < -1e-9) {
+        stockoutDates.push(midDates[midDates.length - 1]);
+      }
+      initialRemainingKg = Math.max(0, rawRem);
     }
 
-    const initialRemainingKg = totalAvailableTodayKg - usedBetweenKg;
     const rawForecastTargetKg = targetDetailed.forecastKg * it.factor;
     const weightedBaseAvgKg = targetDetailed.weightedBaseAvgKg * it.factor;
     const targetNeedKg = rawForecastTargetKg * bufferMult;
@@ -1824,21 +1903,28 @@ export function calculatePo(
     if (poKg <= 0) poKg = 0;
     const usedMinPoOverride = false;
 
-    const midUsageLabel =
+    const midUsageType =
       actualMidDateCount > 0 && forecastMidDateCount === 0
-        ? 'terpakai aktual jeda hari'
+        ? 'terpakai aktual'
         : actualMidDateCount > 0
-        ? 'terpakai jeda hari (aktual + perkiraan)'
-        : 'perkiraan terpakai hari ini';
+        ? 'terpakai (aktual + estimasi)'
+        : 'estimasi terpakai';
+
+    const stockoutNote =
+      stockoutDates.length > 0
+        ? ` (stok sempat habis di ${stockoutDates
+            .map((d) => formatCompactDayDateId(d))
+            .join(', ')})`
+        : '';
 
     const reason =
-      usedBetweenKg > 0
+      midDates.length > 0 && usedBetweenKg > 0
         ? gapKg > 0
-          ? `Total tersedia hari ini ${formatKgSmart(totalAvailableTodayKg)} kg, ${midUsageLabel} ${formatKgSmart(usedBetweenKg)} kg → sisa besok ${formatKgSmart(initialRemainingKg)} kg (kurang dari target ${formatKgSmart(targetNeedKg)} kg).`
-          : `Total tersedia hari ini ${formatKgSmart(totalAvailableTodayKg)} kg, ${midUsageLabel} ${formatKgSmart(usedBetweenKg)} kg → sisa besok ${formatKgSmart(initialRemainingKg)} kg (sudah cukup di atas target ${formatKgSmart(targetNeedKg)} kg).`
+          ? `Stok ${stockShortLabel} (${formatKgSmart(stockKg)} kg) + kiriman ${formatKgSmart(incomingKg)} kg − ${midUsageType} ${formatKgSmart(usedBetweenKg)} kg (${midRangeLabel})${stockoutNote} → sisa awal ${targetShortLabel}: ${formatKgSmart(initialRemainingKg)} kg (kurang dari target ${formatKgSmart(targetNeedKg)} kg).`
+          : `Stok ${stockShortLabel} (${formatKgSmart(stockKg)} kg) + kiriman ${formatKgSmart(incomingKg)} kg − ${midUsageType} ${formatKgSmart(usedBetweenKg)} kg (${midRangeLabel})${stockoutNote} → sisa awal ${targetShortLabel}: ${formatKgSmart(initialRemainingKg)} kg (cukup di atas target ${formatKgSmart(targetNeedKg)} kg).`
         : gapKg > 0
-        ? `Total tersedia hari ini ${formatKgSmart(totalAvailableTodayKg)} kg (kurang dari target ${formatKgSmart(targetNeedKg)} kg).`
-        : `Total tersedia hari ini ${formatKgSmart(totalAvailableTodayKg)} kg (sudah cukup di atas target ${formatKgSmart(targetNeedKg)} kg).`;
+        ? `Total tersedia ${formatKgSmart(totalAvailableTodayKg)} kg (kurang dari target ${targetShortLabel} ${formatKgSmart(targetNeedKg)} kg).`
+        : `Total tersedia ${formatKgSmart(totalAvailableTodayKg)} kg (cukup di atas target ${targetShortLabel} ${formatKgSmart(targetNeedKg)} kg).`;
 
     let remSim = initialRemainingKg + poKg;
     let simDate = targetDate;
@@ -1866,10 +1952,12 @@ export function calculatePo(
       isDerivedFromSambal: it.isDerivedFromSambal,
       stockKg,
       incomingKg,
+      incomingByMidDate,
       totalAvailableTodayKg,
       usedBetweenKg,
       actualMidDateCount,
       forecastMidDateCount,
+      stockoutDates,
       initialRemainingKg,
       targetNeedKg,
       rawForecastTargetKg,
@@ -2048,6 +2136,7 @@ export function loadPoSettingsFromStorage(): PoSettings {
         ...defaults.incomingInputs,
         ...(parsed.incomingInputs ?? {}),
       },
+      incomingByDate: parsed.incomingByDate ?? {},
     };
   } catch {
     return defaults;
@@ -2179,10 +2268,12 @@ export function extractIncomingFromKedatangan(
   targetDate: string
 ): {
   matched: Record<string, string>;
+  matchedByDate: Record<string, Record<string, string>>;
   count: number;
   datesCovered: string[];
 } {
   const matchedKg: Record<string, number> = {};
+  const matchedKgByDate: Record<string, Record<string, number>> = {};
   const datesSet = new Set<string>();
 
   for (const it of items) {
@@ -2194,7 +2285,10 @@ export function extractIncomingFromKedatangan(
     if (unit === 'gram' || unit === 'gr' || unit === 'g') {
       kg = kg / 1000;
     }
-    matchedKg[poName] = (matchedKg[poName] || 0) + Math.max(0, kg);
+    const safeKg = Math.max(0, kg);
+    matchedKg[poName] = (matchedKg[poName] || 0) + safeKg;
+    if (!matchedKgByDate[it.dt]) matchedKgByDate[it.dt] = {};
+    matchedKgByDate[it.dt][poName] = (matchedKgByDate[it.dt][poName] || 0) + safeKg;
     datesSet.add(it.dt);
   }
 
@@ -2202,8 +2296,16 @@ export function extractIncomingFromKedatangan(
   for (const [k, v] of Object.entries(matchedKg)) {
     matched[k] = Number(v.toFixed(3)).toString();
   }
+  const matchedByDate: Record<string, Record<string, string>> = {};
+  for (const [dt, byItem] of Object.entries(matchedKgByDate)) {
+    matchedByDate[dt] = {};
+    for (const [k, v] of Object.entries(byItem)) {
+      matchedByDate[dt][k] = Number(v.toFixed(3)).toString();
+    }
+  }
   return {
     matched,
+    matchedByDate,
     count: Object.keys(matched).length,
     datesCovered: Array.from(datesSet).sort(),
   };
