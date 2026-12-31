@@ -1032,8 +1032,8 @@ export function classifyStockState(
   diffVal: number,
   diffQty = 0
 ): 'neg' | 'pos' | 'zero' {
-  if (diffVal < -0.5) return 'neg';
-  if (diffVal > 0.5) return 'pos';
+  if (diffVal < -1e-4) return 'neg';
+  if (diffVal > 1e-4) return 'pos';
   if (diffQty < -1e-9) return 'neg';
   if (diffQty > 1e-9) return 'pos';
   return 'zero';
@@ -1059,11 +1059,33 @@ function resolveConversionFactor(
   rule: ConversionRule,
   unitLower: string
 ): number {
-  if (unitLower === 'dos' || unitLower === 'dus') {
+  const cleaned = unitLower.replace(/\s+/g, ' ').trim();
+  if (
+    cleaned === 'dos' ||
+    cleaned === 'dus' ||
+    /^d[ou]s\s*@/.test(cleaned)
+  ) {
     return rule.dosMultiplier;
   }
-  if (rule.otherUnits && unitLower in rule.otherUnits) {
-    return rule.otherUnits[unitLower];
+  if (rule.otherUnits && cleaned in rule.otherUnits) {
+    return rule.otherUnits[cleaned];
+  }
+  if (rule.otherUnits) {
+    if ((cleaned === 'jerigen' || cleaned === 'jrg' || cleaned === 'jrgn')) {
+      return rule.otherUnits.jerigen ?? rule.otherUnits.jrg ?? 1;
+    }
+    if (cleaned === 'botol' || cleaned === 'btl') {
+      return rule.otherUnits.botol ?? rule.otherUnits.btl ?? 1;
+    }
+    if (
+      (cleaned === 'pack' ||
+        cleaned === 'pak' ||
+        cleaned === 'pck' ||
+        /^pack\s*@/.test(cleaned)) &&
+      rule.otherUnits.pack
+    ) {
+      return rule.otherUnits.pack;
+    }
   }
   return 1;
 }
@@ -1088,17 +1110,62 @@ export function formatCompactRupiah(amount: number): string {
   return formatRupiah(amount, true);
 }
 
-export function formatQty(qty: number): string {
-  return Math.abs(Math.round(qty * 100) / 100).toLocaleString('id-ID', {
+export function formatExactRupiah(amount: number, isUnitPrice = false): string {
+  if (!Number.isFinite(amount)) return 'Rp 0';
+  const abs = Math.abs(amount);
+  if (abs < 1e-6) return 'Rp 0';
+
+  const clean6 = Math.round(abs * 1e6) / 1e6;
+
+  // Small unit prices or sub-rupiah diffs: keep up to 4 decimals so they never round down to Rp 0
+  if (clean6 < 1 || (isUnitPrice && clean6 < 10)) {
+    const clean4 = Math.round(clean6 * 1e4) / 1e4;
+    if (Math.abs(clean4 - Math.round(clean4)) < 1e-6 && clean4 >= 1) {
+      return `Rp ${Math.round(clean4).toLocaleString('id-ID', {
+        maximumFractionDigits: 0,
+      })}`;
+    }
+    if (clean4 < 1e-4) {
+      return `Rp ${clean6.toLocaleString('id-ID', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 6,
+      })}`;
+    }
+    return `Rp ${clean4.toLocaleString('id-ID', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    })}`;
+  }
+
+  // Standard Rupiah precision matching Excel's #,##0.00 display (omitting ,00 for exact whole rupiah)
+  const rounded2 = Math.round(clean6 * 100) / 100;
+  if (Math.abs(rounded2 - Math.round(rounded2)) < 1e-6) {
+    return `Rp ${Math.round(rounded2).toLocaleString('id-ID', {
+      maximumFractionDigits: 0,
+    })}`;
+  }
+  return `Rp ${rounded2.toLocaleString('id-ID', {
+    minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+  })}`;
+}
+
+export function formatQty(qty: number): string {
+  if (!Number.isFinite(qty)) return '0';
+  const clean = Math.round(Math.abs(qty) * 1e6) / 1e6;
+  if (clean < 1e-6) return '0';
+  return clean.toLocaleString('id-ID', {
+    maximumFractionDigits: 6,
   });
 }
 
 export function formatSignedQty(qty: number): string {
-  const rounded = Math.round(qty * 100) / 100;
-  const prefix = rounded > 1e-9 ? '+' : rounded < -1e-9 ? '-' : '';
-  return `${prefix}${Math.abs(rounded).toLocaleString('id-ID', {
-    maximumFractionDigits: 2,
+  if (!Number.isFinite(qty)) return '0';
+  const clean = Math.round(qty * 1e6) / 1e6;
+  if (Math.abs(clean) < 1e-6) return '0';
+  const prefix = clean > 0 ? '+' : '-';
+  return `${prefix}${Math.abs(clean).toLocaleString('id-ID', {
+    maximumFractionDigits: 6,
   })}`;
 }
 
@@ -1646,44 +1713,199 @@ export function buildSelisihFormulaBreakdown(
 export interface ConvertedStockRow {
   row: StockRow;
   wasConverted: boolean;
+  wasUnitPriceConverted?: boolean;
   originalUnit: string;
   originalDiffQty: number;
+}
+
+function isDiscreteCountBaseUnit(unit: string): boolean {
+  const canonical = resolveCanonicalUnit(unit);
+  return canonical === 'pcs' || canonical === 'porsi' || canonical === 'botol';
+}
+
+function reconcileUnconvertedUnitPrice(
+  rule: ConversionRule | null,
+  diffQty: number,
+  rawValUnit: number,
+  diffVal: number
+): number {
+  if (Math.abs(diffQty) <= 1e-9 || Math.abs(diffVal) <= 1e-4) {
+    return rawValUnit;
+  }
+  if (rawValUnit <= 0) {
+    return Math.abs(diffVal / diffQty);
+  }
+  if (!rule) return rawValUnit;
+
+  const errDirect = Math.abs(diffQty * rawValUnit - diffVal);
+  if (errDirect <= Math.max(50, Math.abs(diffVal) * 0.05)) {
+    return rawValUnit;
+  }
+
+  // Guard: if Excel stored Value Per Unit per Dos/Pack even though Unit is already baseUnit (e.g. Pcs)
+  const candidateFactors = new Set<number>();
+  if (rule.dosMultiplier > 1) candidateFactors.add(rule.dosMultiplier);
+  if (rule.otherUnits) {
+    for (const f of Object.values(rule.otherUnits)) {
+      if (f > 1) candidateFactors.add(f);
+    }
+  }
+  let bestPrice = rawValUnit;
+  let bestErr = errDirect;
+  for (const candFactor of candidateFactors) {
+    const divided = rawValUnit / candFactor;
+    const err = Math.abs(diffQty * divided - diffVal);
+    if (err < bestErr * 0.1 && err <= Math.max(10, Math.abs(diffVal) * 0.015)) {
+      bestErr = err;
+      bestPrice = divided;
+    }
+  }
+  return bestPrice;
 }
 
 export function convertRowWithMeta(row: StockRow): ConvertedStockRow {
   const rule = getConversionRule(row[0]);
   const unitLower = String(row[1] ?? '').toLowerCase().trim();
   if (!rule) {
+    const fixedValUnit = reconcileUnconvertedUnitPrice(
+      null,
+      row[4],
+      row[5],
+      row[6]
+    );
+    if (fixedValUnit !== row[5]) {
+      const updated = [...row] as StockRow;
+      updated[5] = fixedValUnit;
+      return {
+        row: updated,
+        wasConverted: false,
+        wasUnitPriceConverted: false,
+        originalUnit: row[1],
+        originalDiffQty: row[4],
+      };
+    }
     return {
       row,
       wasConverted: false,
+      wasUnitPriceConverted: false,
       originalUnit: row[1],
       originalDiffQty: row[4],
     };
   }
 
   const factor = resolveConversionFactor(rule, unitLower);
-  const isDosOrDus = unitLower === 'dos' || unitLower === 'dus';
+  const isDosOrDus =
+    unitLower === 'dos' || unitLower === 'dus' || /^d[ou]s\s*@/.test(unitLower);
 
   if (factor === 1 && !isDosOrDus) {
+    const fixedValUnit = reconcileUnconvertedUnitPrice(
+      rule,
+      row[4],
+      row[5],
+      row[6]
+    );
+    if (fixedValUnit !== row[5]) {
+      const updated = [...row] as StockRow;
+      updated[5] = fixedValUnit;
+      return {
+        row: updated,
+        wasConverted: false,
+        wasUnitPriceConverted: false,
+        originalUnit: row[1],
+        originalDiffQty: row[4],
+      };
+    }
     return {
       row,
       wasConverted: false,
+      wasUnitPriceConverted: false,
       originalUnit: row[1],
       originalDiffQty: row[4],
     };
   }
 
-  const scale = (val: number) => Math.round(val * factor * 1e4) / 1e4;
-  const convertedUnitValue =
-    factor > 0 && Number.isFinite(row[5]) ? row[5] / factor : row[5];
+  const scale = (val: number) => Math.round(val * factor * 1e6) / 1e6;
+  const rawSys = Number(row[2]) || 0;
+  const rawFis = Number(row[3]) || 0;
+  const rawDiffQty = Number(row[4]) || 0;
+  const rawValUnit = Number(row[5]) || 0;
+  const rawDiffVal = Number(row[6]) || 0;
+
+  // Determine true unit price per baseUnit by verifying against Difference Value when available
+  let convertedUnitValue =
+    factor > 0 && Number.isFinite(rawValUnit) ? rawValUnit / factor : rawValUnit;
+  let wasUnitPriceConverted = factor > 1 && rawValUnit > 0;
+
+  if (rawValUnit > 0 && factor > 1 && Math.abs(rawDiffQty) > 1e-9 && Math.abs(rawDiffVal) > 1e-4) {
+    const errIfPerRaw = Math.abs(rawDiffQty * rawValUnit - rawDiffVal);
+    const errIfPerBase = Math.abs(rawDiffQty * factor * rawValUnit - rawDiffVal);
+    if (
+      errIfPerBase < errIfPerRaw * 0.1 &&
+      errIfPerBase <= Math.max(50, Math.abs(rawDiffVal) * 0.05)
+    ) {
+      // Excel Value Per Unit was ALREADY expressed per baseUnit (e.g. per Pcs), so do not divide
+      convertedUnitValue = rawValUnit;
+      wasUnitPriceConverted = false;
+    }
+  } else if (rawValUnit <= 0 && Math.abs(rawDiffQty) > 1e-9 && Math.abs(rawDiffVal) > 1e-4) {
+    convertedUnitValue = Math.abs(rawDiffVal / (rawDiffQty * factor));
+    wasUnitPriceConverted = false;
+  }
+
+  let scaledSys = scale(rawSys);
+  let scaledFis = scale(rawFis);
+  let scaledDiff = scale(rawDiffQty);
+
+  // Reconcile discrete count units (Pcs / Porsi / Botol) converted from larger containers (Dos/Pack):
+  // ESB exports Dos/Pack quantities rounded to 2-4 decimals (e.g. -1/160 = -0.00625 -> -0.0063 -> -1.008 Pcs,
+  // or 4-dec quantization drift -0.0001 Dos -> -0.016 Pcs). Recover exact integer counts safely.
+  if (factor > 1 && isDiscreteCountBaseUnit(rule.baseUnit)) {
+    const snapHalfTol = Math.min(0.05, 0.55e-4 * factor);
+    if (Math.abs(scaledSys - Math.round(scaledSys)) <= snapHalfTol) {
+      scaledSys = Math.round(scaledSys);
+    }
+    if (Math.abs(scaledFis - Math.round(scaledFis)) <= snapHalfTol) {
+      scaledFis = Math.round(scaledFis);
+    }
+
+    let reconciledDiffByValue = false;
+    if (convertedUnitValue > 0 && Math.abs(rawDiffVal) > 1e-4) {
+      const impliedQty = rawDiffVal / convertedUnitValue;
+      const nearestInt = Math.round(impliedQty);
+      if (nearestInt !== 0 && Math.abs(impliedQty - nearestInt) <= 0.025) {
+        const exactRawQty = nearestInt / factor;
+        const matches4Dec = Math.abs(rawDiffQty - exactRawQty) <= 0.00015;
+        const matches3Dec =
+          Math.abs(rawDiffQty - Math.round(exactRawQty * 1000) / 1000) < 1e-6;
+        const matches2Dec =
+          Math.abs(rawDiffQty - Math.round(exactRawQty * 100) / 100) < 1e-6;
+        if (matches4Dec || matches3Dec || matches2Dec) {
+          scaledDiff = nearestInt;
+          reconciledDiffByValue = true;
+        }
+      }
+    }
+
+    if (!reconciledDiffByValue) {
+      const snapDiffTol = Math.min(0.05, 1.05e-4 * factor);
+      const nearestDiffInt = Math.round(scaledDiff);
+      if (Math.abs(scaledDiff - nearestDiffInt) <= snapDiffTol) {
+        if (nearestDiffInt !== 0) {
+          scaledDiff = nearestDiffInt;
+        } else if (Math.abs(rawDiffVal) <= 1e-4) {
+          scaledDiff = 0;
+        }
+      }
+    }
+  }
+
   return {
     row: [
       row[0],
       rule.baseUnit,
-      scale(row[2]),
-      scale(row[3]),
-      scale(row[4]),
+      scaledSys,
+      scaledFis,
+      scaledDiff,
       convertedUnitValue,
       row[6],
       row[7],
@@ -1697,6 +1919,7 @@ export function convertRowWithMeta(row: StockRow): ConvertedStockRow {
       row[15],
     ],
     wasConverted: true,
+    wasUnitPriceConverted,
     originalUnit: row[1],
     originalDiffQty: row[4],
   };
@@ -1710,67 +1933,167 @@ export function getConvertedRows(rows: StockRow[]): StockRow[] {
   return rows.map(convertRow);
 }
 
-function parseCellNumber(val: unknown, isCurrency = false): number {
+type NumberLocaleHint = 'id' | 'us' | 'auto';
+
+function cleanNumericString(val: string): {
+  cleaned: string;
+  isParenNeg: boolean;
+  hasCurrencyPrefix: boolean;
+} {
+  let cleaned = val.trim();
+  cleaned = cleaned.replace(/[\u2212\u2013\u2014]/g, '-');
+
+  let isParenNeg = false;
+  if (/^\(.*\)$/.test(cleaned)) {
+    isParenNeg = true;
+    cleaned = cleaned.slice(1, -1).trim();
+  }
+
+  const hasCurrencyPrefix = /(?:^|[\s-])(?:rp\.?|idr)\b/i.test(cleaned);
+  cleaned = cleaned.replace(/(?:rp\.?|idr)/gi, '').replace(/\s+/g, '');
+
+  return { cleaned, isParenNeg, hasCurrencyPrefix };
+}
+
+function detectSheetNumberLocale(
+  dataRows: unknown[][],
+  numericColIndices: number[]
+): NumberLocaleHint {
+  let idVotes = 0;
+  let usVotes = 0;
+  const maxScan = Math.min(dataRows.length, 300);
+
+  for (let r = 0; r < maxScan; r++) {
+    const row = dataRows[r];
+    if (!Array.isArray(row)) continue;
+    for (const colIdx of numericColIndices) {
+      if (colIdx < 0) continue;
+      const cell = row[colIdx];
+      if (typeof cell !== 'string') continue;
+      const { cleaned } = cleanNumericString(cell);
+      if (!cleaned || cleaned === '-') continue;
+
+      const hasComma = cleaned.includes(',');
+      const hasDot = cleaned.includes('.');
+      if (hasComma && hasDot) {
+        if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) idVotes += 3;
+        else usVotes += 3;
+      } else if (hasComma) {
+        const commaCount = (cleaned.match(/,/g) ?? []).length;
+        if (commaCount >= 2) {
+          usVotes += 2;
+        } else if (/^-?\d+,\d{1,2}$/.test(cleaned) || /^-?0,\d+$/.test(cleaned)) {
+          idVotes += 2;
+        }
+      } else if (hasDot) {
+        const dotCount = (cleaned.match(/\./g) ?? []).length;
+        if (dotCount >= 2) {
+          idVotes += 2;
+        } else if (/^-?\d+\.\d{1,2}$/.test(cleaned) || /^-?0\.\d+$/.test(cleaned)) {
+          usVotes += 2;
+        }
+      }
+    }
+  }
+
+  if (idVotes > usVotes && idVotes >= 2) return 'id';
+  if (usVotes > idVotes && usVotes >= 2) return 'us';
+  return 'auto';
+}
+
+function parseCellNumberCandidates(
+  val: unknown,
+  isCurrency = false,
+  locale: NumberLocaleHint = 'auto'
+): { primary: number; alt: number | null } {
   if (typeof val === 'number' && Number.isFinite(val)) {
-    return val;
+    return { primary: val, alt: null };
   }
   if (typeof val === 'string') {
-    let cleaned = val.trim();
-    if (!cleaned) return 0;
+    const { cleaned: initial, isParenNeg, hasCurrencyPrefix } = cleanNumericString(val);
+    let cleaned = initial;
+    if (!cleaned || cleaned === '-') return { primary: 0, alt: null };
 
-    // Normalize Unicode minus/dashes
-    cleaned = cleaned.replace(/[\u2212\u2013\u2014]/g, '-');
-
-    // Handle accounting negative format: (150.000) or (150,000)
-    let isParenNeg = false;
-    if (/^\(.*\)$/.test(cleaned)) {
-      isParenNeg = true;
-      cleaned = cleaned.slice(1, -1).trim();
-    }
-
-    // Detect & strip currency symbols (Rp, IDR)
-    const hasCurrencyPrefix = /(?:^|[\s-])(?:rp\.?|idr)\b/i.test(cleaned);
-    cleaned = cleaned.replace(/(?:rp\.?|idr)/gi, '').replace(/\s+/g, '');
-
-    if (!cleaned || cleaned === '-') return 0;
-
+    const applySign = (n: number) => (isParenNeg && n > 0 ? -n : n);
     const hasComma = cleaned.includes(',');
     const hasDot = cleaned.includes('.');
+
     if (hasComma && hasDot) {
       if (cleaned.lastIndexOf(',') > cleaned.lastIndexOf('.')) {
-        // Indonesian style: 3.810,00 -> 3810.00
         cleaned = cleaned.replace(/\./g, '').replace(',', '.');
       } else {
-        // US style: 3,810.00 -> 3810.00
         cleaned = cleaned.replace(/,/g, '');
       }
-    } else if (hasComma) {
-      // Distinguish US thousands (1,000 / 1,250,000) from Indonesian decimals (0,250 / -2,50)
-      if (/^-?[1-9]\d{0,2}(,\d{3})+$/.test(cleaned)) {
-        cleaned = cleaned.replace(/,/g, '');
-      } else {
-        cleaned = cleaned.replace(/,/g, '.');
+      const parsed = Number(cleaned);
+      return { primary: Number.isFinite(parsed) ? applySign(parsed) : 0, alt: null };
+    }
+
+    if (hasComma) {
+      const isSingleThreeDigitComma = /^-?[1-9]\d{0,2},\d{3}$/.test(cleaned);
+      const isMultiThousandsComma = /^-?[1-9]\d{0,2}(,\d{3}){2,}$/.test(cleaned);
+      if (isMultiThousandsComma) {
+        const parsed = Number(cleaned.replace(/,/g, ''));
+        return { primary: Number.isFinite(parsed) ? applySign(parsed) : 0, alt: null };
       }
-    } else if (hasDot) {
+      if (isSingleThreeDigitComma) {
+        const asThousands = Number(cleaned.replace(/,/g, ''));
+        const asDecimal = Number(cleaned.replace(',', '.'));
+        if (locale === 'id') {
+          return {
+            primary: Number.isFinite(asDecimal) ? applySign(asDecimal) : 0,
+            alt: Number.isFinite(asThousands) ? applySign(asThousands) : null,
+          };
+        }
+        return {
+          primary: Number.isFinite(asThousands) ? applySign(asThousands) : 0,
+          alt: Number.isFinite(asDecimal) ? applySign(asDecimal) : null,
+        };
+      }
+      const parsed = Number(cleaned.replace(/,/g, '.'));
+      return { primary: Number.isFinite(parsed) ? applySign(parsed) : 0, alt: null };
+    }
+
+    if (hasDot) {
       const dotCount = (cleaned.match(/\./g) ?? []).length;
       if (dotCount >= 2) {
-        // Multiple dots are always thousands separators (e.g. 1.250.000)
-        cleaned = cleaned.replace(/\./g, '');
-      } else if (
-        (isCurrency || hasCurrencyPrefix) &&
-        /^-?[1-9]\d{0,2}\.\d{3}$/.test(cleaned)
-      ) {
-        // Indonesian formatted Rupiah string without decimals (e.g. Rp 150.000 or -25.000)
-        cleaned = cleaned.replace(/\./g, '');
+        const parsed = Number(cleaned.replace(/\./g, ''));
+        return { primary: Number.isFinite(parsed) ? applySign(parsed) : 0, alt: null };
       }
+      const isSingleThreeDigitDot = /^-?[1-9]\d{0,2}\.\d{3}$/.test(cleaned);
+      if (isSingleThreeDigitDot) {
+        const asThousands = Number(cleaned.replace(/\./g, ''));
+        const asDecimal = Number(cleaned);
+        const preferThousands =
+          locale === 'id' || (locale === 'auto' && (isCurrency || hasCurrencyPrefix));
+        if (preferThousands) {
+          return {
+            primary: Number.isFinite(asThousands) ? applySign(asThousands) : 0,
+            alt: Number.isFinite(asDecimal) ? applySign(asDecimal) : null,
+          };
+        }
+        return {
+          primary: Number.isFinite(asDecimal) ? applySign(asDecimal) : 0,
+          alt: Number.isFinite(asThousands) ? applySign(asThousands) : null,
+        };
+      }
+      const parsed = Number(cleaned);
+      return { primary: Number.isFinite(parsed) ? applySign(parsed) : 0, alt: null };
     }
 
     const parsed = Number(cleaned);
     if (Number.isFinite(parsed)) {
-      return isParenNeg && parsed > 0 ? -parsed : parsed;
+      return { primary: applySign(parsed), alt: null };
     }
   }
-  return 0;
+  return { primary: 0, alt: null };
+}
+
+function parseCellNumber(
+  val: unknown,
+  isCurrency = false,
+  locale: NumberLocaleHint = 'auto'
+): number {
+  return parseCellNumberCandidates(val, isCurrency, locale).primary;
 }
 
 const MONTH_NAME_TO_NUM: Record<string, number> = {
@@ -1884,8 +2207,25 @@ function isBlankCell(val: unknown): boolean {
   return val === null || val === undefined || (typeof val === 'string' && val.trim() === '');
 }
 
+function isBinaryExcelBuffer(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 4) return false;
+  const bytes = new Uint8Array(buffer, 0, 4);
+  // ZIP (.xlsx/.xlsm/.ods): 50 4B 03 04 or OLE2 (.xls): D0 CF 11 E0
+  const isZip = bytes[0] === 0x50 && bytes[1] === 0x4b;
+  const isOle2 =
+    bytes[0] === 0xd0 &&
+    bytes[1] === 0xcf &&
+    bytes[2] === 0x11 &&
+    bytes[3] === 0xe0;
+  return isZip || isOle2;
+}
+
 export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
-  const wb = XLSX.read(buffer, { type: 'array' });
+  const isBinary = isBinaryExcelBuffer(buffer);
+  const wb = XLSX.read(buffer, {
+    type: 'array',
+    raw: !isBinary,
+  });
   if (!wb.SheetNames.length) {
     throw new Error('Tidak ada sheet di file Excel.');
   }
@@ -1941,9 +2281,9 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
       unit: idx('unit', 'satuan'),
       system: idx('period system stock', 'system stock', 'stok sistem'),
       opname: idx('opname stock', 'physical stock', 'actual stock', 'stok fisik', 'stok opname'),
-      diffQty: idx('difference qty', 'diff qty', 'difference quantity', 'selisih qty'),
-      valUnit: idx('value per unit', 'unit value', 'unit price', 'harga satuan'),
-      diffVal: idx('difference value', 'diff value', 'total difference value', 'selisih nilai'),
+      diffQty: idx('difference qty', 'diff qty', 'difference quantity', 'selisih qty', 'variance qty'),
+      valUnit: idx('value per unit', 'value / unit', 'unit value', 'unit price', 'price per unit', 'harga satuan', 'unit cost', 'average cost', 'avg cost', 'hpp'),
+      diffVal: idx('difference value', 'diff value', 'total difference value', 'selisih nilai', 'nilai selisih'),
       status: idx('status'),
       info: idx('additional information', 'notes', 'keterangan'),
     };
@@ -1954,7 +2294,16 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
       );
     }
 
-    for (const row of rows.slice(headerIdx + 1)) {
+    const dataRows = rows.slice(headerIdx + 1);
+    const sheetLocale = detectSheetNumberLocale(dataRows, [
+      cols.system,
+      cols.opname,
+      cols.diffQty,
+      cols.valUnit,
+      cols.diffVal,
+    ]);
+
+    for (const row of dataRows) {
       if (!Array.isArray(row)) continue;
       const dateKey = parseExcelDate(row[cols.date], isDate1904);
       const productRaw = row[cols.product];
@@ -1967,19 +2316,91 @@ export function parseExcelBuffer(buffer: ArrayBuffer): StockDataset {
       if (!product || /^(grand\s*)?total\b|^subtotal\b/i.test(product)) continue;
 
       const unit = cols.unit >= 0 ? String(row[cols.unit] ?? '').trim() : '';
-      const sysStock = cols.system >= 0 ? parseCellNumber(row[cols.system], false) : 0;
-      const opStock = cols.opname >= 0 ? parseCellNumber(row[cols.opname], false) : 0;
+      const sysCand =
+        cols.system >= 0
+          ? parseCellNumberCandidates(row[cols.system], false, sheetLocale)
+          : { primary: 0, alt: null };
+      const opCand =
+        cols.opname >= 0
+          ? parseCellNumberCandidates(row[cols.opname], false, sheetLocale)
+          : { primary: 0, alt: null };
+      let sysStock = sysCand.primary;
+      let opStock = opCand.primary;
+
       const rawDiffQtyCell = row[cols.diffQty];
-      const diffQty =
+      const diffQtyCand =
         isBlankCell(rawDiffQtyCell) && cols.system >= 0 && cols.opname >= 0
-          ? Math.round((opStock - sysStock) * 1e6) / 1e6
-          : parseCellNumber(rawDiffQtyCell, false);
-      const valUnit = cols.valUnit >= 0 ? parseCellNumber(row[cols.valUnit], true) : 0;
+          ? { primary: Math.round((opStock - sysStock) * 1e6) / 1e6, alt: null }
+          : parseCellNumberCandidates(rawDiffQtyCell, false, sheetLocale);
+      let diffQty = diffQtyCand.primary;
+
+      // Cross-verify ambiguous 3-digit single-separator strings on qty columns via opStock - sysStock = diffQty
+      if (
+        cols.system >= 0 &&
+        cols.opname >= 0 &&
+        (sysCand.alt !== null || opCand.alt !== null || diffQtyCand.alt !== null)
+      ) {
+        const sysOpts = sysCand.alt !== null ? [sysCand.primary, sysCand.alt] : [sysCand.primary];
+        const opOpts = opCand.alt !== null ? [opCand.primary, opCand.alt] : [opCand.primary];
+        const diffOpts =
+          diffQtyCand.alt !== null ? [diffQtyCand.primary, diffQtyCand.alt] : [diffQtyCand.primary];
+        let bestErr = Math.abs(opStock - sysStock - diffQty);
+        for (const sOpt of sysOpts) {
+          for (const oOpt of opOpts) {
+            for (const dOpt of diffOpts) {
+              const err = Math.abs(oOpt - sOpt - dOpt);
+              if (err + 1e-6 < bestErr) {
+                bestErr = err;
+                sysStock = sOpt;
+                opStock = oOpt;
+                diffQty = dOpt;
+              }
+            }
+          }
+        }
+      }
+
+      const valUnitCand =
+        cols.valUnit >= 0
+          ? parseCellNumberCandidates(row[cols.valUnit], true, sheetLocale)
+          : { primary: 0, alt: null };
+      let valUnit = valUnitCand.primary;
+
       const rawDiffValCell = row[cols.diffVal];
-      const diffVal =
+      const diffValCand =
         isBlankCell(rawDiffValCell) && valUnit !== 0
-          ? diffQty * valUnit
-          : parseCellNumber(rawDiffValCell, true);
+          ? { primary: diffQty * valUnit, alt: null }
+          : parseCellNumberCandidates(rawDiffValCell, true, sheetLocale);
+      let diffVal = diffValCand.primary;
+
+      // Cross-verify ambiguous 3-digit single-separator strings on currency columns via diffQty * valUnit = diffVal
+      if (
+        Math.abs(diffQty) > 1e-9 &&
+        (valUnitCand.alt !== null || diffValCand.alt !== null)
+      ) {
+        const vuOpts =
+          valUnitCand.alt !== null ? [valUnitCand.primary, valUnitCand.alt] : [valUnitCand.primary];
+        const dvOpts =
+          diffValCand.alt !== null ? [diffValCand.primary, diffValCand.alt] : [diffValCand.primary];
+        let bestRelErr =
+          Math.abs(diffVal) > 1e-6
+            ? Math.abs(diffQty * valUnit - diffVal) / Math.abs(diffVal)
+            : Math.abs(diffQty * valUnit - diffVal);
+        for (const vuOpt of vuOpts) {
+          for (const dvOpt of dvOpts) {
+            const relErr =
+              Math.abs(dvOpt) > 1e-6
+                ? Math.abs(diffQty * vuOpt - dvOpt) / Math.abs(dvOpt)
+                : Math.abs(diffQty * vuOpt - dvOpt);
+            if (relErr + 1e-6 < bestRelErr) {
+              bestRelErr = relErr;
+              valUnit = vuOpt;
+              diffVal = dvOpt;
+            }
+          }
+        }
+      }
+
       const info = cols.info >= 0 ? String(row[cols.info] ?? '').trim() : '';
       const category =
         cols.category >= 0 ? String(row[cols.category] ?? '').trim() : '';
@@ -2286,8 +2707,8 @@ export function computeSummary(
 
   const products = Object.values(productMap);
   const getProductState = (p: ProductStat): 'neg' | 'pos' | 'zero' => {
-    if (p.netVal < -0.5) return 'neg';
-    if (p.netVal > 0.5) return 'pos';
+    if (p.netVal < -1e-4) return 'neg';
+    if (p.netVal > 1e-4) return 'pos';
     const qtyVals = Object.values(p.qtyByUnit);
     if (qtyVals.some((q) => q < -1e-9)) return 'neg';
     if (qtyVals.some((q) => q > 1e-9)) return 'pos';

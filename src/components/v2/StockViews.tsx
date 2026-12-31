@@ -5,16 +5,17 @@ import {
   HelpCircle, Info, MapPin, PackageSearch, PanelLeftOpen, Search, SlidersHorizontal, X,
 } from 'lucide-react';
 import {
-  buildSelisihFormulaBreakdown, classifyStockState, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatCompactRupiah, formatDateId,
-  formatDateRangeFullLabel, formatMonthId, formatQty, formatQtyMap, formatRupiah, formatSignedQty,
+  buildSelisihFormulaBreakdown, classifyStockState, computeSummary, convertRowWithMeta, formatCompactContainerDiff, formatDateId,
+  formatDateRangeFullLabel, formatExactRupiah, formatMonthId, formatQty, formatQtyMap, formatSignedQty,
   type ConvertedStockRow, type ProductStat, type StockDataset, type StockRow, type SummaryResult, type ViewScope,
 } from '../../lib/stockOpname';
 import { Sheet } from './Sheet';
 
 /* ---------- helpers ---------- */
-const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
-const rp = (v: number) => `${sign(v)}${formatCompactRupiah(Math.abs(v))}`;
-const rpFull = (v: number) => `${sign(v)}${formatRupiah(Math.abs(v), false)}`;
+const sign = (v: number) => (v < -1e-4 ? '−' : v > 1e-4 ? '+' : '');
+const rp = (v: number) => `${sign(v)}${formatExactRupiah(Math.abs(v))}`;
+const rpFull = (v: number) => `${sign(v)}${formatExactRupiah(Math.abs(v))}`;
+const rpUnit = (v: number) => formatExactRupiah(v, true);
 const tone = (v: number, q = 0) => classifyStockState(v, q);
 const dayNum = (d: string) => Number(d.slice(8));
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
@@ -297,8 +298,8 @@ function RecordDetail({ rec }: { rec: Rec }) {
     <div className="space-y-4">
       <div className={`s3-detail-hero s3-edge-${recTone}`}>
         <div className="s3-eyebrow">Nilai selisih</div>
-        <div className={`s3-big-sm s3-t-${recTone}`}>{recTone === 'neg' && Math.abs(r[6]) <= 0.5 ? '−Rp 0' : rpFull(r[6])}</div>
-        <div className={`s3-sub ${recTone === 'neg' ? 's3-t-neg font-semibold' : recTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>{formatSignedQty(r[4])} {r[1]}{pack ? ` · ${pack}` : ''} × {formatRupiah(r[5], false)}/{r[1]}</div>
+        <div className={`s3-big-sm s3-t-${recTone}`}>{recTone === 'neg' && Math.abs(r[6]) <= 1e-4 ? '−Rp 0' : rpFull(r[6])}</div>
+        <div className={`s3-sub ${recTone === 'neg' ? 's3-t-neg font-semibold' : recTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>{formatSignedQty(r[4])} {r[1]}{pack ? ` · ${pack}` : ''} × {rpUnit(r[5])}/{r[1]}</div>
       </div>
 
       <div className="s3-compare">
@@ -331,7 +332,7 @@ function RecordDetail({ rec }: { rec: Rec }) {
         <Field label="Subkategori">{raw[14]}</Field>
         <Field label="Keperluan">{raw[12]}</Field>
         <Field label="Satuan Excel">{raw[1]}</Field>
-        <Field label="Nilai per unit">{formatRupiah(raw[5], false)}</Field>
+        <Field label="Nilai per unit">{rpUnit(raw[5])}{raw[1] ? ` / ${raw[1]}` : ''}</Field>
         <Field label="Selisih Excel"><span className={raw[4] < -1e-9 ? 's3-t-neg font-bold' : raw[4] > 1e-9 ? 's3-t-pos font-bold' : ''}>{formatSignedQty(raw[4])} {raw[1]}</span></Field>
         <Field label="Cabang">{raw[9]}</Field>
         <Field label="Lokasi">{raw[11]}</Field>
@@ -352,7 +353,7 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
     <div className="space-y-4">
       <div className={`s3-detail-hero s3-edge-${prodTone}`}>
         <div className="s3-eyebrow">Akumulasi selisih</div>
-        <div className={`s3-big-sm s3-t-${prodTone}`}>{prodTone === 'neg' && Math.abs(ps.netVal) <= 0.5 ? '−Rp 0' : rpFull(net)}</div>
+        <div className={`s3-big-sm s3-t-${prodTone}`}>{prodTone === 'neg' && Math.abs(ps.netVal) <= 1e-4 ? '−Rp 0' : rpFull(net)}</div>
         <div className={`s3-sub ${prodTone === 'neg' ? 's3-t-neg font-semibold' : prodTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>{formatQtyMap(ps.qtyByUnit, ps.name, true) || '0'}</div>
       </div>
       <div className="s3-tri">
@@ -378,7 +379,7 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
         <Field label="Kode produk" mono>{ps.code}</Field>
         <Field label="Kategori">{ps.category}</Field>
         <Field label="Subkategori">{ps.subcategory}</Field>
-        <Field label="Harga terakhir">{formatRupiah(ps.lastUnitPrice, false)}</Field>
+        <Field label="Harga terakhir">{rpUnit(ps.lastUnitPrice)}</Field>
         <Field label="Keperluan">{ps.purposes.join(', ')}</Field>
         <Field label="Lokasi">{ps.location}</Field>
       </dl>
@@ -400,7 +401,7 @@ function ProductDetail({ ps, recs, onOpenRec }: { ps: ProductStat; recs: Rec[]; 
                   </span>
                   <span className="s3-line-val">
                     <b className={`s3-t-${rTone}`}>{formatSignedQty(r.row[4])} {r.row[1]}</b>
-                    <small className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 0.5 ? '−Rp 0' : rp(r.row[6])}</small>
+                    <small className={`s3-t-${rTone}`}>{rTone === 'neg' && Math.abs(r.row[6]) <= 1e-4 ? '−Rp 0' : rp(r.row[6])}</small>
                     {rPack && (
                       <small className={`s3-pack ${rTone === 'neg' ? 's3-t-neg font-semibold' : rTone === 'pos' ? 's3-t-pos font-semibold' : ''}`}>
                         {rPack}
@@ -423,7 +424,7 @@ interface Item { key: string; name: string; code: string; cat: string; sub: stri
 
 function ItemLine({ it, i, onOpen, swapValAndQty }: { it: Item; i: number; onOpen?: () => void; swapValAndQty?: boolean }) {
   const t = tone(it.val, it.qty);
-  const valText = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rp(it.val);
+  const valText = t === 'neg' && Math.abs(it.val) <= 1e-4 ? '−Rp 0' : rp(it.val);
   return (
     <motion.li layout="position" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: Math.min(i, 14) * 0.025, ease }}>
       <button type="button" className={`s3-item ${!onOpen ? '!cursor-default' : ''}`} onClick={onOpen}>
@@ -581,9 +582,11 @@ function buildAggregatedProductItems(
     {
       units: Map<string, UnitAggregate>;
       rawUnits: Map<string, { unit: string; diffQty: number }>;
+      rawUnitPrices: Map<string, number>;
       dateSet: Set<string>;
       rowsCount: number;
       latestRec: Rec | null;
+      anyUnitPriceConverted: boolean;
     }
   >();
 
@@ -594,9 +597,11 @@ function buildAggregatedProductItems(
       cur = {
         units: new Map(),
         rawUnits: new Map(),
+        rawUnitPrices: new Map(),
         dateSet: new Set(),
         rowsCount: 0,
         latestRec: null,
+        anyUnitPriceConverted: false,
       };
       aggMap.set(name, cur);
     }
@@ -622,6 +627,13 @@ function buildAggregatedProductItems(
     };
     rawEntry.diffQty += Number(r.raw[4]) || 0;
     cur.rawUnits.set(rawUnitKey, rawEntry);
+
+    if (Number(r.raw[5]) > 0) {
+      cur.rawUnitPrices.set(rawUnitKey, Number(r.raw[5]));
+    }
+    if (r.meta.wasUnitPriceConverted) {
+      cur.anyUnitPriceConverted = true;
+    }
 
     cur.dateSet.add(r.date);
     cur.rowsCount += 1;
@@ -674,6 +686,9 @@ function buildAggregatedProductItems(
         Boolean(singleRaw) &&
         Boolean(singleAgg) &&
         singleRaw!.unit.toLowerCase() !== singleAgg!.unit.toLowerCase();
+      const singleRawUnitPrice = singleRaw
+        ? agg.rawUnitPrices.get(singleRaw.unit.toLowerCase()) ?? 0
+        : Number(latest.raw[5]) || 0;
 
       const rawTuple: StockRow = [
         ps.name,
@@ -681,7 +696,7 @@ function buildAggregatedProductItems(
         singleAgg ? singleAgg.sys : 0,
         singleAgg ? singleAgg.fis : 0,
         singleRaw ? singleRaw.diffQty : 0,
-        Number(latest.raw[5]) || unitPrice,
+        singleUnitWasConverted ? singleRawUnitPrice : (singleRawUnitPrice || unitPrice),
         ps.netVal,
         latest.raw[7] ||
           `Akumulasi ${agg.dateSet.size} hari opname pada ${activePeriodText}`,
@@ -720,6 +735,11 @@ function buildAggregatedProductItems(
         originalUnit: singleRaw ? singleRaw.unit : primaryUnit,
         originalDiffQty: singleRaw ? singleRaw.diffQty : diffQty,
         wasConverted: singleUnitWasConverted,
+        wasUnitPriceConverted:
+          singleUnitWasConverted &&
+          agg.anyUnitPriceConverted &&
+          singleRawUnitPrice > 0 &&
+          Math.abs(singleRawUnitPrice - unitPrice) > 1e-4,
       };
       synthRec = {
         date: latest.date,
@@ -903,7 +923,7 @@ function HarianCatatanPerTanggalCard({
               </div>
               <div className="text-right shrink-0">
                 <div className={`text-[12.5px] font-mono tabular-nums font-extrabold ${hrValCls}`}>
-                  {hrTone === 'neg' && Math.abs(hr.row[6]) <= 0.5 ? '−Rp 0' : rp(hr.row[6])}
+                  {hrTone === 'neg' && Math.abs(hr.row[6]) <= 1e-4 ? '−Rp 0' : rpFull(hr.row[6])}
                 </div>
                 <div className={`text-[11px] font-mono tabular-nums font-semibold ${hrValCls}`}>
                   {formatSignedQty(hr.row[4])} {hr.row[1]}
@@ -956,7 +976,7 @@ function HarianDetailCards({
   const accumLabel = periodText || formatMonthId(activeMonth);
   const dateSub = isOverride || isDay ? formatDateId(rec.date) : `Akumulasi ${accumLabel}`;
   const skuSub = raw[13] ? `${raw[13]} · ${dateSub}` : dateSub;
-  const displayVal = recTone === 'neg' && Math.abs(r[6]) <= 0.5 ? '−Rp 0' : rpFull(r[6]);
+  const displayVal = recTone === 'neg' && Math.abs(r[6]) <= 1e-4 ? '−Rp 0' : rpFull(r[6]);
   const diffHeadlineText = hasMixedUnits && multi
     ? multi.unitBreakdown
         .filter((u) => Math.abs(u.diffQty) > 1e-9)
@@ -1185,9 +1205,22 @@ function HarianDetailCards({
               label: 'Harga satuan',
               value: hasMixedUnits
                 ? 'Bervariasi per satuan'
-                : `${formatRupiah(r[5], false)} / ${r[1]}`,
+                : `${rpUnit(r[5])} / ${r[1]}`,
               num: !hasMixedUnits,
             },
+            ...(rec.meta.wasConverted &&
+            rec.meta.wasUnitPriceConverted !== false &&
+            !hasMixedUnits &&
+            Number(raw[5]) > 0 &&
+            Math.abs(Number(raw[5]) - r[5]) > 1e-4
+              ? [
+                  {
+                    label: 'Harga satuan Excel',
+                    value: `${rpUnit(Number(raw[5]))} / ${raw[1]}`,
+                    num: true,
+                  },
+                ]
+              : []),
             { label: 'No. Stock Opname', value: raw[10] || '—', num: true },
             { label: 'Satuan Excel', value: rawExcelUnitText, num: true },
             { label: 'Cabang / Lokasi', value: [raw[9], raw[11]].filter(Boolean).join(' · ') || '—' },
@@ -1383,9 +1416,9 @@ export function HarianV2(p: StockViewProps) {
     : '0';
   const diffRowsCount = Math.max(0, s.totalRowsCount - s.totalPasRowsCount);
   const netToneCls =
-    s.netTotal < -0.5
+    s.netTotal < -1e-4
       ? 'text-[#B4301E] dark:text-[#F87171]'
-      : s.netTotal > 0.5
+      : s.netTotal > 1e-4
       ? 'text-[#28794F] dark:text-[#4ADE80]'
       : 'text-[#211F1C] dark:text-[#F8F5EF]';
 
@@ -1519,7 +1552,7 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Selisih bersih
             </div>
-            <div className={`mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight whitespace-nowrap ${netToneCls}`}>
+            <div className={`mt-2 font-mono tabular-nums text-[15px] sm:text-[16px] xl:text-[17.5px] 2xl:text-[19px] font-extrabold leading-snug tracking-tight whitespace-nowrap ${netToneCls}`}>
               {rpFull(s.netTotal)}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -1532,8 +1565,8 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total minus
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] whitespace-nowrap">
-              {s.totalNeg < -0.5 ? `−${formatRupiah(Math.abs(s.totalNeg), false)}` : 'Rp 0'}
+            <div className="mt-2 font-mono tabular-nums text-[15px] sm:text-[16px] xl:text-[17.5px] 2xl:text-[19px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] whitespace-nowrap">
+              {s.totalNeg < -1e-4 ? `−${formatExactRupiah(Math.abs(s.totalNeg))}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
               Fisik kurang dari sistem
@@ -1545,8 +1578,8 @@ export function HarianV2(p: StockViewProps) {
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total lebih
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
-              {s.totalPos > 0.5 ? `+${formatRupiah(Math.abs(s.totalPos), false)}` : 'Rp 0'}
+            <div className="mt-2 font-mono tabular-nums text-[15px] sm:text-[16px] xl:text-[17.5px] 2xl:text-[19px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
+              {s.totalPos > 1e-4 ? `+${formatExactRupiah(Math.abs(s.totalPos))}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
               Fisik lebih dari sistem
@@ -1711,7 +1744,7 @@ export function HarianV2(p: StockViewProps) {
 
           {/* Table Column Headers (Hidden in compact shrunk list mode for cleaner density) */}
           {!isThreeColPc && (
-            <div className="grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+            <div className="grid grid-cols-[minmax(0,1fr)_98px_114px] sm:grid-cols-[minmax(0,1.35fr)_104px_124px_142px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
               <span>Barang</span>
               <span className="hidden sm:block">Kategori</span>
               <span className="text-right">Stok / Selisih</span>
@@ -1729,8 +1762,8 @@ export function HarianV2(p: StockViewProps) {
               {shown.slice(0, limit).map((it) => {
                 const t = tone(it.val, it.qty);
                 const isSelected = desktop && selectedItem?.key === it.key;
-                const valText = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rpFull(it.val);
-                const valCompact = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rp(it.val);
+                const valText = t === 'neg' && Math.abs(it.val) <= 1e-4 ? '−Rp 0' : rpFull(it.val);
+                const valCompact = t === 'neg' && Math.abs(it.val) <= 1e-4 ? '−Rp 0' : rpFull(it.val);
                 const initials = getItemInitials(it.name);
 
                 const avatarCls =
@@ -1792,7 +1825,7 @@ export function HarianV2(p: StockViewProps) {
                     key={it.key}
                     type="button"
                     onClick={() => handleSelectItem(it)}
-                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer group ${
+                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_98px_114px] sm:grid-cols-[minmax(0,1.35fr)_104px_124px_142px] items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer group ${
                       isSelected
                         ? 'bg-[#FFF5F2] dark:bg-[#2A1B18]'
                         : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
@@ -2061,9 +2094,9 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
     : '0';
   const diffRowsCount = Math.max(0, s.totalRowsCount - s.totalPasRowsCount);
   const netToneCls =
-    s.netTotal < -0.5
+    s.netTotal < -1e-4
       ? 'text-[#B4301E] dark:text-[#F87171]'
-      : s.netTotal > 0.5
+      : s.netTotal > 1e-4
       ? 'text-[#28794F] dark:text-[#4ADE80]'
       : 'text-[#211F1C] dark:text-[#F8F5EF]';
 
@@ -2197,7 +2230,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Selisih bersih
             </div>
-            <div className={`mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight whitespace-nowrap ${netToneCls}`}>
+            <div className={`mt-2 font-mono tabular-nums text-[15px] sm:text-[16px] xl:text-[17.5px] 2xl:text-[19px] font-extrabold leading-snug tracking-tight whitespace-nowrap ${netToneCls}`}>
               {rpFull(s.netTotal)}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
@@ -2210,8 +2243,8 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total minus
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] whitespace-nowrap">
-              {s.totalNeg < -0.5 ? `−${formatRupiah(Math.abs(s.totalNeg), false)}` : 'Rp 0'}
+            <div className="mt-2 font-mono tabular-nums text-[15px] sm:text-[16px] xl:text-[17.5px] 2xl:text-[19px] font-extrabold leading-snug tracking-tight text-[#B4301E] dark:text-[#F87171] whitespace-nowrap">
+              {s.totalNeg < -1e-4 ? `−${formatExactRupiah(Math.abs(s.totalNeg))}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
               Fisik kurang dari sistem
@@ -2223,8 +2256,8 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
             <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
               Total lebih
             </div>
-            <div className="mt-2 font-mono tabular-nums text-[17px] xl:text-[19px] 2xl:text-[21px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
-              {s.totalPos > 0.5 ? `+${formatRupiah(Math.abs(s.totalPos), false)}` : 'Rp 0'}
+            <div className="mt-2 font-mono tabular-nums text-[15px] sm:text-[16px] xl:text-[17.5px] 2xl:text-[19px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80] whitespace-nowrap">
+              {s.totalPos > 1e-4 ? `+${formatExactRupiah(Math.abs(s.totalPos))}` : 'Rp 0'}
             </div>
             <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
               Fisik lebih dari sistem
@@ -2407,7 +2440,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
 
           {/* Table Column Headers (Hidden in compact shrunk list mode for cleaner density) */}
           {!isThreeColPc && (
-            <div className="grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
+            <div className="grid grid-cols-[minmax(0,1fr)_98px_114px] sm:grid-cols-[minmax(0,1.35fr)_104px_124px_142px] items-center gap-3 px-4 sm:px-5 py-2.5 border-b border-[#EFEAE1] dark:border-[#292420] bg-[#FCFBF8] dark:bg-[#191614] text-[11px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
               <span>Barang</span>
               <span className="hidden sm:block">Kategori</span>
               <span className="text-right">Stok / Selisih</span>
@@ -2425,8 +2458,8 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
               {shown.slice(0, limit).map((it) => {
                 const t = tone(it.val, it.qty);
                 const isSelected = desktop && selectedItem?.key === it.key;
-                const valText = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rpFull(it.val);
-                const valCompact = t === 'neg' && Math.abs(it.val) <= 0.5 ? '−Rp 0' : rp(it.val);
+                const valText = t === 'neg' && Math.abs(it.val) <= 1e-4 ? '−Rp 0' : rpFull(it.val);
+                const valCompact = t === 'neg' && Math.abs(it.val) <= 1e-4 ? '−Rp 0' : rpFull(it.val);
                 const initials = getItemInitials(it.name);
 
                 const avatarCls =
@@ -2488,7 +2521,7 @@ export function BarangV2(p: StockViewProps & { selected: string; onSelect: (n: s
                     key={it.key}
                     type="button"
                     onClick={() => handleSelectItem(it)}
-                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_96px_104px] sm:grid-cols-[minmax(0,1.4fr)_110px_112px_116px] items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer group ${
+                    className={`w-full text-left grid grid-cols-[minmax(0,1fr)_98px_114px] sm:grid-cols-[minmax(0,1.35fr)_104px_124px_142px] items-center gap-3 px-4 sm:px-5 py-3.5 transition-colors cursor-pointer group ${
                       isSelected
                         ? 'bg-[#FFF5F2] dark:bg-[#2A1B18]'
                         : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'

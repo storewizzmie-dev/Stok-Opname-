@@ -180,11 +180,11 @@ function areStockDateRowsEqual(
     [
       (r[0] ?? '').trim(),
       (r[1] ?? '').trim(),
-      Math.round((Number(r[2]) || 0) * 1e4),
-      Math.round((Number(r[3]) || 0) * 1e4),
-      Math.round((Number(r[4]) || 0) * 1e4),
-      Math.round((Number(r[5]) || 0) * 100),
-      Math.round((Number(r[6]) || 0) * 100),
+      Math.round((Number(r[2]) || 0) * 1e6),
+      Math.round((Number(r[3]) || 0) * 1e6),
+      Math.round((Number(r[4]) || 0) * 1e6),
+      Math.round((Number(r[5]) || 0) * 1e4),
+      Math.round((Number(r[6]) || 0) * 1e4),
       (r[13] ?? '').trim(),
     ].join('|');
 
@@ -551,11 +551,11 @@ export default function App() {
                 [
                   (r[0] ?? '').trim(),
                   (r[1] ?? '').trim(),
-                  Math.round((Number(r[2]) || 0) * 1e4),
-                  Math.round((Number(r[3]) || 0) * 1e4),
-                  Math.round((Number(r[4]) || 0) * 1e4),
-                  Math.round((Number(r[5]) || 0) * 100),
-                  Math.round((Number(r[6]) || 0) * 100),
+                  Math.round((Number(r[2]) || 0) * 1e6),
+                  Math.round((Number(r[3]) || 0) * 1e6),
+                  Math.round((Number(r[4]) || 0) * 1e6),
+                  Math.round((Number(r[5]) || 0) * 1e4),
+                  Math.round((Number(r[6]) || 0) * 1e4),
                   (r[10] ?? '').trim(),
                   (r[11] ?? '').trim(),
                   (r[13] ?? '').trim(),
@@ -566,11 +566,11 @@ export default function App() {
               const rowSig = [
                 (r[0] ?? '').trim(),
                 (r[1] ?? '').trim(),
-                Math.round((Number(r[2]) || 0) * 1e4),
-                Math.round((Number(r[3]) || 0) * 1e4),
-                Math.round((Number(r[4]) || 0) * 1e4),
-                Math.round((Number(r[5]) || 0) * 100),
-                Math.round((Number(r[6]) || 0) * 100),
+                Math.round((Number(r[2]) || 0) * 1e6),
+                Math.round((Number(r[3]) || 0) * 1e6),
+                Math.round((Number(r[4]) || 0) * 1e6),
+                Math.round((Number(r[5]) || 0) * 1e4),
+                Math.round((Number(r[6]) || 0) * 1e4),
                 (r[10] ?? '').trim(),
                 (r[11] ?? '').trim(),
                 (r[13] ?? '').trim(),
@@ -608,7 +608,7 @@ export default function App() {
           totalRows += rowsForDate.length;
           for (const r of rowsForDate) {
             productSet.add(r[0]);
-            if (Math.abs(r[4]) > 1e-9 || Math.abs(r[6]) > 0.5) diffRows++;
+            if (Math.abs(r[4]) > 1e-9 || Math.abs(r[6]) > 1e-4) diffRows++;
             else pasRows++;
           }
         }
