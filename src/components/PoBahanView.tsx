@@ -17,6 +17,7 @@ import {
   RefreshCw,
   ShoppingCart,
   SlidersHorizontal,
+  Snowflake,
   Sparkles,
   Trash2,
   TrendingUp,
@@ -36,6 +37,7 @@ import {
   clampLatestWeekWeight,
   clearAllPoDataStorage,
   createDefaultPoSettings,
+  estimateIceShrinkageFromOpname,
   formatCompactDayDateId,
   formatKg1,
   formatKgSmart,
@@ -187,6 +189,7 @@ function parseExcelInWorker(
 }
 
 export function PoBahanView({
+  stockData,
   externalSyncTick = 0,
   onStoreUpdated,
 }: PoBahanViewProps) {
@@ -203,6 +206,8 @@ export function PoBahanView({
     gramPerLimau: String(settings.gramPerLimau),
     gramPerDaunJeruk: String(settings.gramPerDaunJeruk),
     latestWeekWeight: String(settings.latestWeekWeight),
+    esTubeShrinkagePct: String(settings.esTubeShrinkagePct ?? 30),
+    esSerutShrinkagePct: String(settings.esSerutShrinkagePct ?? 40),
   }));
   const [uploadStatuses, setUploadStatuses] = useState<UploadFileStatus[]>([]);
   const [isDragging, setIsDragging] = useState(false);
@@ -246,12 +251,19 @@ export function PoBahanView({
       settings.gramPerSereh,
       settings.gramPerLimau,
       settings.gramPerDaunJeruk,
+      settings.esTubeShrinkagePct,
+      settings.esSerutShrinkagePct,
     ]
   );
 
   const analytics = useMemo(
     () => preparePoAnalytics(store, settings.enableTrend),
     [store, settings.enableTrend]
+  );
+
+  const iceShrinkageEstimates = useMemo(
+    () => estimateIceShrinkageFromOpname(stockData, analytics.usageByDate),
+    [stockData, analytics.usageByDate]
   );
 
   const recapDates = useMemo(() => Object.keys(store.recap).sort(), [store.recap]);
@@ -313,13 +325,20 @@ export function PoBahanView({
   );
   const historySummary = useMemo(() => {
     const avgByItem: Record<string, number> = {};
-    for (const def of itemDefs) avgByItem[def.name] = 0;
+    const posAvgByItem: Record<string, number> = {};
+    for (const def of itemDefs) {
+      avgByItem[def.name] = 0;
+      posAvgByItem[def.name] = 0;
+    }
     let salesSum = 0;
     let salesCount = 0;
     for (const d of displayedHistoryDates) {
       const rowUsage = analytics.usageByDate[d] ?? {};
       for (const def of itemDefs) {
-        avgByItem[def.name] += (rowUsage[def.sourceKey] || 0) * def.factor;
+        const posKg = (rowUsage[def.sourceKey] || 0) * def.factor;
+        const shrinkMult = 1 + (def.shrinkagePct ?? 0) / 100;
+        posAvgByItem[def.name] += posKg;
+        avgByItem[def.name] += posKg * shrinkMult;
       }
       if (store.daily[d] !== undefined && store.daily[d] > 0) {
         salesSum += store.daily[d];
@@ -330,10 +349,12 @@ export function PoBahanView({
     if (n > 0) {
       for (const def of itemDefs) {
         avgByItem[def.name] = avgByItem[def.name] / n;
+        posAvgByItem[def.name] = posAvgByItem[def.name] / n;
       }
     }
     return {
       avgByItem,
+      posAvgByItem,
       avgSales: salesCount > 0 ? salesSum / salesCount : 0,
     };
   }, [displayedHistoryDates, itemDefs, analytics.usageByDate, store.daily]);
@@ -614,10 +635,42 @@ export function PoBahanView({
       gramPerLimau: String(def.gramPerLimau),
       gramPerDaunJeruk: String(def.gramPerDaunJeruk),
       latestWeekWeight: String(def.latestWeekWeight),
+      esTubeShrinkagePct: String(def.esTubeShrinkagePct),
+      esSerutShrinkagePct: String(def.esSerutShrinkagePct),
     });
     setInlineNotice({
       tone: 'ok',
-      text: 'Parameter cadangan, bobot minggu terbaru, dan sambal matah dikembalikan ke nilai standar.',
+      text: 'Parameter cadangan, bobot minggu terbaru, sambal matah, dan susut es dikembalikan ke nilai standar.',
+    });
+  };
+
+  const handleApplyIceShrinkageFromSo = () => {
+    const estTube = iceShrinkageEstimates['Es Tube'];
+    const estSerut = iceShrinkageEstimates['Es Serut'];
+    if (estTube.overlapDays === 0 && estSerut.overlapDays === 0) return;
+
+    const nextTube =
+      estTube.overlapDays > 0
+        ? estTube.recommendedPct
+        : settings.esTubeShrinkagePct;
+    const nextSerut =
+      estSerut.overlapDays > 0
+        ? estSerut.recommendedPct
+        : settings.esSerutShrinkagePct;
+
+    setSettings((prev) => ({
+      ...prev,
+      esTubeShrinkagePct: nextTube,
+      esSerutShrinkagePct: nextSerut,
+    }));
+    setParamDrafts((prev) => ({
+      ...prev,
+      esTubeShrinkagePct: String(nextTube),
+      esSerutShrinkagePct: String(nextSerut),
+    }));
+    setInlineNotice({
+      tone: 'ok',
+      text: `Susut aktual dari Stok Opname diterapkan (Es Tube +${nextTube}%, Es Serut +${nextSerut}%). Klik Hitung PO untuk memperbarui hasil.`,
     });
   };
 
@@ -1677,6 +1730,169 @@ export function PoBahanView({
           </button>
         </div>
 
+        {/* Ice Shrinkage & Pack Rounding Controls (Es Tube & Es Serut) */}
+        {(() => {
+          const estTube = iceShrinkageEstimates['Es Tube'];
+          const estSerut = iceShrinkageEstimates['Es Serut'];
+          const hasSoOverlap =
+            estTube.overlapDays > 0 || estSerut.overlapDays > 0;
+          return (
+            <div
+              data-no-countup
+              className="rounded-xl p-3.5 border border-[#A5F3FC] dark:border-[#0E7490]/70 bg-[#ECFEFF] dark:bg-[#102A45] space-y-3"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Snowflake className="w-4 h-4 mt-0.5 text-[#0E7490] dark:text-[#67E8F9] shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                      Pengaturan Khusus Es Tube &amp; Es Serut (Susut Mencair &amp; Pack 18 kg)
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                      Tambahkan persentase susut mencair di box &amp; over-scoop khusus es (tidak memengaruhi sayur/buah). Isi <b>0</b> jika ingin pakai angka murni resep POS.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Susut / mencair Es Tube (%)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={paramDrafts.esTubeShrinkagePct}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setParamDrafts((prev) => ({
+                        ...prev,
+                        esTubeShrinkagePct: raw,
+                      }));
+                      const num = parseDraftNumber(raw);
+                      setSettings((prev) => ({
+                        ...prev,
+                        esTubeShrinkagePct:
+                          num !== null && num >= 0 ? Math.min(200, num) : 0,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-[#A5F3FC] dark:border-[#0E7490]/70 bg-white dark:bg-[#0F1B3D] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0E7490] dark:focus:border-[#67E8F9]"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Susut / mencair Es Serut (%)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder="0"
+                    value={paramDrafts.esSerutShrinkagePct}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      setParamDrafts((prev) => ({
+                        ...prev,
+                        esSerutShrinkagePct: raw,
+                      }));
+                      const num = parseDraftNumber(raw);
+                      setSettings((prev) => ({
+                        ...prev,
+                        esSerutShrinkagePct:
+                          num !== null && num >= 0 ? Math.min(200, num) : 0,
+                      }));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-[#A5F3FC] dark:border-[#0E7490]/70 bg-white dark:bg-[#0F1B3D] text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#0E7490] dark:focus:border-[#67E8F9]"
+                  />
+                </label>
+
+                <div className="flex items-center justify-between gap-2.5 rounded-xl px-3 py-2 border border-[#A5F3FC] dark:border-[#0E7490]/70 bg-white dark:bg-[#0F1B3D]">
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-extrabold text-slate-900 dark:text-white leading-tight">
+                      Bulatkan PO Es per Pack
+                    </div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-300 leading-tight">
+                      Kelipatan 1 pack (18 kg)
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label="Bulatkan PO Es ke kelipatan 1 pack 18 kg"
+                    aria-checked={Boolean(settings.roundIceToPack)}
+                    onClick={() =>
+                      setSettings((prev) => ({
+                        ...prev,
+                        roundIceToPack: !prev.roundIceToPack,
+                      }))
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      settings.roundIceToPack
+                        ? 'bg-[#0E7490] dark:bg-[#06B6D4]'
+                        : 'bg-slate-300 dark:bg-[#2E4A8F]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${
+                        settings.roundIceToPack ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+              </div>
+
+              {/* Automatic Shrinkage Recommendation from Stock Opname */}
+              {hasSoOverlap ? (
+                <div className="rounded-xl px-3 py-2.5 border border-[#67E8F9] dark:border-[#0E7490] bg-white/90 dark:bg-[#0F1B3D] flex flex-wrap items-center justify-between gap-2.5 text-xs">
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-extrabold text-[#0E7490] dark:text-[#67E8F9] flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                      <span>Rekomendasi susut aktual dari Stok Opname</span>
+                    </div>
+                    <div className="text-[11px] text-slate-700 dark:text-slate-200 leading-snug">
+                      {estTube.overlapDays > 0 && (
+                        <span className="mr-3 inline-block">
+                          <b>Es Tube</b> ({estTube.overlapDays} hari): POS{' '}
+                          {formatKgSmart(estTube.avgDailyPosKg)} kg/hr → Aktual{' '}
+                          <b>{formatKgSmart(estTube.avgDailyActualKg)} kg/hr</b> (
+                          <b className="text-[#0E7490] dark:text-[#67E8F9]">
+                            +{estTube.recommendedPct}%
+                          </b>
+                          )
+                        </span>
+                      )}
+                      {estSerut.overlapDays > 0 && (
+                        <span className="inline-block">
+                          <b>Es Serut</b> ({estSerut.overlapDays} hari): POS{' '}
+                          {formatKgSmart(estSerut.avgDailyPosKg)} kg/hr → Aktual{' '}
+                          <b>{formatKgSmart(estSerut.avgDailyActualKg)} kg/hr</b> (
+                          <b className="text-[#0E7490] dark:text-[#67E8F9]">
+                            +{estSerut.recommendedPct}%
+                          </b>
+                          )
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleApplyIceShrinkageFromSo}
+                    className="px-3 py-1.5 rounded-lg bg-[#0E7490] hover:bg-[#155E75] dark:bg-[#06B6D4] dark:hover:bg-[#0891B2] text-white dark:text-slate-950 text-xs font-extrabold transition-colors cursor-pointer shrink-0"
+                  >
+                    Terapkan dari SO
+                  </button>
+                </div>
+              ) : (
+                <div className="text-[11px] text-slate-600 dark:text-slate-300 leading-snug">
+                  💡 Tip: Jika data <b>Stok Opname</b> memiliki tanggal yang sama dengan laporan POS, rekomendasi % susut aktual Es Tube &amp; Es Serut akan otomatis dihitung di sini.
+                </div>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Usage Note for Weight & Trend */}
         <div
           data-no-countup
@@ -2194,6 +2410,11 @@ export function PoBahanView({
                           <span className="font-extrabold text-sm text-slate-900 dark:text-white truncate">
                             {r.name}
                           </span>
+                          {r.shrinkagePct > 0 && (
+                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#ECFEFF] dark:bg-[#163554] text-[#0E7490] dark:text-[#67E8F9] border border-[#A5F3FC] dark:border-[#0E7490]/60">
+                              +{r.shrinkagePct}% susut
+                            </span>
+                          )}
                           {r.usedFallbackSamples ? (
                             <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FFF7ED] dark:bg-[#2A203B] text-[#C2410C] dark:text-[#FF8A1E] border border-[#FF8A1E]">
                               estimasi hari lain ({r.sampleCount})
@@ -2220,6 +2441,12 @@ export function PoBahanView({
                             {formatKgSmart(r.initialRemainingKg)} kg
                           </b>{' '}
                           · Target <b>{formatKgSmart(r.targetNeedKg)} kg</b>
+                          {r.shrinkagePct > 0 && (
+                            <span className="text-slate-500 dark:text-slate-400">
+                              {' '}
+                              (POS {formatKgSmart(r.posRawForecastTargetKg)} kg)
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -2232,11 +2459,17 @@ export function PoBahanView({
                                 : 'bg-[#F0FDF4] dark:bg-[#112B3C] text-[#15803D] dark:text-[#22C55E] border border-[#22C55E]'
                             }`}
                           >
-                            {isOrder ? `PO ${r.poKg} kg` : 'Cukup'}
+                            {isOrder
+                              ? r.roundedToPack && r.poPacks > 0
+                                ? `PO ${r.poPacks} pack`
+                                : `PO ${r.poKg} kg`
+                              : 'Cukup'}
                           </span>
                           {isOrder && r.packSizeKg && (
-                            <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300 mt-0.5">
-                              ≈ {formatPackEquiv(r.poKg, r.packSizeKg)}
+                            <span className="text-[10px] font-bold text-[#0E7490] dark:text-[#67E8F9] mt-0.5">
+                              {r.roundedToPack
+                                ? `${r.poKg} kg`
+                                : `≈ ${formatPackEquiv(r.poKg, r.packSizeKg)}`}
                             </span>
                           )}
                         </div>
@@ -2342,6 +2575,11 @@ export function PoBahanView({
                           <td className="px-3 py-2.5 font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
                             <div className="flex flex-col gap-1">
                               <span>{r.name}</span>
+                              {r.shrinkagePct > 0 && (
+                                <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#ECFEFF] dark:bg-[#163554] text-[#0E7490] dark:text-[#67E8F9] border border-[#A5F3FC] dark:border-[#0E7490]/60">
+                                  Susut cair +{r.shrinkagePct}%
+                                </span>
+                              )}
                               {r.stockoutDates.length > 0 && (
                                 <span className="inline-flex w-fit items-center gap-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-rose-50 dark:bg-[#2D1633] text-rose-700 dark:text-rose-300 border border-rose-400">
                                   habis di {r.stockoutDates.map((d) => formatCompactDayDateId(d)).join(', ')}
@@ -2380,7 +2618,12 @@ export function PoBahanView({
                             {formatKgSmart(r.initialRemainingKg)}
                           </td>
                           <td className="px-2.5 py-2.5 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                            {formatKgSmart(r.targetNeedKg)}
+                            <div>{formatKgSmart(r.targetNeedKg)}</div>
+                            {r.shrinkagePct > 0 && (
+                              <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                POS {formatKgSmart(r.posRawForecastTargetKg)} kg
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-2.5 text-right whitespace-nowrap">
                             {r.poKg > 0 ? (
@@ -2389,8 +2632,16 @@ export function PoBahanView({
                                   {r.poKg}
                                 </span>
                                 {r.packSizeKg && (
-                                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-300 mt-0.5">
-                                    ≈ {formatPackEquiv(r.poKg, r.packSizeKg)}
+                                  <span
+                                    className={`text-[10px] font-extrabold mt-0.5 ${
+                                      r.roundedToPack
+                                        ? 'text-[#0E7490] dark:text-[#67E8F9]'
+                                        : 'text-slate-500 dark:text-slate-300'
+                                    }`}
+                                  >
+                                    {r.roundedToPack
+                                      ? `${r.poPacks} pack`
+                                      : `≈ ${formatPackEquiv(r.poKg, r.packSizeKg)}`}
                                   </span>
                                 )}
                               </div>
@@ -2404,7 +2655,14 @@ export function PoBahanView({
                             {r.enoughUntil}
                           </td>
                           <td className="px-2.5 py-2.5 text-right text-slate-700 dark:text-slate-200 whitespace-nowrap">
-                            {formatKgSmart(r.lastUsageKg)} / {formatKgSmart(r.avg7UsageKg)}
+                            <div>
+                              {formatKgSmart(r.lastUsageKg)} / {formatKgSmart(r.avg7UsageKg)}
+                            </div>
+                            {r.shrinkagePct > 0 && (
+                              <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                POS {formatKgSmart(r.posLastUsageKg)} / {formatKgSmart(r.posAvg7UsageKg)}
+                              </div>
+                            )}
                           </td>
                           <td className="px-3 py-2.5 text-left text-slate-600 dark:text-slate-300 leading-snug">
                             <div className="space-y-1.5">
@@ -2437,11 +2695,24 @@ export function PoBahanView({
                                     {calcResult.targetDayName} ({r.name})
                                   </div>
                                   <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                                    Rata-rata berbobot:{' '}
-                                    <b className="text-slate-900 dark:text-white">
-                                      {formatKgSmart(r.weightedBaseAvgKg)} kg
-                                    </b>{' '}
-                                    → Prediksi:{' '}
+                                    {r.shrinkagePct > 0 && (
+                                      <>
+                                        Resep POS:{' '}
+                                        <b className="text-slate-900 dark:text-white">
+                                          {formatKgSmart(r.posRawForecastTargetKg)} kg
+                                        </b>{' '}
+                                        → Lapangan (+{r.shrinkagePct}%):{' '}
+                                      </>
+                                    )}
+                                    {r.shrinkagePct === 0 && (
+                                      <>
+                                        Rata-rata berbobot:{' '}
+                                        <b className="text-slate-900 dark:text-white">
+                                          {formatKgSmart(r.weightedBaseAvgKg)} kg
+                                        </b>{' '}
+                                        → Prediksi:{' '}
+                                      </>
+                                    )}
                                     <b className="text-slate-900 dark:text-white">
                                       {formatKgSmart(r.rawForecastTargetKg)} kg
                                     </b>{' '}
@@ -2504,6 +2775,11 @@ export function PoBahanView({
                                         <div className="text-sm font-black text-slate-900 dark:text-white mt-1">
                                           {formatKgSmart(s.usageKg)} kg
                                         </div>
+                                        {s.posUsageKg !== undefined && (
+                                          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                            Resep POS: {formatKgSmart(s.posUsageKg)} kg
+                                          </div>
+                                        )}
                                       </div>
                                     ))}
                                   </div>
@@ -2707,14 +2983,22 @@ export function PoBahanView({
                   <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
                     Sales (jt)
                   </th>
-                  {weeklySummary.itemNames.map((name) => (
-                    <th
-                      key={name}
-                      className="text-right px-2 py-2.5 font-extrabold whitespace-nowrap"
-                    >
-                      {name}
-                    </th>
-                  ))}
+                  {weeklySummary.itemNames.map((name) => {
+                    const shrink = weeklySummary.shrinkageByItem[name] || 0;
+                    return (
+                      <th
+                        key={name}
+                        className="text-right px-2 py-2.5 font-extrabold whitespace-nowrap"
+                      >
+                        <div>{name}</div>
+                        {shrink > 0 && (
+                          <div className="text-[10px] font-bold text-[#0E7490] dark:text-[#67E8F9]">
+                            +{shrink}% susut
+                          </div>
+                        )}
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
@@ -2752,14 +3036,22 @@ export function PoBahanView({
                         ? formatKg1(row.netSales / 1e6)
                         : '-'}
                     </td>
-                    {weeklySummary.itemNames.map((name) => (
-                      <td
-                        key={name}
-                        className="px-2 py-2 text-right whitespace-nowrap"
-                      >
-                        {formatKgSmart(row.usageByItem[name] || 0)}
-                      </td>
-                    ))}
+                    {weeklySummary.itemNames.map((name) => {
+                      const shrink = weeklySummary.shrinkageByItem[name] || 0;
+                      return (
+                        <td
+                          key={name}
+                          className="px-2 py-2 text-right whitespace-nowrap"
+                        >
+                          <div>{formatKgSmart(row.usageByItem[name] || 0)}</div>
+                          {shrink > 0 && (
+                            <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              POS {formatKgSmart(row.posUsageByItem[name] || 0)}
+                            </div>
+                          )}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -2774,14 +3066,22 @@ export function PoBahanView({
                       ? formatKg1(weeklySummary.totalNetSales / 1e6)
                       : '-'}
                   </td>
-                  {weeklySummary.itemNames.map((name) => (
-                    <td
-                      key={name}
-                      className="px-2 py-2.5 text-right whitespace-nowrap"
-                    >
-                      {formatKgSmart(weeklySummary.totalsByItem[name] || 0)}
-                    </td>
-                  ))}
+                  {weeklySummary.itemNames.map((name) => {
+                    const shrink = weeklySummary.shrinkageByItem[name] || 0;
+                    return (
+                      <td
+                        key={name}
+                        className="px-2 py-2.5 text-right whitespace-nowrap"
+                      >
+                        <div>{formatKgSmart(weeklySummary.totalsByItem[name] || 0)}</div>
+                        {shrink > 0 && (
+                          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                            POS {formatKgSmart(weeklySummary.posTotalsByItem[name] || 0)}
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
 
                 {/* Daily Average Row */}
@@ -2794,14 +3094,22 @@ export function PoBahanView({
                       ? formatKg1(weeklySummary.avgNetSales / 1e6)
                       : '-'}
                   </td>
-                  {weeklySummary.itemNames.map((name) => (
-                    <td
-                      key={name}
-                      className="px-2 py-2.5 text-right whitespace-nowrap"
-                    >
-                      {formatKgSmart(weeklySummary.avgPerDayByItem[name] || 0)}
-                    </td>
-                  ))}
+                  {weeklySummary.itemNames.map((name) => {
+                    const shrink = weeklySummary.shrinkageByItem[name] || 0;
+                    return (
+                      <td
+                        key={name}
+                        className="px-2 py-2.5 text-right whitespace-nowrap"
+                      >
+                        <div>{formatKgSmart(weeklySummary.avgPerDayByItem[name] || 0)}</div>
+                        {shrink > 0 && (
+                          <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                            POS {formatKgSmart(weeklySummary.posAvgPerDayByItem[name] || 0)}
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
 
                 {/* Highlighted Row: Same Weekday as Target Date */}
@@ -2964,23 +3272,32 @@ export function PoBahanView({
                   <th className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap">
                     Penjualan (jt)
                   </th>
-                  {itemDefs.map((def) => (
-                    <th
-                      key={def.name}
-                      className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap"
-                    >
-                      <div>{def.name}</div>
-                      <div
-                        className={`text-[10px] font-bold ${
-                          def.isDerivedFromSambal
-                            ? 'text-[#1D4ED8] dark:text-[#FF3D8B]'
-                            : 'text-slate-500 dark:text-slate-300'
-                        }`}
+                  {itemDefs.map((def) => {
+                    const shrink = def.shrinkagePct ?? 0;
+                    return (
+                      <th
+                        key={def.name}
+                        className="text-right px-2.5 py-2.5 font-extrabold whitespace-nowrap"
                       >
-                        {def.isDerivedFromSambal ? 'kg · Sambal' : '(kg)'}
-                      </div>
-                    </th>
-                  ))}
+                        <div>{def.name}</div>
+                        <div
+                          className={`text-[10px] font-bold ${
+                            def.isDerivedFromSambal
+                              ? 'text-[#1D4ED8] dark:text-[#FF3D8B]'
+                              : shrink > 0
+                              ? 'text-[#0E7490] dark:text-[#67E8F9]'
+                              : 'text-slate-500 dark:text-slate-300'
+                          }`}
+                        >
+                          {def.isDerivedFromSambal
+                            ? 'kg · Sambal'
+                            : shrink > 0
+                            ? `kg · +${shrink}% susut`
+                            : '(kg)'}
+                        </div>
+                      </th>
+                    );
+                  })}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DBEAFE] dark:divide-[#243B7A] bg-white dark:bg-[#13224A]">
@@ -3035,13 +3352,20 @@ export function PoBahanView({
                         {salesVal ? `${formatKg1(salesVal / 1e6)} jt` : '-'}
                       </td>
                       {itemDefs.map((def) => {
-                        const kg = (rowUsage[def.sourceKey] || 0) * def.factor;
+                        const posKg = (rowUsage[def.sourceKey] || 0) * def.factor;
+                        const shrink = def.shrinkagePct ?? 0;
+                        const actualKg = posKg * (1 + shrink / 100);
                         return (
                           <td
                             key={def.name}
                             className="px-2.5 py-2 text-right whitespace-nowrap"
                           >
-                            {formatKgSmart(kg)} kg
+                            <div>{formatKgSmart(actualKg)} kg</div>
+                            {shrink > 0 && (
+                              <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                                POS {formatKgSmart(posKg)} kg
+                              </div>
+                            )}
                           </td>
                         );
                       })}
@@ -3062,14 +3386,24 @@ export function PoBahanView({
                       ? `${formatKg1(historySummary.avgSales / 1e6)} jt`
                       : '-'}
                   </td>
-                  {itemDefs.map((def) => (
-                    <td
-                      key={def.name}
-                      className="px-2.5 py-2.5 text-right whitespace-nowrap text-[#1D4ED8] dark:text-[#FF3D8B]"
-                    >
-                      {formatKgSmart(historySummary.avgByItem[def.name] || 0)} kg
-                    </td>
-                  ))}
+                  {itemDefs.map((def) => {
+                    const shrink = def.shrinkagePct ?? 0;
+                    return (
+                      <td
+                        key={def.name}
+                        className="px-2.5 py-2.5 text-right whitespace-nowrap text-[#1D4ED8] dark:text-[#FF3D8B]"
+                      >
+                        <div>
+                          {formatKgSmart(historySummary.avgByItem[def.name] || 0)} kg
+                        </div>
+                        {shrink > 0 && (
+                          <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300">
+                            POS {formatKgSmart(historySummary.posAvgByItem[def.name] || 0)} kg
+                          </div>
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               </tfoot>
             </table>
@@ -3120,12 +3454,17 @@ export function PoBahanView({
                 }`}
               >
                 {selectedMobileItem.poKg > 0
-                  ? `${selectedMobileItem.poKg} kg`
+                  ? selectedMobileItem.roundedToPack &&
+                    selectedMobileItem.poPacks > 0
+                    ? `${selectedMobileItem.poPacks} pack (${selectedMobileItem.poKg} kg)`
+                    : `${selectedMobileItem.poKg} kg`
                   : '0 kg (Cukup)'}
               </div>
               {selectedMobileItem.poKg > 0 && selectedMobileItem.packSizeKg && (
                 <div className="text-xs font-bold text-[#0E7490] dark:text-[#67E8F9] mt-0.5">
-                  ≈ {formatPackEquiv(selectedMobileItem.poKg, selectedMobileItem.packSizeKg)} (1 pack = {selectedMobileItem.packSizeKg} kg)
+                  {selectedMobileItem.roundedToPack
+                    ? `Dibulatkan per pack (1 pack = ${selectedMobileItem.packSizeKg} kg)`
+                    : `≈ ${formatPackEquiv(selectedMobileItem.poKg, selectedMobileItem.packSizeKg)} (1 pack = ${selectedMobileItem.packSizeKg} kg)`}
                 </div>
               )}
               <div className="s3-sub mt-1">
@@ -3277,9 +3616,24 @@ export function PoBahanView({
                     </div>
                     <div className="s3-field">
                       <dt>Target kebutuhan</dt>
-                      <div className={dateSubClass}>{targetDateLabel}</div>
+                      <div className={dateSubClass}>
+                        {targetDateLabel}
+                        {selectedMobileItem.shrinkagePct > 0
+                          ? ` · termasuk susut +${selectedMobileItem.shrinkagePct}%`
+                          : ''}
+                      </div>
                       <dd>{formatKgSmart(selectedMobileItem.targetNeedKg)} kg</dd>
                     </div>
+                    {selectedMobileItem.shrinkagePct > 0 && (
+                      <div className="s3-field">
+                        <dt>Resep POS (tanpa susut)</dt>
+                        <div className={dateSubClass}>{targetDateLabel}</div>
+                        <dd>
+                          {formatKgSmart(selectedMobileItem.posRawForecastTargetKg)}{' '}
+                          kg
+                        </dd>
+                      </div>
+                    )}
                   </dl>
 
                   <div className="space-y-1.5 pt-1">
@@ -3289,11 +3643,21 @@ export function PoBahanView({
                     <dl className="s3-fields">
                       <div className="s3-field">
                         <dt>Pemakaian terakhir</dt>
-                        <div className={dateSubClass}>{lastDateLabel}</div>
+                        <div className={dateSubClass}>
+                          {lastDateLabel}
+                          {selectedMobileItem.shrinkagePct > 0
+                            ? ` · POS ${formatKgSmart(selectedMobileItem.posLastUsageKg)} kg`
+                            : ''}
+                        </div>
                         <dd>{formatKgSmart(selectedMobileItem.lastUsageKg)} kg</dd>
                       </div>
                       <div className="s3-field">
                         <dt>Rata-rata pakai / hari (7h)</dt>
+                        {selectedMobileItem.shrinkagePct > 0 && (
+                          <div className={dateSubClass}>
+                            POS {formatKgSmart(selectedMobileItem.posAvg7UsageKg)} kg
+                          </div>
+                        )}
                         <dd>{formatKgSmart(selectedMobileItem.avg7UsageKg)} kg</dd>
                       </div>
                     </dl>

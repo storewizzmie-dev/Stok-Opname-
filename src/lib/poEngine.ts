@@ -92,6 +92,9 @@ export interface PoSettings extends PoSambalParams {
   manualAdjPct: number;
   enableTrend: boolean;
   latestWeekWeight: number;
+  esTubeShrinkagePct: number;
+  esSerutShrinkagePct: number;
+  roundIceToPack: boolean;
   minPoByItem: Record<string, number>;
   stockInputs: Record<string, string>;
   incomingInputs: Record<string, string>;
@@ -107,6 +110,21 @@ export interface PoItemDefinition {
   defaultMinPo: number;
   isDerivedFromSambal: boolean;
   packSizeKg?: number;
+  shrinkagePct?: number;
+}
+
+export interface IceShrinkageEstimate {
+  product: 'Es Tube' | 'Es Serut';
+  overlapDays: number;
+  firstDate: string | null;
+  lastDate: string | null;
+  totalPosKg: number;
+  netDiffKg: number;
+  netLossKg: number;
+  totalActualKg: number;
+  avgDailyPosKg: number;
+  avgDailyActualKg: number;
+  recommendedPct: number;
 }
 
 export interface PoProductMeta {
@@ -245,6 +263,7 @@ export interface PoForecastSample {
   date: string;
   dayName: string;
   usageKg: number;
+  posUsageKg?: number;
   weight: number;
   isLatest: boolean;
 }
@@ -254,6 +273,7 @@ export interface PoItemResult {
   sourceKey: TrackedProduct;
   isDerivedFromSambal: boolean;
   packSizeKg?: number;
+  shrinkagePct: number;
   stockKg: number;
   incomingKg: number;
   incomingByMidDate: Record<string, number>;
@@ -265,16 +285,21 @@ export interface PoItemResult {
   initialRemainingKg: number;
   targetNeedKg: number;
   rawForecastTargetKg: number;
+  posRawForecastTargetKg: number;
   weightedBaseAvgKg: number;
   gapKg: number;
   poKg: number;
+  poPacks: number;
+  roundedToPack: boolean;
   minPoKg: number;
   usedMinPoOverride: boolean;
   usedFallbackSamples: boolean;
   enoughUntil: string;
   reason: string;
   lastUsageKg: number;
+  posLastUsageKg: number;
   avg7UsageKg: number;
+  posAvg7UsageKg: number;
   lastDate: string;
   samples: PoForecastSample[];
   sampleCount: number;
@@ -323,13 +348,17 @@ export interface PoWeeklySummaryRow {
   isOutlier: boolean;
   isSameWeekdayAsTarget: boolean;
   usageByItem: Record<string, number>;
+  posUsageByItem: Record<string, number>;
 }
 
 export interface PoWeeklySummary {
   rows: PoWeeklySummaryRow[];
   itemNames: string[];
+  shrinkageByItem: Record<string, number>;
   totalsByItem: Record<string, number>;
+  posTotalsByItem: Record<string, number>;
   avgPerDayByItem: Record<string, number>;
+  posAvgPerDayByItem: Record<string, number>;
   totalNetSales: number;
   avgNetSales: number;
   sameWeekdayRow: PoWeeklySummaryRow | null;
@@ -690,12 +719,19 @@ function avg(arr: number[]): number {
   return arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
 }
 
-export function getPoItemDefinitions(params: PoSambalParams): PoItemDefinition[] {
+export function getPoItemDefinitions(
+  params: PoSambalParams & {
+    esTubeShrinkagePct?: number;
+    esSerutShrinkagePct?: number;
+  }
+): PoItemDefinition[] {
   const parsedYield = Number(params.sambalYieldKg);
   const y = Number.isFinite(parsedYield) && parsedYield > 0 ? parsedYield : 1.7;
   const gs = Math.max(0, Number(params.gramPerSereh) || 0) / 1000;
   const gl = Math.max(0, Number(params.gramPerLimau) || 0) / 1000;
   const gd = Math.max(0, Number(params.gramPerDaunJeruk) || 0) / 1000;
+  const esTubeShrink = Math.max(0, Number(params.esTubeShrinkagePct) || 0);
+  const esSerutShrink = Math.max(0, Number(params.esSerutShrinkagePct) || 0);
 
   return [
     { name: 'Selada', sourceKey: 'Selada', factor: 1, defaultMinPo: 1, isDerivedFromSambal: false },
@@ -710,8 +746,24 @@ export function getPoItemDefinitions(params: PoSambalParams): PoItemDefinition[]
     { name: 'Sereh', sourceKey: SAMBAL_MATAH_KEY, factor: (6 * gs) / y, defaultMinPo: 0, isDerivedFromSambal: true },
     { name: 'Jeruk Limau', sourceKey: SAMBAL_MATAH_KEY, factor: (5 * gl) / y, defaultMinPo: 0, isDerivedFromSambal: true },
     { name: 'Daun Jeruk', sourceKey: SAMBAL_MATAH_KEY, factor: (10 * gd) / y, defaultMinPo: 0, isDerivedFromSambal: true },
-    { name: 'Es Tube', sourceKey: 'Es Tube', factor: 1, defaultMinPo: 0, isDerivedFromSambal: false, packSizeKg: 18 },
-    { name: 'Es Serut', sourceKey: 'Es Serut', factor: 1, defaultMinPo: 0, isDerivedFromSambal: false, packSizeKg: 18 },
+    {
+      name: 'Es Tube',
+      sourceKey: 'Es Tube',
+      factor: 1,
+      defaultMinPo: 0,
+      isDerivedFromSambal: false,
+      packSizeKg: 18,
+      shrinkagePct: esTubeShrink,
+    },
+    {
+      name: 'Es Serut',
+      sourceKey: 'Es Serut',
+      factor: 1,
+      defaultMinPo: 0,
+      isDerivedFromSambal: false,
+      packSizeKg: 18,
+      shrinkagePct: esSerutShrink,
+    },
   ];
 }
 
@@ -723,7 +775,11 @@ export function createDefaultPoSettings(): PoSettings {
     gramPerLimau: 20,
     gramPerDaunJeruk: 0.5,
   };
-  const defs = getPoItemDefinitions(baseParams);
+  const defs = getPoItemDefinitions({
+    ...baseParams,
+    esTubeShrinkagePct: 30,
+    esSerutShrinkagePct: 40,
+  });
   const minPoByItem: Record<string, number> = {};
   const stockInputs: Record<string, string> = {};
   const incomingInputs: Record<string, string> = {};
@@ -740,6 +796,9 @@ export function createDefaultPoSettings(): PoSettings {
     manualAdjPct: 0,
     enableTrend: false,
     latestWeekWeight: 2,
+    esTubeShrinkagePct: 30,
+    esSerutShrinkagePct: 40,
+    roundIceToPack: true,
     ...baseParams,
     minPoByItem,
     stockInputs,
@@ -1807,13 +1866,21 @@ export function buildWeeklySummary(
   if (!weekDates.length) return null;
   const defs = getPoItemDefinitions(settings);
   const itemNames = defs.map((d) => d.name);
+  const shrinkageByItem: Record<string, number> = {};
+  for (const def of defs) {
+    shrinkageByItem[def.name] = def.shrinkagePct ?? 0;
+  }
   const targetDow = settings.targetDate
     ? getDayOfWeekUtc(settings.targetDate)
     : -1;
   const targetDayName = targetDow >= 0 ? DAYS_ID[targetDow] : '';
 
   const totalsByItem: Record<string, number> = {};
-  for (const name of itemNames) totalsByItem[name] = 0;
+  const posTotalsByItem: Record<string, number> = {};
+  for (const name of itemNames) {
+    totalsByItem[name] = 0;
+    posTotalsByItem[name] = 0;
+  }
 
   let totalNetSales = 0;
   let salesDaysCount = 0;
@@ -1822,10 +1889,15 @@ export function buildWeeklySummary(
     const dow = getDayOfWeekUtc(d);
     const dayUsage = analytics.usageByDate[d] ?? {};
     const usageByItem: Record<string, number> = {};
+    const posUsageByItem: Record<string, number> = {};
     for (const def of defs) {
-      const kg = (dayUsage[def.sourceKey] || 0) * def.factor;
-      usageByItem[def.name] = kg;
-      totalsByItem[def.name] += kg;
+      const posKg = (dayUsage[def.sourceKey] || 0) * def.factor;
+      const shrinkMult = 1 + (def.shrinkagePct ?? 0) / 100;
+      const actualKg = posKg * shrinkMult;
+      posUsageByItem[def.name] = posKg;
+      usageByItem[def.name] = actualKg;
+      posTotalsByItem[def.name] += posKg;
+      totalsByItem[def.name] += actualKg;
     }
     const netSales = store.daily[d] !== undefined ? store.daily[d] : null;
     if (netSales !== null) {
@@ -1839,12 +1911,17 @@ export function buildWeeklySummary(
       isOutlier: analytics.outliers.has(d),
       isSameWeekdayAsTarget: dow === targetDow,
       usageByItem,
+      posUsageByItem,
     };
   });
 
   const avgPerDayByItem: Record<string, number> = {};
+  const posAvgPerDayByItem: Record<string, number> = {};
   for (const name of itemNames) {
     avgPerDayByItem[name] = rows.length ? totalsByItem[name] / rows.length : 0;
+    posAvgPerDayByItem[name] = rows.length
+      ? posTotalsByItem[name] / rows.length
+      : 0;
   }
 
   const sameWeekdayRow =
@@ -1853,8 +1930,11 @@ export function buildWeeklySummary(
   return {
     rows,
     itemNames,
+    shrinkageByItem,
     totalsByItem,
+    posTotalsByItem,
     avgPerDayByItem,
+    posAvgPerDayByItem,
     totalNetSales,
     avgNetSales: salesDaysCount > 0 ? totalNetSales / salesDaysCount : 0,
     sameWeekdayRow,
@@ -1863,7 +1943,8 @@ export function buildWeeklySummary(
 }
 
 /**
- * Run full PO calculation for all 12 items with weighted latest-week forecast & sample breakdown.
+ * Run full PO calculation for all 14 items (including Es Tube & Es Serut with optional
+ * melting/shrinkage adjustment and 18 kg pack rounding).
  */
 export function calculatePo(
   store: PoStoreData,
@@ -1897,6 +1978,10 @@ export function calculatePo(
       : '';
 
   const items: PoItemResult[] = defs.map((it) => {
+    const shrinkagePct = Math.max(0, it.shrinkagePct ?? 0);
+    const shrinkMult = 1 + shrinkagePct / 100;
+    const effectiveFactor = it.factor * shrinkMult;
+
     const stockKg = parseWeightKg(settings.stockInputs[it.name], 'g', it.packSizeKg);
     const incomingByMidDate: Record<string, number> = {};
     let incomingKg = 0;
@@ -1915,8 +2000,11 @@ export function calculatePo(
     const totalAvailableTodayKg = stockKg + incomingKg;
     const minPoKg = 0;
 
-    const actualUsageOn = (d: string): number =>
+    const posUsageOn = (d: string): number =>
       (analytics.usageByDate[d]?.[it.sourceKey] || 0) * it.factor;
+
+    const actualUsageOn = (d: string): number =>
+      posUsageOn(d) * shrinkMult;
 
     const F = (d: string): number =>
       forecastTrackedProductKg(
@@ -1927,7 +2015,7 @@ export function calculatePo(
         it.sourceKey,
         d,
         latestWeekWeight
-      ) * it.factor;
+      ) * effectiveFactor;
 
     const targetDetailed = forecastTrackedProductDetailed(
       analytics.usageByDate,
@@ -1979,13 +2067,28 @@ export function calculatePo(
       initialRemainingKg = Math.max(0, rawRem);
     }
 
-    const rawForecastTargetKg = targetDetailed.forecastKg * it.factor;
-    const weightedBaseAvgKg = targetDetailed.weightedBaseAvgKg * it.factor;
+    const posRawForecastTargetKg = targetDetailed.forecastKg * it.factor;
+    const rawForecastTargetKg = posRawForecastTargetKg * shrinkMult;
+    const weightedBaseAvgKg = targetDetailed.weightedBaseAvgKg * effectiveFactor;
     const targetNeedKg = rawForecastTargetKg * bufferMult;
     const gapKg = targetNeedKg - initialRemainingKg;
 
-    let poKg = Math.ceil(Math.max(0, gapKg) - 1e-9);
-    if (poKg <= 0) poKg = 0;
+    let poKg = 0;
+    let poPacks = 0;
+    let roundedToPack = false;
+
+    if (gapKg > 1e-9) {
+      if (it.packSizeKg && it.packSizeKg > 0 && settings.roundIceToPack) {
+        poPacks = Math.ceil((gapKg - 1e-9) / it.packSizeKg);
+        poKg = poPacks * it.packSizeKg;
+        roundedToPack = true;
+      } else {
+        poKg = Math.ceil(gapKg - 1e-9);
+        if (it.packSizeKg && it.packSizeKg > 0) {
+          poPacks = Number((poKg / it.packSizeKg).toFixed(2));
+        }
+      }
+    }
     const usedMinPoOverride = false;
 
     const midUsageType =
@@ -2002,7 +2105,19 @@ export function calculatePo(
             .join(', ')})`
         : '';
 
-    const reason =
+    const shrinkNote =
+      shrinkagePct > 0
+        ? ` Termasuk susut cair +${shrinkagePct}% (POS ${formatKgSmart(
+            posRawForecastTargetKg
+          )} kg → lapangan ${formatKgSmart(rawForecastTargetKg)} kg).`
+        : '';
+
+    const packRoundNote =
+      roundedToPack && poPacks > 0 && it.packSizeKg
+        ? ` Dibulatkan ke ${poPacks} pack (${poKg} kg @ ${it.packSizeKg} kg/pack).`
+        : '';
+
+    const baseReason =
       midDates.length > 0 && usedBetweenKg > 0
         ? gapKg > 0
           ? `Stok ${stockShortLabel} (${formatKgSmart(stockKg)} kg) + kiriman ${formatKgSmart(incomingKg)} kg − ${midUsageType} ${formatKgSmart(usedBetweenKg)} kg (${midRangeLabel})${stockoutNote} → sisa awal ${targetShortLabel}: ${formatKgSmart(initialRemainingKg)} kg (kurang dari target ${formatKgSmart(targetNeedKg)} kg).`
@@ -2010,6 +2125,8 @@ export function calculatePo(
         : gapKg > 0
         ? `Total tersedia ${formatKgSmart(totalAvailableTodayKg)} kg (kurang dari target ${targetShortLabel} ${formatKgSmart(targetNeedKg)} kg).`
         : `Total tersedia ${formatKgSmart(totalAvailableTodayKg)} kg (cukup di atas target ${targetShortLabel} ${formatKgSmart(targetNeedKg)} kg).`;
+
+    const reason = `${baseReason}${shrinkNote}${packRoundNote}`;
 
     let remSim = initialRemainingKg + poKg;
     let simDate = targetDate;
@@ -2026,7 +2143,8 @@ export function calculatePo(
     const scaledSamples: PoForecastSample[] = targetDetailed.samples.map((s) => ({
       date: s.date,
       dayName: s.dayName,
-      usageKg: s.usageKg * it.factor,
+      usageKg: s.usageKg * effectiveFactor,
+      posUsageKg: shrinkagePct > 0 ? s.usageKg * it.factor : undefined,
       weight: s.weight,
       isLatest: s.isLatest,
     }));
@@ -2036,6 +2154,7 @@ export function calculatePo(
       sourceKey: it.sourceKey,
       isDerivedFromSambal: it.isDerivedFromSambal,
       packSizeKg: it.packSizeKg,
+      shrinkagePct,
       stockKg,
       incomingKg,
       incomingByMidDate,
@@ -2047,16 +2166,21 @@ export function calculatePo(
       initialRemainingKg,
       targetNeedKg,
       rawForecastTargetKg,
+      posRawForecastTargetKg,
       weightedBaseAvgKg,
       gapKg,
       poKg,
+      poPacks,
+      roundedToPack,
       minPoKg,
       usedMinPoOverride,
       usedFallbackSamples: targetDetailed.usedFallbackSamples,
       enoughUntil,
       reason,
       lastUsageKg: actualUsageOn(lastDate),
+      posLastUsageKg: posUsageOn(lastDate),
       avg7UsageKg: avg(last7Dates.map(actualUsageOn)),
+      posAvg7UsageKg: avg(last7Dates.map(posUsageOn)),
       lastDate,
       samples: scaledSamples,
       sampleCount: scaledSamples.length,
@@ -2086,8 +2210,78 @@ export function calculatePo(
 export function buildCopyPoText(calc: PoCalculationOutput): string {
   const lines = calc.items
     .filter((r) => r.poKg > 0)
-    .map((r) => `${r.name} ${r.poKg} kg`);
+    .map((r) =>
+      r.roundedToPack && r.poPacks > 0 && r.packSizeKg
+        ? `${r.name} ${r.poPacks} pack (${r.poKg} kg)`
+        : `${r.name} ${r.poKg} kg`
+    );
   return `PO untuk ${calc.targetDate}\n${lines.join('\n')}`;
+}
+
+/**
+ * Estimate actual field shrinkage (%) for Es Tube & Es Serut by comparing
+ * cumulative Stock Opname net differences (minus = melting/over-scoop loss)
+ * against POS recipe consumption across up to the latest 30 overlapping dates.
+ */
+export function estimateIceShrinkageFromOpname(
+  stockData: StockDataset,
+  usageByDate: Record<string, Record<string, number>>
+): Record<'Es Tube' | 'Es Serut', IceShrinkageEstimate> {
+  const iceProducts: ('Es Tube' | 'Es Serut')[] = ['Es Tube', 'Es Serut'];
+  const soDatesDesc = Object.keys(stockData).sort().reverse();
+
+  const result = {} as Record<'Es Tube' | 'Es Serut', IceShrinkageEstimate>;
+
+  for (const prod of iceProducts) {
+    const matchedDates: string[] = [];
+    let totalPosKg = 0;
+    let netDiffKg = 0;
+
+    for (const d of soDatesDesc) {
+      if (matchedDates.length >= 30) break;
+      const posKg = usageByDate[d]?.[prod] ?? 0;
+      if (posKg <= 0) continue;
+
+      const rows = stockData[d] ?? [];
+      let dayDiffKg = 0;
+      let foundInSo = false;
+      for (const rawRow of rows) {
+        if (canonicalizeTrackedProduct(rawRow[0]) !== prod) continue;
+        const converted = convertRowWithMeta(rawRow).row;
+        const mult = normalizeUnitToKgMultiplier(converted[1], prod);
+        const diffQty = Number(converted[4]) || 0;
+        dayDiffKg += diffQty * mult;
+        foundInSo = true;
+      }
+
+      if (!foundInSo) continue;
+      matchedDates.push(d);
+      totalPosKg += posKg;
+      netDiffKg += dayDiffKg;
+    }
+
+    const overlapDays = matchedDates.length;
+    const netLossKg = Math.max(0, -netDiffKg);
+    const totalActualKg = Math.max(0, totalPosKg + netLossKg);
+    const rawPct = totalPosKg > 0 ? (netLossKg / totalPosKg) * 100 : 0;
+    const recommendedPct = Math.min(150, Math.max(0, Math.round(rawPct)));
+
+    result[prod] = {
+      product: prod,
+      overlapDays,
+      firstDate: overlapDays > 0 ? matchedDates[overlapDays - 1] : null,
+      lastDate: overlapDays > 0 ? matchedDates[0] : null,
+      totalPosKg,
+      netDiffKg,
+      netLossKg,
+      totalActualKg,
+      avgDailyPosKg: overlapDays > 0 ? totalPosKg / overlapDays : 0,
+      avgDailyActualKg: overlapDays > 0 ? totalActualKg / overlapDays : 0,
+      recommendedPct,
+    };
+  }
+
+  return result;
 }
 
 /**
