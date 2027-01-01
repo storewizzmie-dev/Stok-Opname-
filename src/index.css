@@ -2456,4 +2456,206 @@ html:not(.dark) .app-canvas-bg .from-\[\#F9F5F0\].to-\[\#FEE6DD\] {
   background: linear-gradient(165deg, #253E80 0%, #172856 100%) !important;
 }
 
+/* =====================================================================
+   EXECUTIVE ACCOUNTING LEDGER DESIGN SYSTEM (Beranda & All Drill-Downs)
+   Crisp flat surfaces, 1px hairline grids, double-underline grand totals,
+   IBM Plex Mono tabular figures, immune to legacy glossy overrides.
+   ===================================================================== */
+:root {
+  --acct-bg: #F6F7F9;
+  --acct-surface: #FFFFFF;
+  --acct-surface-subtle: #F8FAFC;
+  --acct-surface-alt: #F1F5F9;
+  --acct-surface-hover: #F1F5F9;
+  --acct-surface-active: #EFF6FF;
+  --acct-border: #E2E8F0;
+  --acct-border-subtle: #EEF2F6;
+  --acct-border-strong: #CBD5E1;
+  --acct-ink: #0F172A;
+  --acct-ink-secondary: #334155;
+  --acct-ink-muted: #64748B;
+  --acct-accent: #0F172A;
+  --acct-accent-hover: #1E293B;
+  --acct-accent-fg: #FFFFFF;
+  --acct-cobalt: #1D4ED8;
+  --acct-cobalt-soft: #EFF6FF;
+  --acct-neg: #B91C1C;
+  --acct-neg-soft: #FEF2F2;
+  --acct-neg-border: #FECACA;
+  --acct-pos: #15803D;
+  --acct-pos-soft: #F0FDF4;
+  --acct-pos-border: #BBF7D0;
+  --acct-warn: #B45309;
+  --acct-warn-soft: #FFFBEB;
+  --acct-mono: "IBM Plex Mono", "DM Sans", ui-monospace, SFMono-Regular, monospace;
+}
+
+.dark {
+  --acct-bg: #0B1120;
+  --acct-surface: #111827;
+  --acct-surface-subtle: #161F33;
+  --acct-surface-alt: #1A243B;
+  --acct-surface-hover: #1E293B;
+  --acct-surface-active: #172554;
+  --acct-border: #243047;
+  --acct-border-subtle: #1C263B;
+  --acct-border-strong: #334155;
+  --acct-ink: #F8FAFC;
+  --acct-ink-secondary: #CBD5E1;
+  --acct-ink-muted: #94A3B8;
+  --acct-accent: #F8FAFC;
+  --acct-accent-hover: #E2E8F0;
+  --acct-accent-fg: #0F172A;
+  --acct-cobalt: #60A5FA;
+  --acct-cobalt-soft: rgba(37, 99, 235, 0.16);
+  --acct-neg: #F87171;
+  --acct-neg-soft: rgba(185, 28, 28, 0.16);
+  --acct-neg-border: rgba(248, 113, 113, 0.32);
+  --acct-pos: #4ADE80;
+  --acct-pos-soft: rgba(21, 128, 61, 0.16);
+  --acct-pos-border: rgba(74, 222, 128, 0.32);
+  --acct-warn: #FBBF24;
+  --acct-warn-soft: rgba(180, 83, 9, 0.18);
+}
+
+.acct-root {
+  color: var(--acct-ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.acct-sheet {
+  background: var(--acct-surface);
+  border: 1px solid var(--acct-border);
+  border-radius: 10px;
+}
+
+.acct-sheet-subtle {
+  background: var(--acct-surface-subtle);
+  border: 1px solid var(--acct-border);
+  border-radius: 8px;
+}
+
+.acct-sticky-bar {
+  background: var(--acct-surface);
+  border-bottom: 1px solid var(--acct-border);
+}
+
+.acct-num {
+  font-family: var(--acct-mono) !important;
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: "tnum" 1, "lnum" 1;
+  letter-spacing: -0.02em;
+}
+
+.acct-ink { color: var(--acct-ink); }
+.acct-sec { color: var(--acct-ink-secondary); }
+.acct-muted { color: var(--acct-ink-muted); }
+.acct-neg { color: var(--acct-neg); }
+.acct-pos { color: var(--acct-pos); }
+.acct-warn { color: var(--acct-warn); }
+.acct-cobalt { color: var(--acct-cobalt); }
+
+.acct-border { border-color: var(--acct-border); }
+.acct-border-subtle { border-color: var(--acct-border-subtle); }
+.acct-border-strong { border-color: var(--acct-border-strong); }
+
+.acct-divide > * + * {
+  border-top: 1px solid var(--acct-border-subtle);
+}
+
+.acct-row-hover {
+  transition: background-color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.acct-row-hover:hover {
+  background: var(--acct-surface-hover);
+}
+
+.acct-btn-primary {
+  background: var(--acct-accent);
+  color: var(--acct-accent-fg);
+  border: 1px solid var(--acct-accent);
+  border-radius: 7px;
+  font-weight: 600;
+  transition: opacity 150ms ease, background-color 150ms ease, transform 150ms ease;
+}
+.acct-btn-primary:hover {
+  background: var(--acct-accent-hover);
+}
+.acct-btn-primary:active {
+  transform: translateY(0.5px);
+}
+
+.acct-btn-outline {
+  background: var(--acct-surface);
+  color: var(--acct-ink);
+  border: 1px solid var(--acct-border-strong);
+  border-radius: 7px;
+  font-weight: 600;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.acct-btn-outline:hover {
+  background: var(--acct-surface-hover);
+  border-color: var(--acct-ink-muted);
+}
+
+.acct-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--acct-surface-alt);
+  border: 1px solid var(--acct-border);
+  gap: 2px;
+}
+
+.acct-seg-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--acct-ink-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
+}
+.acct-seg-btn:hover {
+  color: var(--acct-ink);
+}
+.acct-seg-btn[data-active="true"] {
+  background: var(--acct-surface);
+  color: var(--acct-ink);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.acct-input {
+  background: var(--acct-surface);
+  color: var(--acct-ink);
+  border: 1px solid var(--acct-border-strong);
+  border-radius: 7px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.acct-input::placeholder {
+  color: var(--acct-ink-muted);
+}
+.acct-input:focus {
+  outline: none;
+  border-color: var(--acct-cobalt);
+  box-shadow: 0 0 0 2px var(--acct-cobalt-soft);
+}
+
+.acct-double-rule {
+  border-top: 1px solid var(--acct-border-strong);
+  border-bottom: 3px double var(--acct-border-strong);
+}
+
+.acct-th {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--acct-ink-muted);
+  background: var(--acct-surface-subtle);
+  border-bottom: 1px solid var(--acct-border);
+  white-space: nowrap;
+}
+
 

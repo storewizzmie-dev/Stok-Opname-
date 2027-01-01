@@ -1,15 +1,12 @@
-// @ts-nocheck -- imported legacy code written for a looser tsconfig
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowDown,
   ArrowLeft,
-  ArrowUp,
   CalendarRange,
-  Check,
   ChevronDown,
   ChevronRight,
-  Scale,
+  ExternalLink,
   Search,
+  X,
 } from 'lucide-react';
 import {
   ConvertedStockRow,
@@ -42,7 +39,7 @@ interface FilteredProductEntry {
 
 export function BerandaKpiDetailPage({
   pageType,
-  onChangePageType: _onChangePageType,
+  onChangePageType,
   onBackToBeranda,
   onOpenProductInCekBarang,
   onOpenDayInHarian,
@@ -96,15 +93,7 @@ export function BerandaKpiDetailPage({
         ).toFixed(2)
       ).toLocaleString('id-ID')
     : '0';
-  const exactProdAccPct = Number(
-    ((summary.pasProductCount / totalUniqueProducts) * 100).toFixed(2)
-  ).toLocaleString('id-ID');
 
-  // Build strict per-mode product list so:
-  // - 'neg' ONLY includes minus rows (r[6] < -0.5 || r[4] < -1e-9) and sums to summary.totalNeg
-  // - 'pos' ONLY includes plus rows (r[6] > 0.5 || r[4] > 1e-9) and sums to summary.totalPos
-  // - 'pas' ONLY includes pas rows (Math.abs(r[4]) <= 1e-9 && Math.abs(r[6]) <= 0.5) with Rp 0
-  // - 'net' includes all products with their combined net result summing to summary.netTotal
   const { itemsForPage, totalMatchingRowsCount } = useMemo(() => {
     const map: Record<string, FilteredProductEntry> = {};
     let rowCount = 0;
@@ -115,10 +104,11 @@ export function BerandaKpiDetailPage({
       if (pageType === 'pas') {
         if (pasScope === 'pasProducts') {
           if (Math.abs(stat.netVal) > 0.5) continue;
-        } else {
-          if (stat.pasDays <= 0) continue;
+        } else if (stat.pasDays <= 0) {
+          continue;
         }
       }
+      if (pageType === 'net' && Math.abs(stat.netVal) <= 0.5) continue;
 
       map[name] = {
         stat,
@@ -142,8 +132,7 @@ export function BerandaKpiDetailPage({
       for (const rawRow of rows) {
         const meta = convertRowWithMeta(rawRow);
         const r = meta.row;
-        const name = r[0];
-        const target = map[name];
+        const target = map[r[0]];
         if (!target) continue;
 
         const isNegRow = r[6] < -0.5 || r[4] < -1e-9;
@@ -163,12 +152,16 @@ export function BerandaKpiDetailPage({
       }
     }
 
-    const list = Object.values(map);
     return {
-      itemsForPage: list,
+      itemsForPage: Object.values(map),
       totalMatchingRowsCount: rowCount,
     };
   }, [summary, data, pageType, pasScope]);
+
+  const activeDailyRows = useMemo(() => {
+    const activeSet = new Set(summary.activeDates);
+    return summary.dailyStats.filter((d) => activeSet.has(d.date));
+  }, [summary]);
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>();
@@ -199,12 +192,8 @@ export function BerandaKpiDetailPage({
       if (sortOrder === 'name') {
         return a.stat.name.localeCompare(b.stat.name, 'id');
       }
-      if (pageType === 'neg') {
-        return a.displayVal - b.displayVal; // most negative first
-      }
-      if (pageType === 'pos') {
-        return b.displayVal - a.displayVal; // most positive first
-      }
+      if (pageType === 'neg') return a.displayVal - b.displayVal;
+      if (pageType === 'pos') return b.displayVal - a.displayVal;
       if (pageType === 'net') {
         return Math.abs(b.displayVal) - Math.abs(a.displayVal);
       }
@@ -238,630 +227,816 @@ export function BerandaKpiDetailPage({
 
   const sign = (v: number) => (v < -0.5 ? '−' : v > 0.5 ? '+' : '');
 
-  return (
-    <div className="space-y-3.5">
-      {/* Unified Sticky Top Header & Filter Controls (Stays fixed in position when scrolling on HP & Laptop) */}
-      <div className="sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 pt-2.5 sm:pt-3 pb-2 bg-[#FFFDFB] dark:bg-[#120D0A]">
-      <div className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200/90 dark:border-[#352E28] shadow-md overflow-hidden">
-        {/* Top Summary & Navigation Row */}
-        <div
-          className={`p-3 sm:px-4 sm:py-3.5 ${
-            pageType === 'neg'
-              ? 'bg-gradient-to-r from-rose-50/90 via-white to-rose-50/40 dark:from-rose-950/30 dark:via-[#18130F] dark:to-[#18130F]'
-              : pageType === 'pos'
-              ? 'bg-gradient-to-r from-emerald-50/90 via-white to-emerald-50/40 dark:from-emerald-950/30 dark:via-[#18130F] dark:to-[#18130F]'
-              : pageType === 'pas'
-              ? 'bg-gradient-to-r from-purple-50/90 via-white to-purple-50/40 dark:from-purple-950/30 dark:via-[#18130F] dark:to-[#18130F]'
-              : 'bg-gradient-to-r from-pink-50/90 via-white to-pink-50/40 dark:from-pink-950/30 dark:via-[#18130F] dark:to-[#18130F]'
-          }`}
-        >
-          {/* Row 1: Category Badge on Left, Back Button at Pojok Kanan */}
-          <div className="flex items-center justify-between gap-2">
-            <div
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-extrabold uppercase tracking-wider border min-w-0 ${
-                pageType === 'neg'
-                  ? 'bg-rose-100/80 dark:bg-rose-500/15 border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300'
-                  : pageType === 'pos'
-                  ? 'bg-emerald-100/80 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300'
-                  : pageType === 'pas'
-                  ? 'bg-purple-100/80 dark:bg-purple-500/15 border-purple-200 dark:border-purple-500/30 text-purple-700 dark:text-purple-300'
-                  : 'bg-pink-100/80 dark:bg-pink-500/15 border-pink-200 dark:border-pink-500/30 text-pink-700 dark:text-pink-300'
-              }`}
-            >
-              {pageType === 'neg' && (
-                <ArrowDown className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
-              )}
-              {pageType === 'pos' && (
-                <ArrowUp className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              )}
-              {pageType === 'net' && (
-                <Scale className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
-              )}
-              {pageType === 'pas' && (
-                <Check className="w-3.5 h-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
-              )}
-              <span>
-                {pageType === 'neg'
-                  ? 'Kumpulan Stok Minus'
-                  : pageType === 'pos'
-                  ? 'Kumpulan Stok Lebih'
-                  : pageType === 'pas'
-                  ? 'Kumpulan Stok Pas'
-                  : 'TOTAL'}
-              </span>
-            </div>
+  const pageTitle =
+    pageType === 'neg'
+      ? 'Buku Pembantu Defisit Stok (Minus)'
+      : pageType === 'pos'
+      ? 'Buku Pembantu Surplus Stok (Lebih)'
+      : pageType === 'pas'
+      ? 'Daftar Item Sesuai Opname (Pas)'
+      : 'Laporan Rekonsiliasi Selisih Bersih';
 
-            {/* Tombol Halaman Kembali di Pojok Kanan Atas */}
+  const pageTabs: { id: BerandaKpiPageType; label: string; count: number }[] = [
+    { id: 'neg', label: 'Defisit', count: summary.negProductCount },
+    { id: 'pos', label: 'Surplus', count: summary.posProductCount },
+    { id: 'net', label: 'Rekonsiliasi', count: summary.activeDates.length },
+    { id: 'pas', label: 'Sesuai (Pas)', count: summary.pasProductCount },
+  ];
+
+  return (
+    <div className="acct-root space-y-5 pb-6">
+      {/* ================= STICKY ACCOUNTING TOPBAR ================= */}
+      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={onBackToBeranda}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-slate-900 hover:bg-pink-600 dark:bg-white dark:hover:bg-pink-500 text-white dark:text-slate-900 dark:hover:text-white text-xs font-extrabold transition-colors cursor-pointer shrink-0 shadow-xs"
+              className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-              <span>Kembali</span>
-              <span className="hidden sm:inline">ke Beranda</span>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Beranda</span>
             </button>
-          </div>
 
-          {/* Row 2: Big Real Number + Count on Left (for neg/pos/pas), Period & Ubah Tanggal on Right */}
-          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-            {pageType !== 'net' ? (
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-                <div
-                  className={`text-sm sm:text-lg font-extrabold font-mono tabular-nums leading-tight break-words ${
-                    pageType === 'neg'
-                      ? 'text-red-700 dark:text-red-500'
-                      : pageType === 'pos'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-purple-600 dark:text-purple-400'
-                  }`}
-                >
-                  {pageType === 'neg'
-                    ? `−${formatRupiah(Math.abs(summary.totalNeg))}`
-                    : pageType === 'pos'
-                    ? `+${formatRupiah(Math.abs(summary.totalPos))}`
-                    : `${exactRowAccPct}% (${summary.pasProductCount} Barang Pas)`}
-                </div>
-
-                <span className="text-[11px] sm:text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  {itemsForPage.length} barang{' '}
-                  {pageType === 'neg'
-                    ? 'minus'
-                    : pageType === 'pos'
-                    ? 'lebih'
-                    : 'pas'}
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[11px] acct-muted truncate">
+                <span>Beranda</span>
+                <span aria-hidden="true">/</span>
+                <span className="font-semibold acct-sec truncate">
+                  {pageTitle}
                 </span>
               </div>
-            ) : (
-              <div className="text-xs sm:text-sm font-bold text-slate-600 dark:text-[#96ACC0]">
-                Ringkasan Selisih Stok Lebih &amp; Stok Minus
-              </div>
-            )}
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {pageType === 'pas' && (
-                <div className="inline-flex rounded-xl p-0.5 bg-white dark:bg-[#130E0B] border border-slate-200 dark:border-[#352E28]">
-                  <button
-                    type="button"
-                    onClick={() => setPasScope('pasProducts')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                      pasScope === 'pasProducts'
-                        ? 'wizzmie-pink-pill text-white'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Barang Pas ({summary.pasProductCount})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPasScope('allPasEvents')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                      pasScope === 'allPasEvents'
-                        ? 'wizzmie-pink-pill text-white'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    Semua Tgl Pas ({everPasProductTotalCount})
-                  </button>
-                </div>
-              )}
-
-              <button
-                type="button"
-                onClick={onOpenRangePicker}
-                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-pink-50 dark:bg-[#130E0B] dark:hover:bg-white/10 border border-slate-200 dark:border-[#352E28] text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer"
-              >
-                <CalendarRange className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
-                <span>{periodLabel}</span>
-              </button>
+              <h1 className="font-display font-bold text-sm sm:text-base acct-ink truncate">
+                {pageTitle}
+              </h1>
             </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenRangePicker}
+              className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap"
+            >
+              <CalendarRange className="w-3.5 h-3.5 acct-muted" />
+              <span>{periodLabel}</span>
+            </button>
           </div>
         </div>
 
-        {/* Sticky Filter & Search Toolbar (Hanya untuk Stok Minus, Stok Lebih, dan Stok Pas) */}
-        {pageType !== 'net' && (
-          <div className="bg-slate-50/90 dark:bg-[#130E0B]/95 border-t border-slate-200/80 dark:border-[#2E2722] px-3 py-2.5 sm:px-4 sm:py-3 space-y-2">
-            <div className="grid grid-cols-2 lg:grid-cols-12 gap-2">
-              {/* Search Box: Full width on HP (col-span-2), 6 cols on Laptop */}
-              <div className="col-span-2 lg:col-span-6 relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Cari nama barang, kode, atau bagian..."
-                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500"
-                />
-              </div>
+        {/* 4-Tab Accounting Schedule Switcher */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="acct-seg overflow-x-auto max-w-full">
+            {pageTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                data-active={pageType === t.id}
+                onClick={() => onChangePageType(t.id)}
+                className="acct-seg-btn"
+              >
+                {t.label}{' '}
+                <span className="acct-num opacity-75">({t.count})</span>
+              </button>
+            ))}
+          </div>
 
-              {/* Semua Bagian: Left col on HP (col-span-1), 3 cols on Laptop */}
-              <div className="col-span-1 lg:col-span-3">
-                <select
-                  aria-label="Filter bagian"
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
-                >
-                  <option value="ALL">
-                    Semua Bagian ({itemsForPage.length})
-                  </option>
-                  {availableCategories.map((cat) => (
-                    <option key={cat} value={cat}>
-                      {cat}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Minus Terbesar: Right col on HP (col-span-1), 3 cols on Laptop */}
-              <div className="col-span-1 lg:col-span-3">
-                <select
-                  aria-label="Urutkan"
-                  value={sortOrder}
-                  onChange={(e) =>
-                    setSortOrder(e.target.value as 'largest' | 'name')
-                  }
-                  className="w-full px-2 sm:px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-slate-200 dark:border-[#37302A] bg-white dark:bg-[#18130F] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-pink-500 cursor-pointer"
-                >
-                  <option value="largest">
-                    {pageType === 'neg'
-                      ? 'Minus Terbesar'
-                      : pageType === 'pos'
-                      ? 'Lebih Terbesar'
-                      : pageType === 'pas'
-                      ? 'Hari Pas Terbanyak'
-                      : 'Selisih Terbesar'}
-                  </option>
-                  <option value="name">Nama Barang (A–Z)</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Slim Live Total Verification Line */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] sm:text-xs text-slate-600 dark:text-slate-300">
-              <span>
-                Menampilkan <strong>{filteredItems.length}</strong> dari{' '}
-                <strong>{itemsForPage.length} barang</strong>
-              </span>
-              <span className="font-mono font-bold tabular-nums">
-                Total Daftar Ini:{' '}
+          <div className="text-xs acct-muted acct-num">
+            {pageType === 'neg' && (
+              <>
+                Total Defisit:{' '}
+                <strong className="acct-neg">
+                  −{formatRupiah(Math.abs(summary.totalNeg))}
+                </strong>
+              </>
+            )}
+            {pageType === 'pos' && (
+              <>
+                Total Surplus:{' '}
+                <strong className="acct-pos">
+                  +{formatRupiah(Math.abs(summary.totalPos))}
+                </strong>
+              </>
+            )}
+            {pageType === 'net' && (
+              <>
+                Selisih Bersih:{' '}
                 <strong
                   className={
-                    pageType === 'neg'
-                      ? 'text-red-700 dark:text-red-500'
-                      : pageType === 'pos'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : pageType === 'pas'
-                      ? 'text-purple-600 dark:text-purple-400'
-                      : filteredTotalVal < -0.5
-                      ? 'text-red-700 dark:text-red-500'
-                      : 'text-emerald-600 dark:text-emerald-400'
+                    summary.netTotal < -0.5
+                      ? 'acct-neg'
+                      : summary.netTotal > 0.5
+                      ? 'acct-pos'
+                      : 'acct-ink'
                   }
                 >
-                  {pageType === 'pas'
-                    ? 'Pas Rp 0'
-                    : `${sign(filteredTotalVal)}${formatRupiah(
-                        Math.abs(filteredTotalVal)
-                      )}`}
+                  {sign(summary.netTotal)}
+                  {formatRupiah(Math.abs(summary.netTotal))}
                 </strong>
+              </>
+            )}
+            {pageType === 'pas' && (
+              <>
+                Akurasi Baris:{' '}
+                <strong className="acct-ink">
+                  {exactRowAccPct}% ({summary.pasProductCount}/
+                  {totalUniqueProducts} item pas)
+                </strong>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* ================= RECONCILIATION STATEMENT (WHEN pageType === 'net') ================= */}
+      {pageType === 'net' && (
+        <div className="space-y-5">
+          {/* Formal Accounting Reconciliation Statement */}
+          <section className="acct-sheet overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b acct-border">
+              <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
+                Ikhtisar Rekonsiliasi Persediaan (Surplus vs Defisit)
+              </h2>
+              <p className="text-xs acct-muted mt-0.5">
+                Perbandingan posisi kredit (kelebihan fisik) terhadap debit
+                (kekurangan fisik) untuk menentukan selisih bersih periode
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr>
+                    <th className="acct-th py-2.5 pl-4 sm:pl-6 pr-2 w-24">
+                      Pos
+                    </th>
+                    <th className="acct-th py-2.5 px-2">Keterangan</th>
+                    <th className="acct-th py-2.5 px-2 text-right">
+                      Jml Item
+                    </th>
+                    <th className="acct-th py-2.5 pl-2 pr-4 sm:pr-6 text-right">
+                      Nilai (Rp)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y acct-border-subtle">
+                  <tr
+                    onClick={() => onChangePageType('pos')}
+                    className="acct-row-hover cursor-pointer group"
+                  >
+                    <td className="py-3.5 pl-4 sm:pl-6 pr-2 acct-num text-xs acct-pos font-semibold">
+                      KREDIT (+)
+                    </td>
+                    <td className="py-3.5 px-2">
+                      <div className="text-[13px] font-semibold acct-ink group-hover:underline">
+                        Total Surplus Stok (Hitungan Gudang &gt; Sistem ESB)
+                      </div>
+                      <div className="text-xs acct-muted mt-0.5">
+                        Klik untuk membuka daftar rincian barang surplus
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-2 text-right acct-num text-xs acct-sec">
+                      {summary.posProductCount} item
+                    </td>
+                    <td className="py-3.5 pl-2 pr-4 sm:pr-6 text-right acct-num text-sm font-bold acct-pos whitespace-nowrap">
+                      +{formatRupiah(Math.abs(summary.totalPos))}
+                    </td>
+                  </tr>
+
+                  <tr
+                    onClick={() => onChangePageType('neg')}
+                    className="acct-row-hover cursor-pointer group"
+                  >
+                    <td className="py-3.5 pl-4 sm:pl-6 pr-2 acct-num text-xs acct-neg font-semibold">
+                      DEBIT (−)
+                    </td>
+                    <td className="py-3.5 px-2">
+                      <div className="text-[13px] font-semibold acct-ink group-hover:underline">
+                        Total Defisit Stok (Hitungan Gudang &lt; Sistem ESB)
+                      </div>
+                      <div className="text-xs acct-muted mt-0.5">
+                        Klik untuk membuka daftar rincian barang defisit
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-2 text-right acct-num text-xs acct-sec">
+                      {summary.negProductCount} item
+                    </td>
+                    <td className="py-3.5 pl-2 pr-4 sm:pr-6 text-right acct-num text-sm font-bold acct-neg whitespace-nowrap">
+                      −{formatRupiah(Math.abs(summary.totalNeg))}
+                    </td>
+                  </tr>
+                </tbody>
+                <tfoot>
+                  <tr
+                    className="acct-double-rule"
+                    style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
+                  >
+                    <td className="py-3.5 pl-4 sm:pl-6 pr-2 acct-num text-xs font-bold acct-ink">
+                      NET
+                    </td>
+                    <td className="py-3.5 px-2">
+                      <div className="text-[13px] font-bold acct-ink">
+                        Selisih Bersih Periode (Surplus − Defisit)
+                      </div>
+                      <div className="text-xs acct-muted mt-0.5">
+                        {summary.netTotal < -0.5
+                          ? 'Posisi net defisit — total kekurangan lebih besar daripada surplus'
+                          : summary.netTotal > 0.5
+                          ? 'Posisi net surplus — surplus menutup defisit, namun item defisit tetap perlu diaudit'
+                          : 'Seimbang tepat Rp 0'}
+                      </div>
+                    </td>
+                    <td className="py-3.5 px-2 text-right acct-num text-xs font-bold acct-ink">
+                      {totalUniqueProducts} item
+                    </td>
+                    <td
+                      className={`py-3.5 pl-2 pr-4 sm:pr-6 text-right acct-num text-base font-bold whitespace-nowrap ${
+                        summary.netTotal < -0.5
+                          ? 'acct-neg'
+                          : summary.netTotal > 0.5
+                          ? 'acct-pos'
+                          : 'acct-ink'
+                      }`}
+                    >
+                      {sign(summary.netTotal)}
+                      {formatRupiah(Math.abs(summary.netTotal))}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+
+          {/* Daily Reconciliation Ledger */}
+          <section className="acct-sheet overflow-hidden">
+            <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
+                  Rekapitulasi Rekonsiliasi per Tanggal
+                </h2>
+                <p className="text-xs acct-muted mt-0.5">
+                  Klik tanggal untuk memeriksa detail seluruh item pada laporan
+                  harian
+                </p>
+              </div>
+              <span className="acct-num text-xs acct-muted">
+                {activeDailyRows.length} hari opname
               </span>
             </div>
-          </div>
-        )}
-      </div>
-      </div>
 
-      {/* Isi Halaman: Untuk TOTAL (pageType === 'net') hanya menampilkan Total Angka Lebih, Minus, dan TOTAL tanpa daftar barang */}
-      {pageType === 'net' ? (
-        <div className="rounded-2xl bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] p-3.5 sm:p-4 shadow-xs space-y-3">
-          {/* Baris Atas: Stok Lebih & Stok Minus */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {/* Kartu Stok Lebih */}
-            <div className="rounded-xl border border-emerald-200/90 dark:border-emerald-500/25 bg-emerald-50/40 dark:bg-emerald-950/15 p-3 sm:p-3.5 flex items-stretch gap-2.5">
-              <span
-                aria-hidden="true"
-                className="w-1.5 rounded-full bg-emerald-500 shrink-0 my-0.5"
-              />
-              <div className="min-w-0 flex-1 flex flex-col justify-between gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-[#96ACC0]">
-                    Stok Lebih
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100/80 dark:bg-emerald-500/15 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                    <ArrowUp className="w-3 h-3 shrink-0" />
-                    {summary.posProductCount} barang lebih
-                  </span>
-                </div>
-                <div className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 leading-tight break-words">
-                  +{formatRupiah(Math.abs(summary.totalPos))}
-                </div>
-              </div>
-            </div>
-
-            {/* Kartu Stok Minus */}
-            <div className="rounded-xl border border-red-200/90 dark:border-red-500/25 bg-red-50/40 dark:bg-red-950/15 p-3 sm:p-3.5 flex items-stretch gap-2.5">
-              <span
-                aria-hidden="true"
-                className="w-1.5 rounded-full bg-red-700 dark:bg-red-500 shrink-0 my-0.5"
-              />
-              <div className="min-w-0 flex-1 flex flex-col justify-between gap-1">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-slate-600 dark:text-[#96ACC0]">
-                    Stok Minus
-                  </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100/80 dark:bg-red-500/15 text-[10px] font-bold text-red-700 dark:text-red-400">
-                    <ArrowDown className="w-3 h-3 shrink-0" />
-                    {summary.negProductCount} barang minus
-                  </span>
-                </div>
-                <div className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-red-700 dark:text-red-500 leading-tight break-words">
-                  −{formatRupiah(Math.abs(summary.totalNeg))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Kotak Bawah: TOTAL */}
-          <div className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50/80 dark:bg-white/[0.03] p-3 sm:p-3.5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-              <div className="flex items-stretch gap-2.5 min-w-0">
-                <span
-                  aria-hidden="true"
-                  className="w-1.5 rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
-                />
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-900 dark:text-white leading-tight">
-                    TOTAL
-                  </div>
-                  <div className="mt-0.5 text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-[#96ACC0]">
-                    Stok Lebih dikurangi Stok Minus
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`text-lg sm:text-xl font-extrabold font-mono tabular-nums leading-tight break-words sm:text-right ${
-                  summary.netTotal < -0.5
-                    ? 'text-red-700 dark:text-red-500'
-                    : 'text-emerald-600 dark:text-emerald-400'
-                }`}
-              >
-                {sign(summary.netTotal)}
-                {formatRupiah(Math.abs(summary.netTotal))}
-              </div>
-            </div>
-          </div>
-        </div>
-      ) : filteredItems.length === 0 ? (
-        <div className="rounded-2xl bg-white dark:bg-[#18130F] border border-slate-200 dark:border-[#352E28] p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-          Tidak ada barang yang cocok dengan pencarian atau filter ini.
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {filteredItems.map((item) => {
-            const s = item.stat;
-            const isExpanded = Boolean(expandedProducts[s.name]);
-            const sysLabel = formatQtyMap(item.sysByUnit, s.name);
-            const opLabel = formatQtyMap(item.opByUnit, s.name);
-            const diffEntries = Object.entries(item.diffByUnit).filter(
-              ([, val]) => Math.abs(val) > 1e-9
-            );
-            const diffPrimaryLines: string[] = [];
-            const diffSecondaryLines: string[] = [];
-
-            if (pageType === 'pas' || !diffEntries.length) {
-              diffPrimaryLines.push('Pas 0');
-            } else {
-              for (const [unit, val] of diffEntries) {
-                const isNeg = val < -1e-9;
-                const wordPrefix = isNeg ? 'Minus -' : 'Lebih +';
-                const signToken = isNeg ? '- ' : '+ ';
-                diffPrimaryLines.push(`${wordPrefix}${formatQty(val)} ${unit}`);
-
-                const compactEquiv = formatCompactContainerDiff(
-                  val,
-                  unit,
-                  s.name
-                ).replace(/^[-+]\s*/, '');
-                if (compactEquiv) {
-                  const signedParts = compactEquiv
-                    .split(' / ')
-                    .map((part) => `${signToken}${part.trim()}`)
-                    .join(' / ');
-                  diffSecondaryLines.push(`(${signedParts})`);
-                }
-              }
-            }
-
-            const diffPrimaryText = diffPrimaryLines.join(', ');
-            const diffSecondaryText = diffSecondaryLines.join(', ');
-            const diffColorClass =
-              pageType === 'neg'
-                ? 'text-red-700 dark:text-red-500'
-                : pageType === 'pos'
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : pageType === 'pas'
-                ? 'text-purple-600 dark:text-purple-400'
-                : item.displayVal < -0.5
-                ? 'text-red-700 dark:text-red-500'
-                : item.displayVal > 0.5
-                ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-slate-500';
-            const priceSign =
-              item.displayVal < -0.5 ? '-' : item.displayVal > 0.5 ? '+' : '';
-            const priceLabel =
-              pageType === 'pas'
-                ? 'Pas Rp 0'
-                : `${priceSign}${formatRupiah(Math.abs(item.displayVal))}`;
-
-            return (
-              <div
-                key={s.name}
-                className="rounded-2xl bg-white dark:bg-[#1A1417] border border-slate-200/90 dark:border-[#3A2E35] overflow-hidden shadow-xs"
-              >
-                <div className="p-3 sm:p-3.5 space-y-2">
-                  {/* Top Header: Left (Purple Bar + Name on Top, Code | Category Below) & Top Right (Minus -14,3 KG on Top, (- 1,19 Dus / - 7,15 Pack) Below) */}
-                  <div className="flex items-start justify-between gap-2.5">
-                    {/* Left: Vertical Purple Accent Bar + Product Name + Code | Category */}
-                    <div className="flex items-stretch gap-2 min-w-0 flex-1">
-                      <span
-                        aria-hidden="true"
-                        className="w-1 sm:w-1.5 rounded-full bg-gradient-to-b from-purple-600 to-fuchsia-600 shrink-0 my-0.5"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white leading-snug break-words">
-                          {s.name}
-                        </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-[#96ACC0] leading-snug">
-                          {s.code && (
-                            <>
-                              <span>{s.code}</span>
-                              <span
-                                aria-hidden="true"
-                                className="text-slate-400 dark:text-white/40 select-none"
-                              >
-                                |
-                              </span>
-                            </>
-                          )}
-                          <span>{s.category}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Top Right (Pojok Kanan Atas): Primary Diff Qty on Top, Container Conversion Below */}
-                    <div className="text-right shrink-0 max-w-[54%] sm:max-w-none">
-                      <div
-                        className={`font-bold text-xs sm:text-sm leading-snug tabular-nums break-words ${diffColorClass}`}
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr>
+                    <th className="acct-th py-2.5 pl-4 sm:pl-6 pr-2">
+                      Tanggal Opname
+                    </th>
+                    <th className="acct-th py-2.5 px-2 text-right">Selisih</th>
+                    <th className="acct-th py-2.5 px-2 text-right">Pas</th>
+                    <th className="acct-th py-2.5 px-2 text-right">
+                      Surplus (+)
+                    </th>
+                    <th className="acct-th py-2.5 px-2 text-right">
+                      Defisit (−)
+                    </th>
+                    <th className="acct-th py-2.5 pl-2 pr-4 sm:pr-6 text-right">
+                      Net Harian (Rp)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y acct-border-subtle">
+                  {activeDailyRows.map((d) => {
+                    const dailyNet = d.posVal + d.negVal;
+                    return (
+                      <tr
+                        key={d.date}
+                        onClick={() => onOpenDayInHarian(d.date)}
+                        className="acct-row-hover cursor-pointer group"
                       >
-                        {diffPrimaryText}
-                      </div>
-                      {diffSecondaryText && (
-                        <div
-                          className={`mt-0.5 font-semibold text-[11px] sm:text-xs leading-snug tabular-nums break-words ${diffColorClass}`}
+                        <td className="py-2.5 pl-4 sm:pl-6 pr-2 text-xs font-semibold acct-ink group-hover:underline whitespace-nowrap">
+                          {formatDateId(d.date)}
+                        </td>
+                        <td className="py-2.5 px-2 text-right acct-num text-xs acct-sec">
+                          {d.diffCount}
+                        </td>
+                        <td className="py-2.5 px-2 text-right acct-num text-xs acct-muted">
+                          {d.pasCount}
+                        </td>
+                        <td className="py-2.5 px-2 text-right acct-num text-xs acct-pos whitespace-nowrap">
+                          {d.posVal > 0.5
+                            ? `+${formatRupiah(d.posVal, false)}`
+                            : 'Rp 0'}
+                        </td>
+                        <td className="py-2.5 px-2 text-right acct-num text-xs acct-neg whitespace-nowrap">
+                          {Math.abs(d.negVal) > 0.5
+                            ? `−${formatRupiah(Math.abs(d.negVal), false)}`
+                            : 'Rp 0'}
+                        </td>
+                        <td
+                          className={`py-2.5 pl-2 pr-4 sm:pr-6 text-right acct-num text-xs font-bold whitespace-nowrap ${
+                            dailyNet < -0.5
+                              ? 'acct-neg'
+                              : dailyNet > 0.5
+                              ? 'acct-pos'
+                              : 'acct-ink'
+                          }`}
                         >
-                          {diffSecondaryText}
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                          {sign(dailyNet)}
+                          {formatRupiah(Math.abs(dailyNet), false)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
 
-                  {/* Line 3: Inner Framed Box (SISTEM ESB | HITUNGAN GUDANG + Divider + Lihat tanggal pill & MINUSAN HARGA) */}
-                  <div className="rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50/70 dark:bg-white/[0.02] p-2.5 sm:p-3">
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-4 items-start">
-                      <div className="min-w-0">
-                        <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
-                          SISTEM ESB
-                        </div>
-                        <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug break-words">
-                          {sysLabel}
-                        </div>
-                      </div>
+      {/* ================= FILTER TOOLBAR & ACCOUNTING LEDGER TABLE (ALL MODES) ================= */}
+      <section className="acct-sheet overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b acct-border space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
+                {pageType === 'net'
+                  ? 'Rincian Item dengan Selisih Bersih'
+                  : 'Buku Pembantu Rincian Barang'}
+              </h2>
+              <p className="text-xs acct-muted mt-0.5">
+                Klik baris barang untuk membuka jurnal opname per tanggal
+              </p>
+            </div>
 
-                      <div className="min-w-0 border-l border-slate-300 dark:border-white/20 pl-2.5 sm:pl-4">
-                        <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
-                          HITUNGAN GUDANG
-                        </div>
-                        <div className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 dark:text-white leading-snug break-words">
-                          {opLabel}
-                        </div>
-                      </div>
-                    </div>
+            {pageType === 'pas' && (
+              <div className="acct-seg">
+                <button
+                  type="button"
+                  data-active={pasScope === 'pasProducts'}
+                  onClick={() => setPasScope('pasProducts')}
+                  className="acct-seg-btn"
+                >
+                  Item Pas ({summary.pasProductCount})
+                </button>
+                <button
+                  type="button"
+                  data-active={pasScope === 'allPasEvents'}
+                  onClick={() => setPasScope('allPasEvents')}
+                  className="acct-seg-btn"
+                >
+                  Semua Tgl Pas ({everPasProductTotalCount})
+                </button>
+              </div>
+            )}
+          </div>
 
-                    <div className="my-2 border-t border-slate-200 dark:border-white/15" />
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <div className="sm:col-span-6 relative">
+              <Search className="w-4 h-4 acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari nama barang, kode SKU, atau area..."
+                className="acct-input w-full pl-9 pr-8 py-2 text-xs sm:text-[13px]"
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch('')}
+                  aria-label="Hapus pencarian"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 acct-muted hover:acct-ink cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
+            <div className="sm:col-span-3">
+              <select
+                aria-label="Filter bagian"
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="acct-input w-full px-3 py-2 text-xs sm:text-[13px] font-medium cursor-pointer"
+              >
+                <option value="ALL">
+                  Semua Area ({itemsForPage.length})
+                </option>
+                {availableCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="sm:col-span-3">
+              <select
+                aria-label="Urutkan"
+                value={sortOrder}
+                onChange={(e) =>
+                  setSortOrder(e.target.value as 'largest' | 'name')
+                }
+                className="acct-input w-full px-3 py-2 text-xs sm:text-[13px] font-medium cursor-pointer"
+              >
+                <option value="largest">
+                  {pageType === 'neg'
+                    ? 'Defisit Terbesar'
+                    : pageType === 'pos'
+                    ? 'Surplus Terbesar'
+                    : pageType === 'pas'
+                    ? 'Hari Pas Terbanyak'
+                    : 'Dampak Net Terbesar'}
+                </option>
+                <option value="name">Nama Barang (A–Z)</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs acct-muted">
+            <span>
+              Menampilkan{' '}
+              <strong className="acct-num acct-ink">
+                {filteredItems.length}
+              </strong>{' '}
+              dari{' '}
+              <strong className="acct-num acct-ink">
+                {itemsForPage.length}
+              </strong>{' '}
+              item ·{' '}
+              <span className="acct-num">
+                {totalMatchingRowsCount.toLocaleString('id-ID')} catatan harian
+              </span>
+            </span>
+            <span className="acct-num">
+              Subtotal Terfilter:{' '}
+              <strong
+                className={
+                  pageType === 'pas'
+                    ? 'acct-ink'
+                    : filteredTotalVal < -0.5
+                    ? 'acct-neg'
+                    : filteredTotalVal > 0.5
+                    ? 'acct-pos'
+                    : 'acct-ink'
+                }
+              >
+                {pageType === 'pas'
+                  ? 'Rp 0 (Sesuai)'
+                  : `${sign(filteredTotalVal)}${formatRupiah(
+                      Math.abs(filteredTotalVal)
+                    )}`}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        {filteredItems.length === 0 ? (
+          <div className="px-6 py-12 text-center text-xs acct-muted">
+            Tidak ada barang yang cocok dengan kriteria pencarian atau filter.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr>
+                  <th className="acct-th py-2.5 pl-4 sm:pl-6 pr-2 w-10">No</th>
+                  <th className="acct-th py-2.5 px-2">
+                    Barang &amp; Kode SKU
+                  </th>
+                  <th className="acct-th py-2.5 px-2 text-right hidden md:table-cell">
+                    Sistem ESB
+                  </th>
+                  <th className="acct-th py-2.5 px-2 text-right hidden md:table-cell">
+                    Fisik Gudang
+                  </th>
+                  <th className="acct-th py-2.5 px-2 text-right">
+                    Selisih Qty
+                  </th>
+                  <th className="acct-th py-2.5 pl-2 pr-4 sm:pr-6 text-right">
+                    Nilai Selisih (Rp)
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y acct-border-subtle">
+                {filteredItems.map((item, idx) => {
+                  const s = item.stat;
+                  const isExpanded = Boolean(expandedProducts[s.name]);
+                  const sysLabel = formatQtyMap(item.sysByUnit, s.name);
+                  const opLabel = formatQtyMap(item.opByUnit, s.name);
+                  const diffEntries = Object.entries(item.diffByUnit).filter(
+                    ([, val]) => Math.abs(val) > 1e-9
+                  );
+
+                  const diffPrimaryLines: string[] = [];
+                  const diffSecondaryLines: string[] = [];
+
+                  if (pageType === 'pas' || !diffEntries.length) {
+                    diffPrimaryLines.push('0 (Pas)');
+                  } else {
+                    for (const [unit, val] of diffEntries) {
+                      const isNeg = val < -1e-9;
+                      const signToken = isNeg ? '−' : '+';
+                      diffPrimaryLines.push(
+                        `${signToken}${formatQty(Math.abs(val))} ${unit}`
+                      );
+                      const compactEquiv = formatCompactContainerDiff(
+                        val,
+                        unit,
+                        s.name
+                      ).replace(/^[-+]\s*/, '');
+                      if (compactEquiv) {
+                        diffSecondaryLines.push(compactEquiv);
+                      }
+                    }
+                  }
+
+                  const diffTone =
+                    pageType === 'pas'
+                      ? 'acct-muted'
+                      : item.displayVal < -0.5
+                      ? 'acct-neg'
+                      : item.displayVal > 0.5
+                      ? 'acct-pos'
+                      : 'acct-sec';
+
+                  return (
+                    <React.Fragment key={s.name}>
+                      <tr
                         onClick={() =>
                           setExpandedProducts((prev) => ({
                             ...prev,
                             [s.name]: !prev[s.name],
                           }))
                         }
-                        className="inline-flex items-center gap-1 bg-transparent border-0 p-0 text-slate-800 dark:text-slate-100 hover:text-pink-600 dark:hover:text-pink-400 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer"
+                        className="acct-row-hover cursor-pointer"
+                        style={
+                          isExpanded
+                            ? { backgroundColor: 'var(--acct-surface-subtle)' }
+                            : undefined
+                        }
                       >
-                        <span>
-                          Lihat tanggal{' '}
-                          {pageType === 'neg'
-                            ? 'minus'
-                            : pageType === 'pos'
-                            ? 'lebih'
-                            : pageType === 'pas'
-                            ? 'pas'
-                            : ''}{' '}
-                          ( {item.entries.length} hari )
-                        </span>
-                        {isExpanded ? (
-                          <ChevronDown className="w-3.5 h-3.5 shrink-0" />
-                        ) : (
-                          <ChevronRight className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                      </button>
+                        <td className="py-3 pl-4 sm:pl-6 pr-2 align-top acct-num text-xs acct-muted">
+                          <span className="inline-flex items-center gap-1">
+                            {isExpanded ? (
+                              <ChevronDown className="w-3.5 h-3.5 acct-cobalt" />
+                            ) : (
+                              <ChevronRight className="w-3.5 h-3.5 acct-muted" />
+                            )}
+                            <span>{String(idx + 1).padStart(2, '0')}</span>
+                          </span>
+                        </td>
 
-                      <div className="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-4 flex-1 min-w-[160px]">
-                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-[#96ACC0]">
-                          {pageType === 'neg'
-                            ? 'MINUSAN HARGA'
-                            : pageType === 'pos'
-                            ? 'KELEBIHAN HARGA'
-                            : pageType === 'pas'
-                            ? 'STATUS HARGA'
-                            : 'SELISIH HARGA'}
-                        </span>
-                        <span
-                          className={`text-xs sm:text-sm font-extrabold tabular-nums break-words ${
-                            pageType === 'neg'
-                              ? 'text-red-700 dark:text-red-500'
-                              : pageType === 'pos'
-                              ? 'text-emerald-600 dark:text-emerald-400'
-                              : pageType === 'pas'
-                              ? 'text-purple-600 dark:text-purple-400'
-                              : item.displayVal < -0.5
-                              ? 'text-red-700 dark:text-red-500'
-                              : 'text-emerald-600 dark:text-emerald-400'
-                          }`}
-                        >
-                          {priceLabel}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Expanded Per-Date Rows (Minusan Barang on Top, Minusan Harga at Bottom, Zero Truncation on Mobile) */}
-                {isExpanded && (
-                  <div className="border-t border-slate-200 dark:border-[#352E28] bg-slate-50/80 dark:bg-[#130E0B] divide-y divide-slate-200/80 dark:divide-[#29221D]">
-                    {item.entries.map((entry, eIdx) => {
-                      const r = entry.meta.row;
-                      const unit = r[1];
-                      const packNote = formatPackEquivalent(
-                        Math.abs(r[4]),
-                        unit,
-                        r[0]
-                      );
-                      const rowState =
-                        r[4] < -1e-9 || r[6] < -0.5
-                          ? 'neg'
-                          : r[4] > 1e-9 || r[6] > 0.5
-                          ? 'pos'
-                          : 'pas';
-
-                      return (
-                        <div
-                          key={`${entry.date}-${eIdx}`}
-                          className="p-3 sm:px-4 sm:py-3 space-y-2 text-xs"
-                        >
-                          {/* Row Header: Date + Unit Price on left, Minusan/Selisih Barang on right */}
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2 min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => onOpenDayInHarian(entry.date)}
-                                className="inline-flex items-center gap-1 font-extrabold text-xs sm:text-sm text-slate-900 dark:text-white hover:text-pink-600 underline decoration-dotted cursor-pointer"
-                              >
-                                <span>{formatDateId(entry.date)}</span>
-                              </button>
-                              {r[5] > 0 && (
-                                <span className="px-2 py-0.5 rounded-md bg-white dark:bg-[#1E1813] border border-slate-200/80 dark:border-[#352E28] text-[10px] sm:text-[11px] font-mono font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-                                  Harga {formatRupiah(r[5])}/{unit}
-                                </span>
-                              )}
-                            </div>
-
-                            <div
-                              className={`font-mono font-black text-xs sm:text-sm tabular-nums break-words ${
-                                rowState === 'neg'
-                                  ? 'text-rose-600 dark:text-rose-400'
-                                  : rowState === 'pos'
-                                  ? 'text-emerald-600 dark:text-emerald-400'
-                                  : 'text-purple-600 dark:text-purple-400'
-                              }`}
-                            >
-                              {rowState === 'neg'
-                                ? `Minus ${formatQty(r[4])} ${unit}`
-                                : rowState === 'pos'
-                                ? `Lebih ${formatQty(r[4])} ${unit}`
-                                : `Pas 0 ${unit}`}
-                              {packNote ? ` (${packNote})` : ''}
-                            </div>
+                        <td className="py-3 px-2 align-top min-w-[190px]">
+                          <div className="text-[13px] font-semibold acct-ink leading-snug">
+                            {s.name}
                           </div>
+                          <div className="mt-0.5 text-[11px] acct-muted flex flex-wrap items-center gap-x-1.5">
+                            {s.code && (
+                              <>
+                                <span className="acct-num">{s.code}</span>
+                                <span aria-hidden="true">·</span>
+                              </>
+                            )}
+                            <span>{s.category}</span>
+                            <span aria-hidden="true">·</span>
+                            <span className="acct-num">
+                              {item.entries.length} hari
+                            </span>
+                          </div>
+                        </td>
 
-                          {/* Row Bottom Grid: Sistem ESB | Hitungan Gudang | Minusan Harga di Bawah */}
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 sm:gap-2 rounded-xl bg-white dark:bg-[#1A1410] border border-slate-200/70 dark:border-[#2C2520] p-2.5 font-mono tabular-nums">
-                            <div className="min-w-0">
-                              <div className="text-[10px] font-sans font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                Sistem ESB
-                              </div>
-                              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-0.5 break-words">
-                                {formatQty(r[2])} {unit}
-                              </div>
+                        <td className="py-3 px-2 align-top text-right acct-num text-xs acct-sec hidden md:table-cell whitespace-nowrap">
+                          {sysLabel}
+                        </td>
+
+                        <td className="py-3 px-2 align-top text-right acct-num text-xs acct-ink font-medium hidden md:table-cell whitespace-nowrap">
+                          {opLabel}
+                        </td>
+
+                        <td className="py-3 px-2 align-top text-right whitespace-nowrap">
+                          <div className={`acct-num text-xs font-semibold ${diffTone}`}>
+                            {diffPrimaryLines.join(', ')}
+                          </div>
+                          {diffSecondaryLines.length > 0 && (
+                            <div className="acct-num text-[10.5px] acct-muted mt-0.5">
+                              ≈ {diffSecondaryLines.join(', ')}
                             </div>
+                          )}
+                        </td>
 
-                            <div className="min-w-0">
-                              <div className="text-[10px] font-sans font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                Hitungan Gudang
-                              </div>
-                              <div className="text-xs font-bold text-slate-900 dark:text-slate-100 mt-0.5 break-words">
-                                {formatQty(r[3])} {unit}
-                              </div>
+                        <td className="py-3 pl-2 pr-4 sm:pr-6 align-top text-right whitespace-nowrap">
+                          <div className={`acct-num text-[13px] font-bold ${diffTone}`}>
+                            {pageType === 'pas'
+                              ? 'Rp 0'
+                              : `${sign(item.displayVal)}${formatRupiah(
+                                  Math.abs(item.displayVal)
+                                )}`}
+                          </div>
+                          {s.lastUnitPrice > 0 && (
+                            <div className="acct-num text-[10.5px] acct-muted mt-0.5">
+                              @{formatRupiah(s.lastUnitPrice, false)}
                             </div>
+                          )}
+                        </td>
+                      </tr>
 
-                            <div className="col-span-2 sm:col-span-1 pt-1.5 sm:pt-0 border-t sm:border-t-0 border-slate-200/60 dark:border-[#2C2520] flex sm:block items-center justify-between gap-2 sm:text-right">
-                              <div className="text-[10px] font-sans font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                                {rowState === 'neg'
-                                  ? 'Minusan Harga'
-                                  : rowState === 'pos'
-                                  ? 'Kelebihan Harga'
-                                  : 'Status Harga'}
+                      {/* INLINE SUB-LEDGER JOURNAL PER DATE */}
+                      {isExpanded && (
+                        <tr>
+                          <td
+                            colSpan={6}
+                            className="p-0"
+                            style={{
+                              backgroundColor: 'var(--acct-surface-subtle)',
+                            }}
+                          >
+                            <div className="px-4 sm:px-6 py-3.5 border-t acct-border-subtle space-y-3">
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 acct-muted">
+                                  <span className="font-semibold acct-ink">
+                                    Jurnal Opname Harian ({item.entries.length}{' '}
+                                    catatan)
+                                  </span>
+                                  <span className="md:hidden acct-num">
+                                    ESB: {sysLabel} · Fisik: {opLabel}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onOpenProductInCekBarang(s.name);
+                                  }}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold acct-cobalt hover:underline cursor-pointer"
+                                >
+                                  <span>Buka di All Item</span>
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </button>
                               </div>
+
                               <div
-                                className={`text-xs sm:text-sm font-black sm:mt-0.5 break-words ${
-                                  rowState === 'neg'
-                                    ? 'text-rose-600 dark:text-rose-400'
-                                    : rowState === 'pos'
-                                    ? 'text-emerald-600 dark:text-emerald-400'
-                                    : 'text-purple-600 dark:text-purple-400'
-                                }`}
+                                className="overflow-x-auto border acct-border rounded-md"
+                                style={{ backgroundColor: 'var(--acct-surface)' }}
                               >
-                                {rowState === 'neg'
-                                  ? `−${formatRupiah(Math.abs(r[6]))}`
-                                  : rowState === 'pos'
-                                  ? `+${formatRupiah(Math.abs(r[6]))}`
-                                  : 'Rp 0'}
+                                <table className="w-full border-collapse text-left text-xs">
+                                  <thead>
+                                    <tr>
+                                      <th className="acct-th py-2 px-3">
+                                        Tanggal
+                                      </th>
+                                      <th className="acct-th py-2 px-2 hidden sm:table-cell">
+                                        No. Opname
+                                      </th>
+                                      <th className="acct-th py-2 px-2 text-right">
+                                        Sistem ESB
+                                      </th>
+                                      <th className="acct-th py-2 px-2 text-right">
+                                        Fisik
+                                      </th>
+                                      <th className="acct-th py-2 px-2 text-right">
+                                        Selisih
+                                      </th>
+                                      <th className="acct-th py-2 px-2 text-right hidden sm:table-cell">
+                                        Harga/Unit
+                                      </th>
+                                      <th className="acct-th py-2 px-3 text-right">
+                                        Nilai (Rp)
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y acct-border-subtle">
+                                    {item.entries.map((entry, eIdx) => {
+                                      const r = entry.meta.row;
+                                      const unit = r[1];
+                                      const packNote = formatPackEquivalent(
+                                        Math.abs(r[4]),
+                                        unit,
+                                        r[0]
+                                      );
+                                      const rowState =
+                                        r[4] < -1e-9 || r[6] < -0.5
+                                          ? 'neg'
+                                          : r[4] > 1e-9 || r[6] > 0.5
+                                          ? 'pos'
+                                          : 'pas';
+                                      const rowTone =
+                                        rowState === 'neg'
+                                          ? 'acct-neg'
+                                          : rowState === 'pos'
+                                          ? 'acct-pos'
+                                          : 'acct-muted';
+
+                                      return (
+                                        <tr
+                                          key={`${entry.date}-${eIdx}`}
+                                          className="acct-row-hover"
+                                        >
+                                          <td className="py-2 px-3 whitespace-nowrap">
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                onOpenDayInHarian(entry.date);
+                                              }}
+                                              className="font-semibold acct-cobalt hover:underline cursor-pointer"
+                                            >
+                                              {formatDateId(entry.date)}
+                                            </button>
+                                          </td>
+                                          <td className="py-2 px-2 acct-num acct-muted hidden sm:table-cell whitespace-nowrap">
+                                            {r[10] || '—'}
+                                          </td>
+                                          <td className="py-2 px-2 text-right acct-num acct-sec whitespace-nowrap">
+                                            {formatQty(r[2])} {unit}
+                                          </td>
+                                          <td className="py-2 px-2 text-right acct-num acct-ink whitespace-nowrap">
+                                            {formatQty(r[3])} {unit}
+                                          </td>
+                                          <td
+                                            className={`py-2 px-2 text-right acct-num font-semibold whitespace-nowrap ${rowTone}`}
+                                          >
+                                            {rowState === 'neg'
+                                              ? `−${formatQty(
+                                                  Math.abs(r[4])
+                                                )} ${unit}`
+                                              : rowState === 'pos'
+                                              ? `+${formatQty(
+                                                  Math.abs(r[4])
+                                                )} ${unit}`
+                                              : `0 ${unit}`}
+                                            {packNote ? ` (${packNote})` : ''}
+                                          </td>
+                                          <td className="py-2 px-2 text-right acct-num acct-muted hidden sm:table-cell whitespace-nowrap">
+                                            {r[5] > 0
+                                              ? `${formatRupiah(
+                                                  r[5],
+                                                  false
+                                                )}/${unit}`
+                                              : '—'}
+                                          </td>
+                                          <td
+                                            className={`py-2 px-3 text-right acct-num font-bold whitespace-nowrap ${rowTone}`}
+                                          >
+                                            {rowState === 'neg'
+                                              ? `−${formatRupiah(
+                                                  Math.abs(r[6])
+                                                )}`
+                                              : rowState === 'pos'
+                                              ? `+${formatRupiah(
+                                                  Math.abs(r[6])
+                                                )}`
+                                              : 'Rp 0'}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
                               </div>
                             </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr
+                  className="acct-double-rule"
+                  style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
+                >
+                  <td
+                    colSpan={5}
+                    className="py-3 pl-4 sm:pl-6 pr-2 text-xs font-bold acct-ink"
+                  >
+                    Grand Total ({filteredItems.length} item)
+                  </td>
+                  <td
+                    className={`py-3 pl-2 pr-4 sm:pr-6 text-right acct-num text-sm font-bold whitespace-nowrap ${
+                      pageType === 'pas'
+                        ? 'acct-ink'
+                        : filteredTotalVal < -0.5
+                        ? 'acct-neg'
+                        : filteredTotalVal > 0.5
+                        ? 'acct-pos'
+                        : 'acct-ink'
+                    }`}
+                  >
+                    {pageType === 'pas'
+                      ? 'Rp 0'
+                      : `${sign(filteredTotalVal)}${formatRupiah(
+                          Math.abs(filteredTotalVal)
+                        )}`}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

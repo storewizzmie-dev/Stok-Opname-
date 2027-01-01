@@ -2589,6 +2589,12 @@ export default function App() {
                               activeRange.end
                             )
                       }
+                      branchName={berandaPnlReport?.branchName}
+                      activeDaysCount={summary.activeDates.length}
+                      totalRowsCount={summary.totalRowsCount}
+                      totalPasRowsCount={summary.totalPasRowsCount}
+                      dailyStats={chartDays}
+                      onOpenDayInHarian={handleOpenDayInHarian}
                       totalNeg={summary.totalNeg}
                       totalPos={summary.totalPos}
                       netTotal={summary.netTotal}
@@ -2615,9 +2621,13 @@ export default function App() {
                       onChangeRankMode={setRankMode}
                       rankedItems={rankedItems.map((it) => ({
                         name: it.name,
+                        code: it.code,
                         category: it.category,
                         negVal: it.negVal,
                         posVal: it.posVal,
+                        netVal: it.netVal,
+                        negDays: it.negDays,
+                        posDays: it.posDays,
                       }))}
                       totalRankedAbs={totalRankedAbs}
                       categorySlices={categorySlices.map((s) => ({
