@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ChevronDown,
+  ArrowDown,
+  ArrowUp,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Package,
   Search,
 } from 'lucide-react';
 import {
@@ -25,6 +28,8 @@ import {
   type ViewScope,
 } from '../../lib/stockOpname';
 import { StatCell } from '../MindflowVisuals';
+import { DayBars } from '../Charts';
+import { Sheet } from './Sheet';
 
 /* ---------- helpers ---------- */
 const sign = (v: number) => (v < -1e-4 ? '−' : v > 1e-4 ? '+' : '');
@@ -36,7 +41,7 @@ const dow = (d: string) => DOW[new Date(`${d}T00:00:00`).getDay()] ?? '';
 const DOW_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 const dowFull = (d: string) => DOW_FULL[new Date(`${d}T00:00:00`).getDay()] ?? '';
 const toneCls = (t: ReturnType<typeof tone>) =>
-  t === 'neg' ? 'acct-neg' : t === 'pos' ? 'acct-pos' : 'acct-lime';
+  t === 'neg' ? 'acct-neg' : t === 'pos' ? 'acct-pos' : 'acct-ok';
 /** "−89 Pcs" menjadi "Kurang 89 Pcs" supaya terbaca tanpa harus paham tanda minus. */
 const diffWords = (t: ReturnType<typeof tone>, qtyText: string) =>
   t === 'zero' ? 'Pas' : `${t === 'neg' ? 'Kurang' : 'Lebih'} ${qtyText.replace(/^[+\-−]\s*/, '')}`;
@@ -128,6 +133,17 @@ const sorter = (s: Sort) => (a: Item, b: Item) =>
     : s === 'abs'
     ? Math.abs(b.val) - Math.abs(a.val) || Math.abs(b.qty) - Math.abs(a.qty)
     : a.name.localeCompare(b.name);
+
+function useMediaQuery(query: string) {
+  const [match, setMatch] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const on = () => setMatch(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return match;
+}
 
 function useRecords(data: StockDataset, dates: string[]) {
   return useMemo(() => {
@@ -425,58 +441,50 @@ function buildAggregatedProductItems(
   });
 }
 
-/* =================== BARIS BARANG: ringkas, dibuka saat diketuk =================== */
-function StockItemRow({
-  item,
-  isDay,
-  historyRecs,
-  highlighted,
-}: {
-  item: Item;
-  isDay: boolean;
-  historyRecs: Rec[];
-  highlighted?: boolean;
-}) {
-  const [open, setOpen] = useState(Boolean(highlighted));
+/* =================== BARIS BARANG =================== */
+const STATE_ICON = { neg: ArrowDown, pos: ArrowUp, zero: Check } as const;
+
+function StockItemRow({ item, active, onOpen }: { item: Item; active: boolean; onOpen: () => void }) {
   const t = tone(item.val, item.qty);
   const cls = toneCls(t);
-  const valText = t === 'neg' && Math.abs(item.val) <= 1e-4 ? '−Rp 0' : rpFull(item.val);
-  const mixed = Boolean(!isDay && item.rec?.multiDay?.hasMixedUnits);
-  const diffText = mixed ? item.qtyText : diffWords(t, item.qtyText);
+  const Icon = STATE_ICON[t];
+  const diffText = itemDiffText(item, t);
   const sysText = item.sys !== null ? formatQty(item.sys) : '—';
   const fisText = item.fis !== null ? formatQty(item.fis) : '—';
-  const meta = [item.cat, item.sub].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
-
   return (
-    <div className="stock-item" data-open={open}>
-      <button type="button" aria-expanded={open} onClick={() => setOpen((p) => !p)} className="stock-row">
+    <div className="stock-item" data-open={active}>
+      <button type="button" aria-pressed={active} onClick={onOpen} className="stock-row">
+        <span className="state-tile" data-tone={t} aria-hidden="true">
+          <Icon />
+        </span>
         <span className="min-w-0">
           <span className="list-name block">{item.name}</span>
-          <span className="list-meta only-desk">{meta}</span>
+          <span className="list-meta only-desk">{item.cat}</span>
           <span className="list-meta only-phone block">
-            Sistem {sysText} · Fisik {fisText} {item.sys !== null ? item.unit : ''}
+            Sistem {sysText}, fisik {fisText}
           </span>
         </span>
         <span className="stock-num only-desk">{sysText}</span>
         <span className="stock-num only-desk">{fisText}</span>
         <span className={`stock-num only-desk font-semibold ${cls}`}>{diffText}</span>
         <span className="text-right">
-          <span className={`list-amount block ${cls}`}>{valText}</span>
+          <span className={`list-amount block ${cls}`}>{itemValText(item, t)}</span>
           <span className={`only-phone block text-[12px] mt-0.5 font-medium ${cls}`}>{diffText}</span>
         </span>
-        <ChevronDown
-          aria-hidden="true"
-          className={`w-[18px] h-[18px] acct-muted transition-transform ${open ? 'rotate-180' : ''}`}
-        />
       </button>
-      {open && <StockItemDetail item={item} isDay={isDay} historyRecs={historyRecs} />}
     </div>
   );
 }
 
+const itemDiffText = (item: Item, t: ReturnType<typeof tone>) =>
+  item.rec?.multiDay?.hasMixedUnits ? item.qtyText : diffWords(t, item.qtyText);
+const itemValText = (item: Item, t: ReturnType<typeof tone>) =>
+  t === 'neg' && Math.abs(item.val) <= 1e-4 ? '−Rp 0' : rpFull(item.val);
+
 function StockItemDetail({ item, isDay, historyRecs }: { item: Item; isDay: boolean; historyRecs: Rec[] }) {
   const [showAllHistory, setShowAllHistory] = useState(false);
   const { rec } = item;
+  const t = tone(item.val, item.qty);
   const multiDay = rec?.multiDay;
   const mixed = Boolean(!isDay && multiDay?.hasMixedUnits);
   const formula = rec && !mixed ? buildSelisihFormulaBreakdown(rec.meta) : null;
@@ -495,8 +503,47 @@ function StockItemDetail({ item, isDay, historyRecs }: { item: Item; isDay: bool
   if (item.info) facts.push(['Catatan', item.info]);
 
   return (
-    <div className="stock-detail space-y-4">
-      <dl className="fact-grid">
+    <div className="acct-root space-y-4">
+      <div>
+        <div className={`text-[26px] font-bold tracking-tight leading-tight tabular-nums ${toneCls(t)}`}>
+          {itemValText(item, t)}
+        </div>
+        <div className={`text-[15px] font-semibold ${toneCls(t)}`}>{itemDiffText(item, t)}</div>
+      </div>
+
+      {item.sys !== null && item.fis !== null && (
+        <div className="compare">
+          <div>
+            <div className="text-[12px] acct-muted">Di sistem</div>
+            <div className="text-[17px] font-bold acct-ink tabular-nums">{formatQty(item.sys)}</div>
+            <div className="text-[12px] acct-muted">{item.unit}</div>
+          </div>
+          <div>
+            <div className="text-[12px] acct-muted">Hitungan fisik</div>
+            <div className="text-[17px] font-bold acct-ink tabular-nums">{formatQty(item.fis)}</div>
+            <div className="text-[12px] acct-muted">{item.unit}</div>
+          </div>
+        </div>
+      )}
+
+      {!isDay && historyRecs.length > 1 && (
+        <div>
+          <h4 className="text-[14px] font-bold acct-ink mb-1">Nilai selisih per tanggal</h4>
+          <DayBars
+            diverging
+            height={150}
+            format={(v) => (Math.abs(v) < 0.5 ? 'Pas' : rpFull(v))}
+            data={historyRecs.map((h) => ({
+              key: h.date,
+              label: String(Number(h.date.slice(8))),
+              title: formatDateId(h.date),
+              value: h.row[6],
+            }))}
+          />
+        </div>
+      )}
+
+      <dl className="fact-grid !grid-cols-2">
         {facts.map(([k, v]) => (
           <div key={k}>
             <dt>{k}</dt>
@@ -541,7 +588,8 @@ function StockItemDetail({ item, isDay, historyRecs }: { item: Item; isDay: bool
 
       {!isDay && history.length > 0 && (
         <div>
-          <h4 className="text-[14px] font-bold acct-ink mb-2">Riwayat per tanggal</h4>
+          <h4 className="text-[14px] font-bold acct-ink">Riwayat</h4>
+          <p className="list-meta mb-2">Di sistem → hitungan fisik</p>
           <div className="panel overflow-hidden">
             {visibleHistory.map((hr, idx) => {
               const ht = tone(hr.row[6], hr.row[4]);
@@ -552,7 +600,7 @@ function StockItemDetail({ item, isDay, historyRecs }: { item: Item; isDay: bool
                     {dow(hr.date)}, {formatShortDateTab(hr.date)}
                   </span>
                   <span className="acct-muted">
-                    Sistem {formatQty(hr.row[2])}, fisik {formatQty(hr.row[3])} {hr.row[1]}
+                    {formatQty(hr.row[2])} → {formatQty(hr.row[3])}
                   </span>
                   <span className={`text-right font-semibold ${toneCls(ht)}`}>
                     <span className="block">
@@ -707,6 +755,19 @@ function StockLedgerWorkspace({
     const next = summary.allMonthDates[dayIdx + delta];
     if (next) props.onSelectDay(next);
   };
+  const wide = useMediaQuery('(min-width: 1200px)');
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!externalSelectedName) return;
+    const hit = items.find((i) => i.name === externalSelectedName);
+    if (hit) setOpenKey(hit.key);
+    // Hanya saat barang dipilih dari halaman lain.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalSelectedName]);
+  const openItem = items.find((i) => i.key === openKey) ?? null;
+  const sideItem = wide ? (openItem && shown.includes(openItem) ? openItem : shown[0] ?? null) : null;
+  const daySeries = summary.dailyStats.filter((d) => summary.activeDates.includes(d.date));
+
   const pasPct = counts.all > 0 ? Math.round((counts.pas / counts.all) * 100) : 0;
 
   return (
@@ -838,6 +899,8 @@ function StockLedgerWorkspace({
       {/* 2. Ringkasan, sekaligus penyaring daftar */}
       <section aria-label="Saring daftar barang" className="stat-strip grid-cols-2 lg:grid-cols-4">
         <StatCell
+          icon={<Package />}
+          spark={daySeries.map((d) => d.negVal + d.posVal)}
           label="Semua barang"
           value={`${counts.all}`}
           note={`Selisih akhir ${rpFull(summary.netTotal)}`}
@@ -845,6 +908,8 @@ function StockLedgerWorkspace({
           onClick={() => setFilter('all')}
         />
         <StatCell
+          icon={<ArrowDown />}
+          spark={daySeries.map((d) => Math.abs(d.negVal))}
           label="Kurang"
           value={`${counts.neg} barang`}
           note={`Total −${formatExactRupiah(Math.abs(summary.totalNeg))}`}
@@ -853,6 +918,8 @@ function StockLedgerWorkspace({
           onClick={() => setFilter('neg')}
         />
         <StatCell
+          icon={<ArrowUp />}
+          spark={daySeries.map((d) => d.posVal)}
           label="Lebih"
           value={`${counts.pos} barang`}
           note={`Total +${formatExactRupiah(Math.abs(summary.totalPos))}`}
@@ -861,16 +928,19 @@ function StockLedgerWorkspace({
           onClick={() => setFilter('pos')}
         />
         <StatCell
+          icon={<Check />}
+          spark={daySeries.map((d) => (d.totalCount ? d.pasCount / d.totalCount : 0))}
           label="Pas"
           value={`${counts.pas} barang`}
           note={`${pasPct}% dari semua barang`}
-          tone="lime"
+          tone="ok"
           active={effectiveFilter === 'pas'}
           onClick={() => setFilter('pas')}
         />
       </section>
 
-      {/* 3. Daftar barang */}
+      {/* 3. Daftar barang, rinciannya di samping (desktop) atau lembar bawah (HP) */}
+      <div className="stock-layout">
       <section className="panel">
         <div className="p-3 sm:px-5 sm:py-4 flex flex-col md:flex-row gap-2">
           <div className="relative flex-1 min-w-0">
@@ -941,20 +1011,19 @@ function StockLedgerWorkspace({
         ) : (
           <>
             <div className="stock-head" aria-hidden="true">
+              <span />
               <span>Barang</span>
-              <span>Di sistem</span>
-              <span>Hitungan fisik</span>
+              <span>Sistem</span>
+              <span>Fisik</span>
               <span>Selisih</span>
               <span>Nilai</span>
-              <span />
             </div>
             {shown.slice(0, limit).map((it) => (
               <StockItemRow
                 key={it.key}
                 item={it}
-                isDay={isDay}
-                historyRecs={historyByProduct.get(it.name) ?? []}
-                highlighted={Boolean(externalSelectedName && it.name === externalSelectedName)}
+                active={it.key === (wide ? sideItem?.key : openKey)}
+                onOpen={() => setOpenKey(it.key)}
               />
             ))}
             {shown.length > limit && (
@@ -971,6 +1040,31 @@ function StockLedgerWorkspace({
           </>
         )}
       </section>
+
+      {sideItem && (
+        <aside className="panel stock-side p-5" aria-label={`Rincian ${sideItem.name}`} data-lenis-prevent>
+          <h3 className="text-[18px] font-bold acct-ink leading-snug">{sideItem.name}</h3>
+          <p className="list-meta mb-4">{activePeriodText}</p>
+          <StockItemDetail
+            key={sideItem.key}
+            item={sideItem}
+            isDay={isDay}
+            historyRecs={historyByProduct.get(sideItem.name) ?? []}
+          />
+        </aside>
+      )}
+      </div>
+
+      <Sheet open={!wide && Boolean(openItem)} onClose={() => setOpenKey(null)} title={openItem?.name}>
+        {openItem && (
+          <StockItemDetail
+            key={openItem.key}
+            item={openItem}
+            isDay={isDay}
+            historyRecs={historyByProduct.get(openItem.name) ?? []}
+          />
+        )}
+      </Sheet>
     </div>
   );
 }

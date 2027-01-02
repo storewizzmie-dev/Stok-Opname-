@@ -1,5 +1,6 @@
 import React, { type ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { Sparkline, type ChartTone } from './Charts';
 
 export type MindflowTone = 'lime' | 'neg' | 'warn' | 'neutral';
 
@@ -21,32 +22,40 @@ export const PageBar: React.FC<{ children: ReactNode; actions?: ReactNode }> = (
   </div>
 );
 
-/** Satu angka ringkasan. Letakkan di dalam `.stat-strip`. */
+type StatTone = MindflowTone | 'pos' | 'ok';
+
+/** Satu kartu angka. Letakkan di dalam `.stat-strip`. */
 export const StatCell: React.FC<{
   label: string;
   value: ReactNode;
   note?: ReactNode;
-  tone?: MindflowTone | 'pos';
+  tone?: StatTone;
+  icon?: ReactNode;
+  spark?: number[];
   active?: boolean;
   onClick?: () => void;
-}> = ({ label, value, note, tone = 'neutral', active, onClick }) => {
+}> = ({ label, value, note, tone = 'neutral', icon, spark, active, onClick }) => {
+  const valueCls =
+    tone === 'pos' ? 'acct-pos' : tone === 'ok' || tone === 'lime' ? 'acct-ok' : toneTextCls(tone);
+  const chartTone: ChartTone =
+    tone === 'neg' ? 'neg' : tone === 'pos' ? 'pos' : tone === 'ok' || tone === 'lime' ? 'ok' : 'accent';
   const body = (
     <>
-      <span className="stat-label block">{label}</span>
-      <span className={`stat-value block ${tone === 'pos' ? 'acct-pos' : toneTextCls(tone)}`}>
-        {value}
+      <span className="stat-top">
+        {icon && (
+          <span className="stat-icon" data-tone={chartTone} aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        <span className="stat-label">{label}</span>
       </span>
+      <span className={`stat-value block ${valueCls}`}>{value}</span>
       {note && <span className="stat-note block">{note}</span>}
+      {spark && spark.length > 1 && <Sparkline values={spark} tone={chartTone} className="stat-spark w-full" />}
     </>
   );
   return onClick ? (
-    <button
-      type="button"
-      onClick={onClick}
-      data-active={active}
-      aria-pressed={active}
-      className="stat-cell"
-    >
+    <button type="button" onClick={onClick} data-active={active} aria-pressed={active} className="stat-cell">
       {body}
     </button>
   ) : (
@@ -82,7 +91,7 @@ export const LimeVerticalBarChart: React.FC<{
       {data.map((d) => {
         const pct = Math.round((Math.abs(d.value) / maxAbs) * 100);
         const style = {
-          '--bar': d.tone === 'neutral' ? 'var(--acct-ink-muted)' : `var(--acct-${d.tone ?? 'lime'})`,
+          '--bar': d.tone === 'neutral' ? 'var(--cat-other)' : d.tone === 'neg' ? 'var(--chart-neg)' : d.tone === 'warn' ? 'var(--acct-warn)' : 'linear-gradient(180deg, var(--chart-accent), var(--chart-accent-2))',
         } as React.CSSProperties;
         const body = (
           <>

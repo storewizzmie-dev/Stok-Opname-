@@ -284,7 +284,7 @@ export function DateRangePicker({
         {/* Top Glowing Live Capsule Header */}
         <div
           className="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0"
-          style={{ background: 'var(--acct-accent)', color: 'var(--acct-accent-fg)' }}
+          style={{ background: 'var(--grad-accent)', color: '#FFFFFF' }}
         >
           <div className="min-w-0 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-transparent border border-white/30 flex items-center justify-center shrink-0">
@@ -360,7 +360,7 @@ export function DateRangePicker({
                       isSelected
                         ? 'btn-3d-primary'
                         : hasData
-                        ? 'btn-3d-soft text-[var(--acct-accent)] border border-[var(--acct-lime-border)]'
+                        ? 'btn-3d-soft text-[var(--acct-lime)] border border-[var(--acct-lime-border)]'
                         : 'btn-3d-soft text-[var(--acct-ink-secondary)]'
                     }`}
                   >
@@ -422,7 +422,7 @@ export function DateRangePicker({
                   ? 'Sekarang ketuk tanggal akhir'
                   : 'Ketuk tanggal awal, lalu tanggal akhir'}
               </span>
-              <span className="font-mono text-[var(--acct-accent)] font-bold">
+              <span className="font-mono text-[var(--acct-lime)] font-bold">
                 {normStartDay === normEndDay
                   ? `Tgl ${normStartDay}`
                   : `Tgl ${normStartDay}–${normEndDay}`}
@@ -475,7 +475,7 @@ export function DateRangePicker({
                     isStart || isEnd
                       ? 'btn-3d-primary z-10'
                       : isBetween
-                      ? 'bg-[var(--acct-lime-soft)] text-[var(--acct-accent)] border-[var(--acct-lime-border)] shadow-xs'
+                      ? 'bg-[var(--acct-lime-soft)] text-[var(--acct-lime)] border-[var(--acct-lime-border)] shadow-xs'
                       : hasSavedData
                       ? 'btn-3d-soft text-[var(--acct-ink-secondary)] border-[var(--acct-lime-border)]'
                       : 'btn-3d-soft text-[var(--acct-ink-secondary)]'
@@ -486,7 +486,7 @@ export function DateRangePicker({
                       isStart || isEnd
                         ? ''
                         : isBetween
-                        ? 'text-[var(--acct-accent)]'
+                        ? 'text-[var(--acct-lime)]'
                         : isWeekend
                         ? 'text-[var(--acct-neg)]'
                         : 'text-[var(--acct-ink-secondary)]'

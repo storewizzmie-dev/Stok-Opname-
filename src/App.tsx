@@ -138,7 +138,7 @@ import {
 
 const STORAGE_KEY = 'so';
 const PNL_STORAGE_KEY = 'so_pnl_v1';
-const THEME_KEY = 'so_theme_v3';
+const THEME_KEY = 'so_theme_v4';
 
 type MenuTab =
   | 'beranda'
@@ -390,7 +390,7 @@ export default function App() {
   const [pendingPnlBatchTotal, setPendingPnlBatchTotal] = useState<number>(0);
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(THEME_KEY) === 'dark';
+      return localStorage.getItem(THEME_KEY) !== 'light';
     } catch {
       return false;
     }
@@ -1149,6 +1149,9 @@ export default function App() {
       : activeRange.start && activeRange.end
       ? formatDateRangeLabel(activeRange.start, activeRange.end)
       : '';
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
   const pageTitle = navItems.find((n) => n.id === activeTab)?.label ?? 'Beranda';
   // Halaman stok punya pemilih tanggal sendiri; halaman lain tidak memakai periode ini.
   const showPeriodChip = activeTab === 'beranda' && Boolean(currentPeriodChipLabel);
@@ -1180,6 +1183,9 @@ export default function App() {
         branchName={berandaPnlReport?.branchName}
         isDark={isDark}
         onToggleDark={() => setIsDark((prev) => !prev)}
+        lastDateLabel={allDates.length ? formatDateId(allDates[allDates.length - 1]) : undefined}
+        filledDays={activeMonthDates.length}
+        totalDays={activeMonth ? new Date(Number(activeMonth.slice(0, 4)), Number(activeMonth.slice(5)), 0).getDate() : 0}
       />
 
       <div className="min-w-0 flex flex-col min-h-screen">
@@ -1197,7 +1203,16 @@ export default function App() {
 
       {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
         <header className="hidden lg:flex stokku-topbar items-center justify-between gap-4">
-          <h1 className="text-[20px] font-bold tracking-tight acct-ink truncate">{pageTitle}</h1>
+          <div className="min-w-0">
+            <h1 className="text-[28px] font-bold tracking-tight leading-tight acct-ink">
+              {activeTab === 'beranda' ? `${greeting}, tim stok` : pageTitle}
+            </h1>
+            {activeTab === 'beranda' && (
+              <p className="text-[15px] acct-muted mt-1">
+                {summary ? 'Begini kondisi stok outlet pada periode ini.' : 'Upload file untuk mulai membaca data stok.'}
+              </p>
+            )}
+          </div>
           <div className="flex items-center gap-2 shrink-0">
             {showPeriodChip && (
               <button
@@ -2526,6 +2541,7 @@ export default function App() {
 
                   return (
                     <BerandaDashboardView
+                      data={data}
                       totalRowsCount={summary.totalRowsCount}
                       totalPasRowsCount={summary.totalPasRowsCount}
                       dailyStats={chartDays}

@@ -19,6 +19,7 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import { PageBar, StatCell } from './MindflowVisuals';
@@ -3297,6 +3298,7 @@ export function KedatanganView({
 
       <section aria-label="Ringkasan kedatangan" className="stat-strip is-three grid-cols-3">
         <StatCell
+          icon={<CalendarDays />}
           label="Lewat jadwal"
           value={`${stats.overduePending}`}
           note={stats.overduePending > 0 ? 'Hubungi supplier' : 'Tidak ada yang telat'}
@@ -3304,6 +3306,7 @@ export function KedatanganView({
           onClick={() => setStatusFilter('PENDING')}
         />
         <StatCell
+          icon={<Truck />}
           label="Hari ini & besok"
           value={`${stats.todayTomorrowPending}`}
           note={
@@ -3315,6 +3318,7 @@ export function KedatanganView({
           onClick={() => setStatusFilter('PENDING')}
         />
         <StatCell
+          icon={<Check />}
           label="Sudah diterima"
           value={`${stats.doneCount} dari ${stats.total}`}
           note={`${completionPct}% selesai`}

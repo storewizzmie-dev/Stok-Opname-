@@ -237,7 +237,7 @@ export function PnlPeriodPickerModal({
         {/* Top Glowing Live Capsule Header */}
         <div
           className="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0"
-          style={{ background: 'var(--acct-accent)', color: 'var(--acct-accent-fg)' }}
+          style={{ background: 'var(--grad-accent)', color: '#FFFFFF' }}
         >
           <div className="min-w-0 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-transparent border border-white/30 flex items-center justify-center shrink-0">
@@ -365,7 +365,7 @@ export function PnlPeriodPickerModal({
                   ? 'Ketuk tanggal kedua untuk rentang, atau langsung Simpan'
                   : 'Ketuk 1× = 1 hari · Ketuk 2 tanggal / geser = rentang'}
               </span>
-              <span className="font-mono text-[var(--acct-accent)] font-bold">
+              <span className="font-mono text-[var(--acct-lime)] font-bold">
                 {normStartDay === normEndDay
                   ? `Tgl ${normStartDay}`
                   : `Tgl ${normStartDay}–${normEndDay}`}
@@ -418,9 +418,9 @@ export function PnlPeriodPickerModal({
                     isStart || isEnd
                       ? 'btn-3d-primary z-10'
                       : isBetween
-                      ? 'bg-[var(--acct-lime-soft)] text-[var(--acct-accent)] border-[var(--acct-lime-border)] shadow-xs'
+                      ? 'bg-[var(--acct-lime-soft)] text-[var(--acct-lime)] border-[var(--acct-lime-border)] shadow-xs'
                       : existingLabel
-                      ? 'btn-3d-soft text-[var(--acct-accent)] border-[var(--acct-lime-border)]'
+                      ? 'btn-3d-soft text-[var(--acct-lime)] border-[var(--acct-lime-border)]'
                       : 'btn-3d-soft text-[var(--acct-ink-secondary)]'
                   }`}
                 >
@@ -429,7 +429,7 @@ export function PnlPeriodPickerModal({
                       isStart || isEnd
                         ? ''
                         : isBetween
-                        ? 'text-[var(--acct-accent)]'
+                        ? 'text-[var(--acct-lime)]'
                         : isWeekend
                         ? 'text-[var(--acct-neg)]'
                         : 'text-[var(--acct-ink-secondary)]'
@@ -454,7 +454,7 @@ export function PnlPeriodPickerModal({
 
           {overlappingLabels.length > 0 && (
             <div className="btn-3d-soft rounded-xl px-3 py-2 border border-[var(--acct-lime-border)] flex items-center gap-2 text-[12px] text-[#1E3A8A] dark:text-white">
-              <AlertCircle className="w-3.5 h-3.5 text-[var(--acct-accent)] shrink-0" />
+              <AlertCircle className="w-3.5 h-3.5 text-[var(--acct-lime)] shrink-0" />
               <span className="truncate">
                 Beririsan dengan periode tersimpan: <strong>{overlappingLabels.join(', ')}</strong>
               </span>
