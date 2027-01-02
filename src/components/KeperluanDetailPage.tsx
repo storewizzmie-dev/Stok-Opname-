@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CalendarRange,
+  ChevronDown,
   ChevronRight,
   ExternalLink,
   Search,
   X,
 } from 'lucide-react';
-import { AcctPopup, AcctPopupSection, AcctPopupStatGrid } from './AcctPopup';
 import {
   ConvertedStockRow,
   ProductStat,
@@ -557,25 +557,26 @@ export function KeperluanDetailPage({
                   .replace(/^(Kurang|Lebih)\s+/i, '')
                   .replace(/^Pas\s*\((.*)\)$/i, '$1');
 
+                const isSelected = selectedItemName === s.name;
                 return (
                   <button
                     key={s.name}
                     type="button"
-                    onClick={() => setSelectedItemName(s.name)}
+                    onClick={() => setSelectedItemName(isSelected ? null : s.name)}
                     className="acct-tap-row"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="text-[13.5px] font-semibold acct-ink truncate">
+                      <div className="text-[13.5px] font-bold acct-ink break-words leading-snug">
                         <span className="acct-num text-[11px] acct-muted mr-1.5">
                           {String(idx + 1).padStart(2, '0')}
                         </span>
                         {s.name}
                       </div>
-                      <div className="text-[11px] acct-muted mt-0.5 truncate">
+                      <div className="text-[11.5px] acct-muted mt-0.5 break-words leading-snug">
                         {s.category} ·{' '}
                         <span
                           className={`acct-num font-semibold ${
-                            mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                            mode === 'neg' ? 'acct-neg' : 'acct-lime'
                           }`}
                         >
                           {mode === 'neg' ? '−' : '+'}
@@ -586,14 +587,18 @@ export function KeperluanDetailPage({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <span
                         className={`acct-num text-[13px] font-bold ${
-                          mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                          mode === 'neg' ? 'acct-neg' : 'acct-lime'
                         }`}
                       >
                         {mode === 'neg'
                           ? `−${formatRupiah(Math.abs(displayVal))}`
                           : `+${formatRupiah(Math.abs(displayVal))}`}
                       </span>
-                      <ChevronRight className="w-4 h-4 acct-muted" />
+                      <ChevronDown
+                        className={`w-4 h-4 acct-lime transition-transform ${
+                          isSelected ? 'rotate-180' : ''
+                        }`}
+                      />
                     </div>
                   </button>
                 );
@@ -738,7 +743,7 @@ export function KeperluanDetailPage({
         )}
       </section>
 
-      {/* ITEM DETAIL & DAILY JOURNAL POPUP */}
+      {/* INLINE ITEM DETAIL & DAILY JOURNAL CARD (NO POPUP) */}
       {(() => {
         const activeItem = selectedItemName
           ? filteredProducts.find((p) => p.stat.name === selectedItemName) ?? null
@@ -750,71 +755,78 @@ export function KeperluanDetailPage({
           getItemPackagingSpec(s.name)?.specText || 'Sesuai satuan dasar ESB';
 
         return (
-          <AcctPopup
-            open={true}
-            onClose={() => setSelectedItemName(null)}
-            wide
-            eyebrow={`${activeGroupDef.shortLabel} · ${s.category}`}
-            title={s.name}
-            subtitle={`Konversi: ${packSpec}`}
-            footer={
-              <div className="flex items-center justify-between gap-2">
+          <section className="mf-card p-4 sm:p-5 space-y-4 border-[var(--acct-lime-border)]">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
+                  {activeGroupDef.shortLabel} · {s.category}
+                </div>
+                <h3 className="text-[16px] font-extrabold acct-ink mt-0.5 break-words">
+                  {s.name}
+                </h3>
+                <p className="text-[12px] acct-muted mt-0.5">
+                  Konversi: {packSpec}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedItemName(null)}
-                  className="acct-btn-outline px-4 py-2 text-xs cursor-pointer"
-                >
-                  Tutup
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedItemName(null);
-                    onOpenProductInCekBarang(s.name);
-                  }}
-                  className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+                  onClick={() => onOpenProductInCekBarang(s.name)}
+                  className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
                 >
                   <span>Buka di All Item</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedItemName(null)}
+                  className="acct-btn-outline px-3 py-2 text-xs font-semibold cursor-pointer"
+                >
+                  Tutup
+                </button>
               </div>
-            }
-          >
-            <AcctPopupStatGrid
-              items={[
-                {
-                  label: mode === 'neg' ? 'Total Defisit' : 'Total Surplus',
-                  value:
-                    mode === 'neg'
-                      ? `−${formatRupiah(Math.abs(displayVal))}`
-                      : `+${formatRupiah(Math.abs(displayVal))}`,
-                  sub:
-                    s.lastUnitPrice > 0
-                      ? `Harga @${formatRupiah(s.lastUnitPrice, false)}`
-                      : undefined,
-                  tone: mode === 'neg' ? 'neg' : 'pos',
-                },
-                {
-                  label: 'Sistem ESB vs Fisik',
-                  value: formatQtyMap(activeItem.opByUnit, s.name),
-                  sub: `ESB: ${formatQtyMap(activeItem.sysByUnit, s.name)}`,
-                },
-              ]}
-            />
+            </div>
 
-            <AcctPopupSection
-              title="Jurnal Opname Harian"
-              right={`${activeItem.entries.length} tanggal`}
-            >
-              <div className="acct-divide">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="mf-metric-cell">
+                <div className="text-[11px] font-semibold acct-muted">
+                  {mode === 'neg' ? 'Total Defisit' : 'Total Surplus'}
+                </div>
+                <div
+                  className={`mt-1 acct-num text-[17px] font-extrabold ${
+                    mode === 'neg' ? 'acct-neg' : 'acct-lime'
+                  }`}
+                >
+                  {mode === 'neg'
+                    ? `−${formatRupiah(Math.abs(displayVal))}`
+                    : `+${formatRupiah(Math.abs(displayVal))}`}
+                </div>
+                {s.lastUnitPrice > 0 && (
+                  <div className="text-[11px] acct-muted acct-num mt-0.5">
+                    Harga @{formatRupiah(s.lastUnitPrice, false)}
+                  </div>
+                )}
+              </div>
+              <div className="mf-metric-cell">
+                <div className="text-[11px] font-semibold acct-muted">Sistem ESB vs Fisik</div>
+                <div className="mt-1 acct-num text-[15px] font-bold acct-ink">
+                  Fisik: {formatQtyMap(activeItem.opByUnit, s.name)}
+                </div>
+                <div className="text-[11.5px] acct-muted acct-num mt-0.5">
+                  ESB: {formatQtyMap(activeItem.sysByUnit, s.name)}
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-[11.5px] font-bold uppercase tracking-wider acct-lime">
+                Jurnal Opname Harian ({activeItem.entries.length} tanggal)
+              </div>
+              <div className="rounded-xl border border-[var(--acct-border)] overflow-hidden acct-divide">
                 {activeItem.entries.map((entry, eIdx) => {
                   const r = entry.meta.row;
                   const unit = r[1];
-                  const packNote = formatPackEquivalent(
-                    Math.abs(r[4]),
-                    unit,
-                    r[0]
-                  );
+                  const packNote = formatPackEquivalent(Math.abs(r[4]), unit, r[0]);
                   const rowState =
                     r[4] < -1e-9 || r[6] < -0.5
                       ? 'neg'
@@ -825,24 +837,21 @@ export function KeperluanDetailPage({
                     rowState === 'neg'
                       ? 'acct-neg'
                       : rowState === 'pos'
-                      ? 'acct-pos'
+                      ? 'acct-lime'
                       : 'acct-muted';
 
                   return (
                     <button
                       key={`${entry.date}-${eIdx}`}
                       type="button"
-                      onClick={() => {
-                        setSelectedItemName(null);
-                        onOpenDayInHarian(entry.date);
-                      }}
+                      onClick={() => onOpenDayInHarian(entry.date)}
                       className="acct-tap-row"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="text-[13px] font-semibold acct-cobalt">
+                        <div className="text-[13px] font-bold acct-lime">
                           {formatDateId(entry.date)}
                         </div>
-                        <div className="text-[11px] acct-muted acct-num mt-0.5 truncate">
+                        <div className="text-[11.5px] acct-muted acct-num mt-0.5 break-words">
                           ESB {formatQty(r[2])} → Fisik {formatQty(r[3])} {unit}
                         </div>
                       </div>
@@ -867,8 +876,8 @@ export function KeperluanDetailPage({
                   );
                 })}
               </div>
-            </AcctPopupSection>
-          </AcctPopup>
+            </div>
+          </section>
         );
       })()}
     </div>

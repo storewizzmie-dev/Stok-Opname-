@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CalendarRange,
+  ChevronDown,
   ChevronRight,
   ExternalLink,
   Search,
   X,
 } from 'lucide-react';
-import { AcctPopup, AcctPopupSection, AcctPopupStatGrid } from './AcctPopup';
 import {
   ConvertedStockRow,
   ProductStat,
@@ -760,38 +760,46 @@ export function BerandaKpiDetailPage({
                     ? 'acct-pos'
                     : 'acct-sec';
 
+                const isSelected = selectedItem?.stat.name === s.name;
                 return (
-                  <button
-                    key={s.name}
-                    type="button"
-                    onClick={() => setSelectedItem(item)}
-                    className="acct-tap-row"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13.5px] font-semibold acct-ink truncate">
-                        <span className="acct-num text-[11px] acct-muted mr-1.5">
-                          {String(idx + 1).padStart(2, '0')}
-                        </span>
-                        {s.name}
+                  <div key={s.name}>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedItem(isSelected ? null : item)
+                      }
+                      className="acct-tap-row"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-bold acct-ink break-words leading-snug">
+                          <span className="acct-num text-[11px] acct-muted mr-1.5">
+                            {String(idx + 1).padStart(2, '0')}
+                          </span>
+                          {s.name}
+                        </div>
+                        <div className="text-[11.5px] acct-muted mt-0.5 break-words leading-snug">
+                          {s.category} · {item.entries.length} hr ·{' '}
+                          <span className={`acct-num font-semibold ${diffTone}`}>
+                            {diffShort}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-[11px] acct-muted mt-0.5 truncate">
-                        {s.category} · {item.entries.length} hr ·{' '}
-                        <span className={`acct-num font-semibold ${diffTone}`}>
-                          {diffShort}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`acct-num text-[13px] font-bold ${diffTone}`}>
+                          {pageType === 'pas'
+                            ? 'Rp 0'
+                            : `${sign(item.displayVal)}${formatRupiah(
+                                Math.abs(item.displayVal)
+                              )}`}
                         </span>
+                        <ChevronDown
+                          className={`w-4 h-4 acct-lime transition-transform ${
+                            isSelected ? 'rotate-180' : ''
+                          }`}
+                        />
                       </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className={`acct-num text-[13px] font-bold ${diffTone}`}>
-                        {pageType === 'pas'
-                          ? 'Rp 0'
-                          : `${sign(item.displayVal)}${formatRupiah(
-                              Math.abs(item.displayVal)
-                            )}`}
-                      </span>
-                      <ChevronRight className="w-4 h-4 acct-muted" />
-                    </div>
-                  </button>
+                    </button>
+                  </div>
                 );
               })}
 
@@ -973,156 +981,140 @@ export function BerandaKpiDetailPage({
         )}
       </section>
 
-      {/* ITEM DETAIL & DAILY JOURNAL POPUP */}
-      <AcctPopup
-        open={Boolean(selectedItem)}
-        onClose={() => setSelectedItem(null)}
-        wide
-        eyebrow={
-          selectedItem
-            ? `${selectedItem.stat.category}${
-                selectedItem.stat.code ? ` · ${selectedItem.stat.code}` : ''
-              }`
-            : ''
-        }
-        title={selectedItem?.stat.name ?? ''}
-        subtitle={
-          selectedItem
-            ? `${selectedItem.entries.length} catatan opname pada ${periodLabel}`
-            : ''
-        }
-        footer={
-          selectedItem && (
-            <div className="flex items-center justify-between gap-2">
+      {/* INLINE ITEM DETAIL & DAILY JOURNAL CARD (NO POPUP) */}
+      {selectedItem && (
+        <section className="mf-card p-4 sm:p-5 space-y-4 border-[var(--acct-lime-border)]">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
+                {selectedItem.stat.category}
+                {selectedItem.stat.code ? ` · ${selectedItem.stat.code}` : ''}
+              </div>
+              <h3 className="text-[16px] font-extrabold acct-ink mt-0.5 break-words">
+                {selectedItem.stat.name}
+              </h3>
+              <p className="text-[12px] acct-muted mt-0.5">
+                {selectedItem.entries.length} catatan opname pada {periodLabel}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setSelectedItem(null)}
-                className="acct-btn-outline px-4 py-2 text-xs cursor-pointer"
-              >
-                Tutup
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const name = selectedItem.stat.name;
-                  setSelectedItem(null);
-                  onOpenProductInCekBarang(name);
-                }}
-                className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+                onClick={() => onOpenProductInCekBarang(selectedItem.stat.name)}
+                className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
               >
                 <span>Buka Lengkap di All Item</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
+              <button
+                type="button"
+                onClick={() => setSelectedItem(null)}
+                className="acct-btn-outline px-3 py-2 text-xs font-semibold cursor-pointer"
+              >
+                Tutup
+              </button>
             </div>
-          )
-        }
-      >
-        {selectedItem && (
-          <>
-            <AcctPopupStatGrid
-              items={[
-                {
-                  label: 'Nilai Selisih',
-                  value:
-                    pageType === 'pas'
-                      ? 'Rp 0 (Pas)'
-                      : `${sign(selectedItem.displayVal)}${formatRupiah(
-                          Math.abs(selectedItem.displayVal)
-                        )}`,
-                  sub:
-                    selectedItem.stat.lastUnitPrice > 0
-                      ? `Harga @${formatRupiah(selectedItem.stat.lastUnitPrice, false)}`
-                      : undefined,
-                  tone:
-                    pageType === 'pas'
-                      ? 'default'
-                      : selectedItem.displayVal < -0.5
-                      ? 'neg'
-                      : selectedItem.displayVal > 0.5
-                      ? 'pos'
-                      : 'default',
-                },
-                {
-                  label: 'Sistem ESB vs Fisik',
-                  value: formatQtyMap(selectedItem.opByUnit, selectedItem.stat.name),
-                  sub: `ESB: ${formatQtyMap(
-                    selectedItem.sysByUnit,
-                    selectedItem.stat.name
-                  )}`,
-                },
-              ]}
-            />
+          </div>
 
-            <AcctPopupSection
-              title="Jurnal Opname Harian"
-              right={`${selectedItem.entries.length} tanggal`}
-            >
-              <div className="acct-divide">
-                {selectedItem.entries.map((entry, eIdx) => {
-                  const r = entry.meta.row;
-                  const unit = r[1];
-                  const packNote = formatPackEquivalent(
-                    Math.abs(r[4]),
-                    unit,
-                    r[0]
-                  );
-                  const rowState =
-                    r[4] < -1e-9 || r[6] < -0.5
-                      ? 'neg'
-                      : r[4] > 1e-9 || r[6] > 0.5
-                      ? 'pos'
-                      : 'pas';
-                  const rowTone =
-                    rowState === 'neg'
-                      ? 'acct-neg'
-                      : rowState === 'pos'
-                      ? 'acct-pos'
-                      : 'acct-muted';
-
-                  return (
-                    <button
-                      key={`${entry.date}-${eIdx}`}
-                      type="button"
-                      onClick={() => {
-                        setSelectedItem(null);
-                        onOpenDayInHarian(entry.date);
-                      }}
-                      className="acct-tap-row"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[13px] font-semibold acct-cobalt">
-                          {formatDateId(entry.date)}
-                        </div>
-                        <div className="text-[11px] acct-muted acct-num mt-0.5 truncate">
-                          ESB {formatQty(r[2])} → Fisik {formatQty(r[3])} {unit}
-                          {r[10] ? ` · ${r[10]}` : ''}
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <div className={`acct-num text-[13px] font-bold ${rowTone}`}>
-                          {rowState === 'neg'
-                            ? `−${formatRupiah(Math.abs(r[6]))}`
-                            : rowState === 'pos'
-                            ? `+${formatRupiah(Math.abs(r[6]))}`
-                            : 'Rp 0'}
-                        </div>
-                        <div className={`acct-num text-[11px] ${rowTone}`}>
-                          {rowState === 'neg'
-                            ? `−${formatQty(Math.abs(r[4]))} ${unit}`
-                            : rowState === 'pos'
-                            ? `+${formatQty(Math.abs(r[4]))} ${unit}`
-                            : `0 ${unit}`}
-                          {packNote ? ` (${packNote})` : ''}
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div className="mf-metric-cell">
+              <div className="text-[11px] font-semibold acct-muted">Nilai Selisih</div>
+              <div
+                className={`mt-1 acct-num text-[17px] font-extrabold ${
+                  pageType === 'pas'
+                    ? 'acct-ink'
+                    : selectedItem.displayVal < -0.5
+                    ? 'acct-neg'
+                    : selectedItem.displayVal > 0.5
+                    ? 'acct-lime'
+                    : 'acct-ink'
+                }`}
+              >
+                {pageType === 'pas'
+                  ? 'Rp 0 (Pas)'
+                  : `${sign(selectedItem.displayVal)}${formatRupiah(
+                      Math.abs(selectedItem.displayVal)
+                    )}`}
               </div>
-            </AcctPopupSection>
-          </>
-        )}
-      </AcctPopup>
+              {selectedItem.stat.lastUnitPrice > 0 && (
+                <div className="text-[11px] acct-muted acct-num mt-0.5">
+                  Harga @{formatRupiah(selectedItem.stat.lastUnitPrice, false)}
+                </div>
+              )}
+            </div>
+            <div className="mf-metric-cell">
+              <div className="text-[11px] font-semibold acct-muted">Sistem ESB vs Fisik</div>
+              <div className="mt-1 acct-num text-[15px] font-bold acct-ink">
+                Fisik: {formatQtyMap(selectedItem.opByUnit, selectedItem.stat.name)}
+              </div>
+              <div className="text-[11.5px] acct-muted acct-num mt-0.5">
+                ESB: {formatQtyMap(selectedItem.sysByUnit, selectedItem.stat.name)}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="text-[11.5px] font-bold uppercase tracking-wider acct-lime">
+              Jurnal Opname Harian ({selectedItem.entries.length} tanggal)
+            </div>
+            <div className="rounded-xl border border-[var(--acct-border)] overflow-hidden acct-divide">
+              {selectedItem.entries.map((entry, eIdx) => {
+                const r = entry.meta.row;
+                const unit = r[1];
+                const packNote = formatPackEquivalent(Math.abs(r[4]), unit, r[0]);
+                const rowState =
+                  r[4] < -1e-9 || r[6] < -0.5
+                    ? 'neg'
+                    : r[4] > 1e-9 || r[6] > 0.5
+                    ? 'pos'
+                    : 'pas';
+                const rowTone =
+                  rowState === 'neg'
+                    ? 'acct-neg'
+                    : rowState === 'pos'
+                    ? 'acct-lime'
+                    : 'acct-muted';
+
+                return (
+                  <button
+                    key={`${entry.date}-${eIdx}`}
+                    type="button"
+                    onClick={() => onOpenDayInHarian(entry.date)}
+                    className="acct-tap-row"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-bold acct-lime">
+                        {formatDateId(entry.date)}
+                      </div>
+                      <div className="text-[11.5px] acct-muted acct-num mt-0.5 break-words">
+                        ESB {formatQty(r[2])} → Fisik {formatQty(r[3])} {unit}
+                        {r[10] ? ` · ${r[10]}` : ''}
+                      </div>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <div className={`acct-num text-[13px] font-bold ${rowTone}`}>
+                        {rowState === 'neg'
+                          ? `−${formatRupiah(Math.abs(r[6]))}`
+                          : rowState === 'pos'
+                          ? `+${formatRupiah(Math.abs(r[6]))}`
+                          : 'Rp 0'}
+                      </div>
+                      <div className={`acct-num text-[11px] ${rowTone}`}>
+                        {rowState === 'neg'
+                          ? `−${formatQty(Math.abs(r[4]))} ${unit}`
+                          : rowState === 'pos'
+                          ? `+${formatQty(Math.abs(r[4]))} ${unit}`
+                          : `0 ${unit}`}
+                        {packNote ? ` (${packNote})` : ''}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

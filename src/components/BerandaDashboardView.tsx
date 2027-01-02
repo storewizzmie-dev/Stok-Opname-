@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
-  HelpCircle,
   Upload,
 } from 'lucide-react';
 import type { BerandaKpiPageType } from './BerandaKpiDetailPage';
@@ -25,6 +24,7 @@ import {
   formatMonthId,
   formatRupiah,
 } from '../lib/stockOpname';
+import { ProgressRingMetric } from './MindflowVisuals';
 
 export interface BerandaKeperluanBucketItem {
   id: KeperluanGroupId;
@@ -101,16 +101,8 @@ const KEPERLUAN_SHORT_LABELS: Record<KeperluanGroupId, string> = {
   operational: 'Operasional',
 };
 
-const KEPERLUAN_CODES: Record<KeperluanGroupId, string> = {
-  food: '5101',
-  beverage: '5102',
-  packaging: '5103',
-  operational: '6101',
-};
-
-const NEG_SHADES = ['#991B1B', '#DC2626', '#EF4444', '#FCA5A5'];
-const POS_SHADES = ['#166534', '#16A34A', '#4ADE80', '#BBF7D0'];
-const AREA_SHADES = ['#0F172A', '#334155', '#475569', '#64748B', '#94A3B8'];
+const NEG_SHADES = ['#FF6B6B', '#F87171', '#FB923C', '#FBBF24'];
+const POS_SHADES = ['#7EE844', '#4ADE80', '#22C55E', '#86EFAC'];
 
 export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
   periodLabel,
@@ -148,56 +140,54 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
   onOpenProfitLoss,
   onOpenPnlMetricDetail,
   onUploadClick,
-  onOpenInfo,
 }) => {
   const [showAllTopItems, setShowAllTopItems] = useState(false);
   const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
+  const [chartMetric, setChartMetric] = useState<'neg' | 'pos'>('neg');
 
   const isPurposeNeg = purposeRankMode === 'neg';
   const isRankNeg = rankMode === 'neg';
   const barShades = isPurposeNeg ? NEG_SHADES : POS_SHADES;
-
   const daysCount = activeDaysCount ?? dailyStats.length;
 
-  // Daily chart calculations
-  const { maxDailySide, activeDayStat, worstDayStat, avgDailyNeg } =
-    useMemo(() => {
-      if (!dailyStats.length) {
-        return {
-          maxDailySide: 1,
-          activeDayStat: null as DailyStat | null,
-          worstDayStat: null as DailyStat | null,
-          avgDailyNeg: 0,
-        };
-      }
-      let maxSide = 1;
-      let worst = dailyStats[0];
-      let sumNeg = 0;
-      for (const d of dailyStats) {
-        const side = Math.max(Math.abs(d.negVal), Math.abs(d.posVal));
-        if (side > maxSide) maxSide = side;
-        if (d.negVal < worst.negVal) worst = d;
-        sumNeg += d.negVal;
-      }
-      const picked =
-        (selectedDayDate
-          ? dailyStats.find((d) => d.date === selectedDayDate)
-          : null) ??
-        worst ??
-        dailyStats[dailyStats.length - 1];
+  const { maxDailySide, activeDayStat, worstDayStat, avgDailyNeg, avgDailyPos } = useMemo(() => {
+    if (!dailyStats.length) {
       return {
-        maxDailySide: maxSide,
-        activeDayStat: picked,
-        worstDayStat: worst,
-        avgDailyNeg: sumNeg / dailyStats.length,
+        maxDailySide: 1,
+        activeDayStat: null as DailyStat | null,
+        worstDayStat: null as DailyStat | null,
+        avgDailyNeg: 0,
+        avgDailyPos: 0,
       };
-    }, [dailyStats, selectedDayDate]);
+    }
+    let maxSide = 1;
+    let worst = dailyStats[0];
+    let sumNeg = 0;
+    let sumPos = 0;
+    for (const d of dailyStats) {
+      const side = chartMetric === 'neg' ? Math.abs(d.negVal) : Math.abs(d.posVal);
+      if (side > maxSide) maxSide = side;
+      if (d.negVal < worst.negVal) worst = d;
+      sumNeg += d.negVal;
+      sumPos += d.posVal;
+    }
+    const picked =
+      (selectedDayDate ? dailyStats.find((d) => d.date === selectedDayDate) : null) ??
+      worst ??
+      dailyStats[dailyStats.length - 1];
+    return {
+      maxDailySide: maxSide,
+      activeDayStat: picked,
+      worstDayStat: worst,
+      avgDailyNeg: sumNeg / dailyStats.length,
+      avgDailyPos: sumPos / dailyStats.length,
+    };
+  }, [dailyStats, selectedDayDate, chartMetric]);
 
   const activeKeperluanSegments = sortedKeperluanBuckets
     .map((b, idx) => {
       const val = Math.abs(isPurposeNeg ? b.negVal : b.posVal);
-      const rawPct =
-        totalKeperluanModeAbs > 0 ? (val / totalKeperluanModeAbs) * 100 : 0;
+      const rawPct = totalKeperluanModeAbs > 0 ? (val / totalKeperluanModeAbs) * 100 : 0;
       return {
         id: b.id,
         label: KEPERLUAN_SHORT_LABELS[b.id] || b.title,
@@ -208,475 +198,405 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
     })
     .filter((s) => s.val > 0.5);
 
-  const totalBagianPctSum =
-    categorySlices.reduce((acc, s) => acc + Math.max(0, s.pct), 0) || 1;
-
   const pnlPct = (value: number) =>
-    pnlReport && pnlReport.netSales > 0
-      ? (value / pnlReport.netSales) * 100
-      : 0;
+    pnlReport && pnlReport.netSales > 0 ? (value / pnlReport.netSales) * 100 : 0;
 
-  const topNegBucket = sortedKeperluanBuckets.find(
-    (b) => b.negItemsCount > 0 && Math.abs(b.negVal) > 0.5
-  );
-  const topUrgentItem = rankedItems[0] ?? null;
-  const visibleRankedItems = showAllTopItems
-    ? rankedItems
-    : rankedItems.slice(0, 5);
-
-  const accuracyStatus =
-    accPctNum >= 80
-      ? { label: 'Sangat Akurat', toneClass: 'acct-pos' }
-      : accPctNum >= 50
-      ? { label: 'Cukup Baik', toneClass: 'acct-warn' }
-      : { label: 'Perlu Audit', toneClass: 'acct-neg' };
-
+  const visibleRankedItems = showAllTopItems ? rankedItems : rankedItems.slice(0, 8);
   const totalKeperluanDisplayVal = isPurposeNeg ? totalNeg : totalPos;
   const totalKeperluanDisplayCount = sortedKeperluanBuckets.reduce(
     (acc, b) => acc + (isPurposeNeg ? b.negItemsCount : b.posItemsCount),
     0
   );
 
+  // Ring metrics (MindFlow signature 3-ring progress overview)
+  const itemNegPct =
+    totalUniqueProducts > 0 ? (negProductsCount / totalUniqueProducts) * 100 : 0;
+  const grossMarginPct = pnlReport ? pnlPct(pnlReport.grossProfit) : 0;
+  const netMarginPct = pnlReport ? pnlPct(pnlReport.netProfit) : 0;
+  const pasRowPct =
+    typeof totalPasRowsCount === 'number' &&
+    typeof totalRowsCount === 'number' &&
+    totalRowsCount > 0
+      ? (totalPasRowsCount / totalRowsCount) * 100
+      : accPctNum;
+
   const pnlStatementRows = pnlReport
     ? ([
         {
           key: 'netSales' as BerandaPnlMetricKey,
-          code: '4000',
           label: 'Penjualan Bersih (Net Sales)',
-          note: 'Basis 100% pendapatan bersih setelah diskon',
+          note: 'Pendapatan bersih setelah diskon & promo',
           value: pnlReport.netSales,
           pct: 100,
-          isSubtotal: false,
-          isGrandTotal: false,
+          highlight: false,
+          isTotal: false,
         },
         {
           key: 'totalCogs' as BerandaPnlMetricKey,
-          code: '5000',
-          label: 'Harga Pokok Penjualan (COGS)',
-          note: 'Total beban bahan makanan, minuman & kemasan',
+          label: 'Modal Bahan (HPP / COGS)',
+          note: 'Total biaya bahan makanan, minuman & kemasan terpakai',
           value: pnlReport.totalCogs,
           pct: pnlPct(pnlReport.totalCogs),
-          isSubtotal: false,
-          isGrandTotal: false,
+          highlight: false,
+          isTotal: false,
         },
         {
           key: 'grossProfit' as BerandaPnlMetricKey,
-          code: 'SUB',
           label: 'Laba Kotor (Gross Profit)',
-          note: 'Net Sales dikurangi COGS',
+          note: 'Penjualan Bersih dikurangi Modal Bahan',
           value: pnlReport.grossProfit,
           pct: pnlPct(pnlReport.grossProfit),
-          isSubtotal: true,
-          isGrandTotal: false,
+          highlight: true,
+          isTotal: false,
         },
         {
           key: 'totalOpex' as BerandaPnlMetricKey,
-          code: '6000',
-          label: 'Beban Operasional (OPEX)',
-          note: 'Gaji, utilitas, sewa & biaya operasional outlet',
+          label: 'Biaya Operasional (OPEX)',
+          note: 'Gaji, listrik, sewa, perlengkapan & biaya harian outlet',
           value: pnlReport.totalOpex,
           pct: pnlPct(pnlReport.totalOpex),
-          isSubtotal: false,
-          isGrandTotal: false,
+          highlight: false,
+          isTotal: false,
         },
         {
           key: 'netProfit' as BerandaPnlMetricKey,
-          code: 'NET',
           label:
             pnlReport.netProfit < 0
               ? 'Rugi Bersih (Net Loss)'
               : 'Laba Bersih (Net Profit)',
-          note: 'Hasil akhir periode setelah seluruh beban & pendapatan lain',
+          note: 'Hasil akhir bersih setelah seluruh biaya dan pendapatan lain',
           value: pnlReport.netProfit,
           pct: pnlPct(pnlReport.netProfit),
-          isSubtotal: false,
-          isGrandTotal: true,
+          highlight: true,
+          isTotal: true,
         },
       ] as const)
     : [];
 
   return (
     <div className="acct-root space-y-5 pb-4">
-      {/* ================= 1. LEDGER MASTHEAD / STATEMENT HEADER ================= */}
-      <header className="acct-sheet px-4 sm:px-6 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs acct-muted font-medium">
-            <span>Ikhtisar Audit Persediaan</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-semibold acct-ink">{periodLabel}</span>
-            {branchName && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="truncate">{branchName}</span>
-              </>
-            )}
+      {/* ================= 1. MINDFLOW HERO DASHBOARD + 3 CIRCULAR PROGRESS RINGS ================= */}
+      <section className="mf-hero-card space-y-5">
+        <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <div className="text-[12px] font-semibold acct-lime">
+              {branchName?.trim() || 'Ringkasan Outlet'} · {periodLabel}
+            </div>
+            <h1 className="acct-h1 text-[21px] sm:text-[26px] acct-ink leading-tight">
+              Ringkasan Stock Opname &amp; Keuangan
+            </h1>
+            <p className="text-[12.5px] acct-sec leading-relaxed">
+              {daysCount > 0 ? `${daysCount} hari pemeriksaan opname` : 'Periode aktif'} ·{' '}
+              <span className="acct-num font-semibold acct-ink">{totalUniqueProducts}</span> barang tercatat
+              {typeof totalRowsCount === 'number' && totalRowsCount > 0 && (
+                <>
+                  {' '}· <span className="acct-num font-semibold acct-ink">{totalRowsCount.toLocaleString('id-ID')}</span> total baris audit
+                </>
+              )}
+            </p>
           </div>
-          <h1 className="font-display font-bold text-lg sm:text-xl tracking-tight acct-ink leading-snug">
-            Ringkasan Selisih Stock Opname &amp; Posisi Keuangan
-          </h1>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs acct-muted">
-            <span className="acct-num">
-              {daysCount > 0 ? `${daysCount} hari opname` : 'Periode aktif'}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="acct-num">{totalUniqueProducts} item tercatat</span>
-            {typeof totalRowsCount === 'number' && totalRowsCount > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="acct-num">
-                  {totalRowsCount.toLocaleString('id-ID')} baris pemeriksaan
-                </span>
-              </>
-            )}
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenDatePicker}
+              className="acct-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[12.5px] cursor-pointer whitespace-nowrap"
+            >
+              <CalendarRange className="w-4 h-4 acct-lime" />
+              <span>Ubah Periode</span>
+            </button>
+            <button
+              type="button"
+              onClick={onUploadClick}
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] cursor-pointer whitespace-nowrap"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Unggah Excel</span>
+            </button>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenDatePicker}
-            className="acct-btn-outline inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap"
-          >
-            <CalendarRange className="w-3.5 h-3.5 acct-muted" />
-            <span>Ubah Periode</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenInfo('overview')}
-            className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-2 text-xs cursor-pointer whitespace-nowrap"
-          >
-            <HelpCircle className="w-3.5 h-3.5 acct-muted" />
-            <span>Panduan</span>
-          </button>
-          <button
-            type="button"
-            onClick={onUploadClick}
-            className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            <span>Unggah Excel</span>
-          </button>
-        </div>
-      </header>
-
-      {/* ================= 2. 4-COLUMN ACCOUNTING KPI STRIP (SINGLE-ELEVATION HAIRLINE GRID) ================= */}
-      <section
-        aria-label="Ringkasan Angka Utama Audit"
-        className="acct-sheet overflow-hidden"
-      >
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x acct-border">
-          {/* KPI 1: DEFISIT (DEBIT / LOSS) */}
-          <button
-            type="button"
-            onClick={() => onOpenKpiPage('neg')}
-            className="acct-row-hover text-left p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer group border-b sm:border-b xl:border-b-0 acct-border"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold acct-sec">
-                Total Defisit Stok (Minus)
-              </span>
-              <span className="text-[11px] font-medium acct-neg inline-flex items-center gap-0.5 whitespace-nowrap">
-                <span>Rincian</span>
-                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div>
-              <div className="acct-num text-xl sm:text-[22px] font-bold acct-neg leading-tight">
-                −{formatRupiah(Math.abs(totalNeg), false)}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] acct-muted">
-                <span>Fisik &lt; Sistem ESB</span>
-                <span className="acct-num font-semibold acct-sec">
-                  {negProductsCount} item
-                </span>
-              </div>
-            </div>
-          </button>
-
-          {/* KPI 2: SURPLUS (CREDIT / GAIN) */}
-          <button
-            type="button"
-            onClick={() => onOpenKpiPage('pos')}
-            className="acct-row-hover text-left p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer group border-b xl:border-b-0 acct-border"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold acct-sec">
-                Total Surplus Stok (Lebih)
-              </span>
-              <span className="text-[11px] font-medium acct-pos inline-flex items-center gap-0.5 whitespace-nowrap">
-                <span>Rincian</span>
-                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div>
-              <div className="acct-num text-xl sm:text-[22px] font-bold acct-pos leading-tight">
-                +{formatRupiah(Math.abs(totalPos), false)}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] acct-muted">
-                <span>Fisik &gt; Sistem ESB</span>
-                <span className="acct-num font-semibold acct-sec">
-                  {posProductsCount} item
-                </span>
-              </div>
-            </div>
-          </button>
-
-          {/* KPI 3: NET VARIANCE (RECONCILIATION) */}
-          <button
-            type="button"
-            onClick={() => onOpenKpiPage('net')}
-            className="acct-row-hover text-left p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer group border-b sm:border-b-0 acct-border"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold acct-sec">
-                Selisih Bersih (Net Variance)
-              </span>
-              <span className="text-[11px] font-medium acct-cobalt inline-flex items-center gap-0.5 whitespace-nowrap">
-                <span>Rekonsiliasi</span>
-                <ChevronRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div>
-              <div
-                className={`acct-num text-xl sm:text-[22px] font-bold leading-tight ${
-                  netTotal < -0.5
-                    ? 'acct-neg'
-                    : netTotal > 0.5
-                    ? 'acct-pos'
-                    : 'acct-ink'
-                }`}
-              >
-                {netTotal < -0.5 ? '−' : netTotal > 0.5 ? '+' : ''}
-                {formatRupiah(Math.abs(netTotal), false)}
-              </div>
-              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] acct-muted">
-                <span>Surplus − Defisit</span>
-                <span className="font-semibold acct-sec">
-                  {netTotal < -0.5
-                    ? 'Net Defisit'
-                    : netTotal > 0.5
-                    ? 'Net Surplus'
-                    : 'Seimbang'}
-                </span>
-              </div>
-            </div>
-          </button>
-
-          {/* KPI 4: ACCURACY / COMPLIANCE */}
-          <button
-            type="button"
+        {/* Signature 3 Circular Progress Rings (MindFlow Today's Progress style) */}
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <ProgressRingMetric
+            percent={accPctNum}
+            centerText={`${accExact}%`}
+            centerSub="Akurasi"
+            label="Item Pas"
+            detail={`${pasProductCount} dari ${totalUniqueProducts} item`}
+            tone={accPctNum >= 80 ? 'lime' : accPctNum >= 50 ? 'warn' : 'neg'}
             onClick={() => onOpenKpiPage('pas')}
-            className="acct-row-hover text-left p-4 sm:p-5 flex flex-col justify-between gap-3 cursor-pointer group"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold acct-sec">
-                Tingkat Akurasi Opname
-              </span>
-              <span
-                className={`text-[11px] font-semibold ${accuracyStatus.toneClass} whitespace-nowrap`}
-              >
-                {accuracyStatus.label}
-              </span>
-            </div>
-            <div>
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="acct-num text-xl sm:text-[22px] font-bold acct-ink leading-tight">
-                  {accExact}%
-                </span>
-                <span className="acct-num text-[11.5px] acct-muted">
-                  {pasProductCount}/{totalUniqueProducts} item pas
-                </span>
-              </div>
-              <div
-                className="mt-2 h-1.5 w-full rounded-sm overflow-hidden"
-                style={{ backgroundColor: 'var(--acct-surface-alt)' }}
-              >
-                <div
-                  className="h-full transition-all duration-300"
-                  style={{
-                    width: `${Math.min(100, Math.max(3, accPctNum))}%`,
-                    backgroundColor:
-                      accPctNum >= 80
-                        ? 'var(--acct-pos)'
-                        : accPctNum >= 50
-                        ? 'var(--acct-warn)'
-                        : 'var(--acct-neg)',
-                  }}
-                />
-              </div>
-              {typeof totalPasRowsCount === 'number' &&
-                typeof totalRowsCount === 'number' &&
-                totalRowsCount > 0 && (
-                  <div className="mt-1.5 text-[11px] acct-muted acct-num">
-                    {totalPasRowsCount.toLocaleString('id-ID')} dari{' '}
-                    {totalRowsCount.toLocaleString('id-ID')} baris sesuai
-                  </div>
-                )}
-            </div>
-          </button>
+          />
+
+          <ProgressRingMetric
+            percent={pnlReport ? Math.max(0, grossMarginPct) : Math.max(0, 100 - itemNegPct)}
+            centerText={
+              pnlReport
+                ? `${grossMarginPct.toFixed(1).replace('.', ',')}%`
+                : `${negProductsCount}`
+            }
+            centerSub={pnlReport ? 'Laba Kotor' : 'Item Minus'}
+            label={pnlReport ? 'Margin Kotor' : 'Barang Minus'}
+            detail={
+              pnlReport
+                ? `HPP ${pnlPct(pnlReport.totalCogs).toFixed(1).replace('.', ',')}%`
+                : `${itemNegPct.toFixed(1).replace('.', ',')}% dari total`
+            }
+            tone={pnlReport ? 'lime' : 'neg'}
+            onClick={() =>
+              pnlReport ? onOpenPnlMetricDetail('grossProfit') : onOpenKpiPage('neg')
+            }
+          />
+
+          <ProgressRingMetric
+            percent={pnlReport ? Math.max(0, Math.abs(netMarginPct)) : pasRowPct}
+            centerText={
+              pnlReport
+                ? `${netMarginPct.toFixed(1).replace('.', ',')}%`
+                : `${pasRowPct.toFixed(0)}%`
+            }
+            centerSub={pnlReport ? 'Laba Bersih' : 'Baris Pas'}
+            label={pnlReport ? 'Margin Bersih' : 'Kesesuaian Baris'}
+            detail={
+              pnlReport
+                ? formatCompactRupiah(pnlReport.netProfit)
+                : typeof totalPasRowsCount === 'number' && typeof totalRowsCount === 'number'
+                ? `${totalPasRowsCount.toLocaleString('id-ID')}/${totalRowsCount.toLocaleString('id-ID')}`
+                : `${daysCount} hari`
+            }
+            tone={
+              pnlReport
+                ? pnlReport.netProfit >= 0
+                  ? 'lime'
+                  : 'neg'
+                : pasRowPct >= 80
+                ? 'lime'
+                : 'warn'
+            }
+            onClick={() =>
+              pnlReport ? onOpenPnlMetricDetail('netProfit') : onOpenKpiPage('net')
+            }
+          />
         </div>
       </section>
 
-      {/* ================= 3. DAILY VARIANCE LEDGER CHART (INTERACTIVE) ================= */}
+      {/* ================= 2. 4 COMPLETE KPI CARDS (FULL FIGURES, ZERO TRUNCATION) ================= */}
+      <section aria-label="Ringkasan Angka Utama" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onOpenKpiPage('neg')}
+          className="mf-card text-left flex flex-col justify-between gap-2.5 hover:border-[var(--acct-neg-border)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold acct-sec">Total Selisih Minus</span>
+            <ChevronRight className="w-4 h-4 acct-neg shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-neg leading-tight break-words">
+            −{formatRupiah(Math.abs(totalNeg), false)}
+          </div>
+          <div className="text-[12px] acct-muted leading-snug">
+            <strong className="acct-ink acct-num">{negProductsCount}</strong> item stok fisik lebih sedikit dari sistem · Rata-rata{' '}
+            <span className="acct-num acct-neg font-semibold">
+              −{formatCompactRupiah(Math.abs(avgDailyNeg))}/hari
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenKpiPage('pos')}
+          className="mf-card text-left flex flex-col justify-between gap-2.5 hover:border-[var(--acct-lime-border)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold acct-sec">Total Selisih Plus</span>
+            <ChevronRight className="w-4 h-4 acct-pos shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-pos leading-tight break-words">
+            +{formatRupiah(Math.abs(totalPos), false)}
+          </div>
+          <div className="text-[12px] acct-muted leading-snug">
+            <strong className="acct-ink acct-num">{posProductsCount}</strong> item stok fisik lebih banyak dari sistem · Rata-rata{' '}
+            <span className="acct-num acct-pos font-semibold">
+              +{formatCompactRupiah(Math.abs(avgDailyPos))}/hari
+            </span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenKpiPage('net')}
+          className="mf-card text-left flex flex-col justify-between gap-2.5 hover:border-[var(--acct-lime-border)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold acct-sec">Selisih Bersih (Net)</span>
+            <ChevronRight className="w-4 h-4 acct-lime shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <div
+            className={`acct-num text-[20px] sm:text-[22px] font-extrabold leading-tight break-words ${
+              netTotal < -0.5 ? 'acct-neg' : netTotal > 0.5 ? 'acct-pos' : 'acct-ink'
+            }`}
+          >
+            {netTotal < -0.5 ? '−' : netTotal > 0.5 ? '+' : ''}
+            {formatRupiah(Math.abs(netTotal), false)}
+          </div>
+          <div className="text-[12px] acct-muted leading-snug">
+            Gabungan Plus dikurangi Minus · Status:{' '}
+            <strong className="acct-ink">
+              {netTotal < -0.5 ? 'Net Kurang (Defisit)' : netTotal > 0.5 ? 'Net Lebih (Surplus)' : 'Seimbang'}
+            </strong>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onOpenKpiPage('pas')}
+          className="mf-card text-left flex flex-col justify-between gap-2.5 hover:border-[var(--acct-lime-border)] transition-colors cursor-pointer group"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold acct-sec">Barang Pas (Sesuai)</span>
+            <ChevronRight className="w-4 h-4 acct-lime shrink-0 group-hover:translate-x-0.5 transition-transform" />
+          </div>
+          <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-lime leading-tight">
+            {accExact}%
+          </div>
+          <div className="text-[12px] acct-muted leading-snug">
+            <strong className="acct-ink acct-num">{pasProductCount}</strong> dari{' '}
+            <strong className="acct-ink acct-num">{totalUniqueProducts}</strong> item tidak ada selisih pada periode ini
+          </div>
+        </button>
+      </section>
+
+      {/* ================= 3. MINDFLOW ROUNDED VERTICAL BAR ANALYTICS (PERGERAKAN HARIAN) ================= */}
       {dailyStats.length > 0 && (
-        <section className="acct-sheet overflow-hidden">
-          <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
-                Pergerakan Selisih Harian (Surplus vs Defisit)
+        <section className="mf-card space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="acct-h2 text-[15.5px] acct-ink">
+                Grafik Pergerakan Harian ({dailyStats.length} Hari)
               </h2>
-              <p className="text-xs acct-muted mt-0.5">
-                Pilih batang tanggal untuk memeriksa rincian harian atau buka
-                langsung di buku harian
+              <p className="text-[12px] acct-muted mt-0.5">
+                Ketuk batang tanggal untuk melihat rincian lengkap hari tersebut langsung di bawah grafik.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs shrink-0">
-              <span className="acct-muted">
-                Rata-rata defisit/hari:{' '}
-                <strong className="acct-num acct-neg">
-                  −{formatCompactRupiah(Math.abs(avgDailyNeg))}
-                </strong>
-              </span>
-              {worstDayStat && worstDayStat.negVal < -0.5 && (
-                <span className="acct-muted">
-                  Puncak defisit:{' '}
-                  <strong className="acct-num acct-ink">
-                    {formatDateId(worstDayStat.date)}
-                  </strong>
-                </span>
-              )}
+            <div className="acct-seg self-start sm:self-auto">
+              <button
+                type="button"
+                data-active={chartMetric === 'neg'}
+                onClick={() => setChartMetric('neg')}
+                className="acct-seg-btn"
+              >
+                Defisit (−)
+              </button>
+              <button
+                type="button"
+                data-active={chartMetric === 'pos'}
+                onClick={() => setChartMetric('pos')}
+                className="acct-seg-btn"
+              >
+                Surplus (+)
+              </button>
             </div>
           </div>
 
-          <div className="px-4 sm:px-6 pt-4 pb-3">
-            {/* Legend */}
-            <div className="flex items-center justify-between gap-3 mb-3 text-[11px] acct-muted">
-              <div className="flex items-center gap-4">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="w-2.5 h-2.5 rounded-[2px]"
-                    style={{ backgroundColor: 'var(--acct-pos)' }}
-                  />
-                  <span>Surplus (+)</span>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className="w-2.5 h-2.5 rounded-[2px]"
-                    style={{ backgroundColor: 'var(--acct-neg)' }}
-                  />
-                  <span>Defisit (−)</span>
-                </span>
-              </div>
-              <span className="acct-num">
-                Skala puncak: ±{formatCompactRupiah(maxDailySide)}
-              </span>
-            </div>
+          {/* Rounded Vertical Bar Chart (MindFlow Screen 06 style) */}
+          <div className="pt-2">
+            <div className="flex items-end gap-1 sm:gap-1.5 h-36 sm:h-44 w-full">
+              {dailyStats.map((d, idx) => {
+                const raw = chartMetric === 'neg' ? Math.abs(d.negVal) : Math.abs(d.posVal);
+                const pct = raw > 0.5 ? Math.max(10, Math.round((raw / maxDailySide) * 100)) : 5;
+                const isSelected = activeDayStat?.date === d.date;
+                const dayNum = d.date.slice(8, 10);
+                const showLabel =
+                  dailyStats.length <= 14 ||
+                  idx === 0 ||
+                  idx === dailyStats.length - 1 ||
+                  idx % Math.ceil(dailyStats.length / 8) === 0 ||
+                  isSelected;
 
-            {/* Diverging Bars — fits cleanly inside 100% width with zero horizontal scroll */}
-            <div className="pb-1">
-              <div className="flex items-stretch gap-0.5 sm:gap-1.5 h-36 sm:h-40 w-full">
-                {dailyStats.map((d, idx) => {
-                  const posPct = Math.min(
-                    100,
-                    Math.round((Math.abs(d.posVal) / maxDailySide) * 100)
-                  );
-                  const negPct = Math.min(
-                    100,
-                    Math.round((Math.abs(d.negVal) / maxDailySide) * 100)
-                  );
-                  const isSelected = activeDayStat?.date === d.date;
-                  const dayNum = d.date.slice(8, 10);
-                  const showMobileLabel =
-                    dailyStats.length <= 12 ||
-                    idx === 0 ||
-                    idx === dailyStats.length - 1 ||
-                    idx % Math.ceil(dailyStats.length / 7) === 0 ||
-                    isSelected;
+                const barFill =
+                  chartMetric === 'neg'
+                    ? isSelected
+                      ? 'var(--acct-neg)'
+                      : 'linear-gradient(180deg, #FF6B6B 0%, rgba(255, 107, 107, 0.35) 100%)'
+                    : isSelected
+                    ? 'var(--acct-lime-bright)'
+                    : 'linear-gradient(180deg, #7EE844 0%, rgba(126, 232, 68, 0.32) 100%)';
 
-                  return (
-                    <button
-                      key={d.date}
-                      type="button"
-                      onClick={() => setSelectedDayDate(d.date)}
-                      title={`${formatDateId(d.date)} · Surplus +${formatRupiah(
-                        d.posVal,
-                        false
-                      )} · Defisit −${formatRupiah(Math.abs(d.negVal), false)}`}
-                      className="flex-1 min-w-0 flex flex-col items-center cursor-pointer group focus:outline-none rounded-sm px-[1px] sm:px-0.5 py-1 transition-colors"
-                      style={{
-                        backgroundColor: isSelected
-                          ? 'var(--acct-surface-active)'
-                          : 'transparent',
-                      }}
-                    >
-                      {/* Upper half: Surplus */}
-                      <div
-                        className="flex-1 w-full flex items-end justify-center pb-0.5 border-b"
-                        style={{ borderColor: 'var(--acct-border-strong)' }}
-                      >
-                        <span
-                          className="w-full max-w-[14px] rounded-t-[2px] transition-opacity"
-                          style={{
-                            height: `${d.posVal > 0.5 ? Math.max(4, posPct) : 0}%`,
-                            backgroundColor: 'var(--acct-pos)',
-                            opacity: isSelected ? 1 : 0.72,
-                          }}
-                        />
-                      </div>
-                      {/* Lower half: Deficit */}
-                      <div className="flex-1 w-full flex items-start justify-center pt-0.5">
-                        <span
-                          className="w-full max-w-[14px] rounded-b-[2px] transition-opacity"
-                          style={{
-                            height: `${
-                              Math.abs(d.negVal) > 0.5 ? Math.max(4, negPct) : 0
-                            }%`,
-                            backgroundColor: 'var(--acct-neg)',
-                            opacity: isSelected ? 1 : 0.78,
-                          }}
-                        />
-                      </div>
-                      {/* Day Number */}
+                return (
+                  <button
+                    key={d.date}
+                    type="button"
+                    onClick={() => setSelectedDayDate(d.date)}
+                    title={`${formatDateId(d.date)}: Defisit −${formatRupiah(Math.abs(d.negVal), false)} | Surplus +${formatRupiah(Math.abs(d.posVal), false)}`}
+                    className="flex-1 min-w-0 h-full flex flex-col items-center justify-end gap-1.5 cursor-pointer group focus:outline-none"
+                  >
+                    <div className="w-full flex-1 flex items-end justify-center">
                       <span
-                        className={`mt-1.5 acct-num text-[9px] sm:text-[10px] leading-none ${
-                          isSelected ? 'font-bold acct-cobalt' : 'acct-muted'
-                        } ${showMobileLabel ? 'opacity-100' : 'opacity-0 sm:opacity-100'}`}
-                      >
-                        {dayNum}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                        className={`w-full max-w-[20px] rounded-full transition-all duration-200 ${
+                          isSelected
+                            ? 'ring-2 ring-[var(--acct-ink)] ring-offset-1 ring-offset-[var(--acct-surface)]'
+                            : 'opacity-85 group-hover:opacity-100'
+                        }`}
+                        style={{
+                          height: `${pct}%`,
+                          background: barFill,
+                        }}
+                      />
+                    </div>
+                    <span
+                      className={`acct-num text-[10px] leading-none ${
+                        isSelected ? 'font-bold acct-lime' : 'acct-muted'
+                      } ${showLabel ? 'opacity-100' : 'opacity-0 sm:opacity-100'}`}
+                    >
+                      {dayNum}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Selected Day Readout Strip */}
+          {/* Complete Inline Day Readout Box (no popup!) */}
           {activeDayStat && (
-            <div
-              className="px-4 sm:px-6 py-3 border-t acct-border flex flex-wrap items-center justify-between gap-3 text-xs"
-              style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
-            >
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="font-bold acct-ink">
-                  {formatDateId(activeDayStat.date)}
-                </span>
-                <span className="acct-muted">
-                  Defisit:{' '}
-                  <strong className="acct-num acct-neg">
+            <div className="mf-metric-cell space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-[13.5px] font-bold acct-ink">
+                    Detail Tanggal: {formatDateId(activeDayStat.date)}
+                  </div>
+                  <div className="text-[11.5px] acct-muted">
+                    {activeDayStat.diffCount} item selisih · {activeDayStat.pasCount} item pas · Total {activeDayStat.totalCount} baris diperiksa
+                  </div>
+                </div>
+                {onOpenDayInHarian && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenDayInHarian(activeDayStat.date)}
+                    className="acct-btn-primary inline-flex items-center gap-1.5 px-3 py-2 text-[12px] cursor-pointer"
+                  >
+                    <span>Buka Detail Harian</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-[var(--acct-border-subtle)]">
+                <div>
+                  <div className="text-[11px] acct-muted">Total Defisit (Minus)</div>
+                  <div className="acct-num text-[14.5px] font-bold acct-neg">
                     −{formatRupiah(Math.abs(activeDayStat.negVal), false)}
-                  </strong>
-                </span>
-                <span className="acct-muted">
-                  Surplus:{' '}
-                  <strong className="acct-num acct-pos">
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] acct-muted">Total Surplus (Plus)</div>
+                  <div className="acct-num text-[14.5px] font-bold acct-pos">
                     +{formatRupiah(Math.abs(activeDayStat.posVal), false)}
-                  </strong>
-                </span>
-                <span className="acct-muted">
-                  Net:{' '}
-                  <strong
-                    className={`acct-num ${
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] acct-muted">Selisih Bersih (Net)</div>
+                  <div
+                    className={`acct-num text-[14.5px] font-bold ${
                       activeDayStat.posVal + activeDayStat.negVal < -0.5
                         ? 'acct-neg'
                         : activeDayStat.posVal + activeDayStat.negVal > 0.5
@@ -689,47 +609,40 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                       : activeDayStat.posVal + activeDayStat.negVal > 0.5
                       ? '+'
                       : ''}
-                    {formatRupiah(
-                      Math.abs(activeDayStat.posVal + activeDayStat.negVal),
-                      false
-                    )}
-                  </strong>
-                </span>
-                <span className="acct-muted acct-num">
-                  {activeDayStat.diffCount} selisih · {activeDayStat.pasCount} pas
-                </span>
+                    {formatRupiah(Math.abs(activeDayStat.posVal + activeDayStat.negVal), false)}
+                  </div>
+                </div>
               </div>
-
-              {onOpenDayInHarian && (
-                <button
-                  type="button"
-                  onClick={() => onOpenDayInHarian(activeDayStat.date)}
-                  className="inline-flex items-center gap-1 font-semibold acct-cobalt hover:underline cursor-pointer whitespace-nowrap"
-                >
-                  <span>Buka Laporan Harian</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
+              {worstDayStat && worstDayStat.negVal < -0.5 && (
+                <div className="text-[11.5px] acct-muted">
+                  Hari defisit terbesar bulan ini:{' '}
+                  <strong className="acct-ink">{formatDateId(worstDayStat.date)}</strong> (
+                  <span className="acct-num acct-neg font-semibold">
+                    −{formatRupiah(Math.abs(worstDayStat.negVal), false)}
+                  </span>
+                  )
+                </div>
               )}
             </div>
           )}
         </section>
       )}
 
-      {/* ================= 4. MAIN 2-COLUMN ACCOUNTING LEDGER WORKSPACE ================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_352px] gap-5 items-start">
-        {/* LEFT COLUMN: MATERIAL VARIANCE SCHEDULE + COST GROUP ALLOCATION */}
+      {/* ================= 4. MAIN 2-COLUMN DETAILED WORKSPACE ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_390px] gap-5 items-start">
+        {/* LEFT COLUMN: TOP PRIORITY ITEMS + KEPERLUAN BREAKDOWN */}
         <div className="space-y-5 min-w-0">
-          {/* TABLE 1: TOP PRIORITY ITEMS (MATERIAL VARIANCES) */}
-          <section className="acct-sheet overflow-hidden">
-            <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
-                  Daftar Item Prioritas Audit
+          {/* TOP PRIORITY ITEMS — FULL UN-TRUNCATED INLINE LIST */}
+          <section className="mf-card space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="acct-h2 text-[15.5px] acct-ink">
+                  Daftar Barang Prioritas Audit
                 </h2>
-                <p className="text-xs acct-muted mt-0.5">
+                <p className="text-[12px] acct-muted mt-0.5">
                   {isRankNeg
-                    ? 'Peringkat item dengan nilai defisit terbesar — klik baris untuk audit per tanggal'
-                    : 'Peringkat item dengan nilai surplus terbesar — klik baris untuk audit per tanggal'}
+                    ? 'Urutan barang dengan nilai minus terbesar — ketuk untuk melihat rincian lengkap per tanggal'
+                    : 'Urutan barang dengan nilai plus terbesar — ketuk untuk melihat rincian lengkap per tanggal'}
                 </p>
               </div>
 
@@ -740,7 +653,7 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                   onClick={() => onChangeRankMode('neg')}
                   className="acct-seg-btn"
                 >
-                  Defisit (Kurang)
+                  Minus (Kurang)
                 </button>
                 <button
                   type="button"
@@ -748,222 +661,125 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                   onClick={() => onChangeRankMode('pos')}
                   className="acct-seg-btn"
                 >
-                  Surplus (Lebih)
+                  Plus (Lebih)
                 </button>
               </div>
             </div>
 
             {visibleRankedItems.length === 0 ? (
-              <div className="px-6 py-10 text-center text-xs acct-muted">
-                Tidak ada item {isRankNeg ? 'defisit' : 'surplus'} pada periode
-                ini.
+              <div className="py-8 text-center text-[12.5px] acct-muted">
+                Tidak ada barang {isRankNeg ? 'minus' : 'plus'} pada periode ini.
               </div>
             ) : (
-              <>
-                {/* Mobile Compact Tap List (Zero Horizontal Scroll) */}
-                <div className="md:hidden acct-divide">
-                  {visibleRankedItems.map((item, idx) => {
-                    const val = isRankNeg ? item.negVal : item.posVal;
-                    const exactPct =
-                      (Math.abs(val) / (totalRankedAbs || 1)) * 100;
-                    const daysHit = isRankNeg ? item.negDays : item.posDays;
-                    return (
-                      <button
-                        key={item.name}
-                        type="button"
-                        onClick={() => onOpenPrioritas(item.name)}
-                        className="acct-tap-row"
-                      >
+              <div className="space-y-2.5">
+                {visibleRankedItems.map((item, idx) => {
+                  const val = isRankNeg ? item.negVal : item.posVal;
+                  const exactPct = (Math.abs(val) / (totalRankedAbs || 1)) * 100;
+                  const daysHit = isRankNeg ? item.negDays : item.posDays;
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => onOpenPrioritas(item.name)}
+                      className="mf-metric-cell w-full text-left hover:border-[var(--acct-lime-border)] transition-colors cursor-pointer space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
-                          <div className="text-[13.5px] font-semibold acct-ink truncate">
-                            <span className="acct-num text-[11px] acct-muted mr-1.5">
+                          <div className="text-[14px] font-bold acct-ink leading-snug break-words">
+                            <span className="acct-num text-[12px] acct-lime mr-2">
                               {String(idx + 1).padStart(2, '0')}
                             </span>
                             {item.name}
                           </div>
-                          <div className="text-[11px] acct-muted mt-0.5 truncate">
-                            {item.category}
+                          <div className="text-[12px] acct-muted mt-1 leading-snug">
+                            {item.code ? `Kode ${item.code} · ` : ''}
+                            Kategori: <span className="acct-sec font-medium">{item.category}</span>
                             {typeof daysHit === 'number' && daysHit > 0
-                              ? ` · ${daysHit} hari`
+                              ? ` · Terjadi pada ${daysHit} hari`
                               : ''}
-                            {` · ${exactPct.toFixed(1).replace('.', ',')}%`}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span
-                            className={`acct-num text-[13px] font-semibold ${
+
+                        <div className="text-right shrink-0">
+                          <div
+                            className={`acct-num text-[14.5px] font-extrabold ${
                               isRankNeg ? 'acct-neg' : 'acct-pos'
                             }`}
                           >
                             {isRankNeg ? '−' : '+'}
                             {formatRupiah(Math.abs(val), false)}
-                          </span>
-                          <ChevronRight className="w-4 h-4 acct-muted" />
+                          </div>
+                          <div className="acct-num text-[11.5px] acct-muted mt-0.5">
+                            {exactPct.toFixed(1).replace('.', ',')}% bobot
+                          </div>
                         </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                      </div>
 
-                {/* Desktop Executive Table */}
-                <div className="hidden md:block">
-                  <table className="w-full border-collapse text-left">
-                    <thead>
-                      <tr>
-                        <th className="acct-th py-2.5 pl-6 pr-2 w-10">No</th>
-                        <th className="acct-th py-2.5 px-2">
-                          Nama Barang &amp; Area
-                        </th>
-                        <th className="acct-th py-2.5 px-2 text-right">Bobot</th>
-                        <th className="acct-th py-2.5 pl-2 pr-6 text-right">
-                          {isRankNeg ? 'Nilai Defisit (Rp)' : 'Nilai Surplus (Rp)'}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y acct-border-subtle">
-                      {visibleRankedItems.map((item, idx) => {
-                        const val = isRankNeg ? item.negVal : item.posVal;
-                        const exactPct =
-                          (Math.abs(val) / (totalRankedAbs || 1)) * 100;
-                        const sharePct = Math.min(
-                          100,
-                          Math.max(0.1, exactPct)
-                        );
-                        const daysHit = isRankNeg ? item.negDays : item.posDays;
-
-                        return (
-                          <tr
-                            key={item.name}
-                            onClick={() => onOpenPrioritas(item.name)}
-                            className="acct-row-hover cursor-pointer group"
-                          >
-                            <td className="py-3 pl-6 pr-2 align-middle acct-num text-xs acct-muted font-medium">
-                              {String(idx + 1).padStart(2, '0')}
-                            </td>
-                            <td className="py-3 px-2 align-middle">
-                              <div className="text-[13px] font-semibold acct-ink group-hover:underline truncate max-w-[340px]">
-                                {item.name}
-                              </div>
-                              <div className="text-[11px] acct-muted mt-0.5 flex items-center gap-1.5 truncate">
-                                {item.code && (
-                                  <>
-                                    <span className="acct-num">{item.code}</span>
-                                    <span aria-hidden="true">·</span>
-                                  </>
-                                )}
-                                <span>{item.category}</span>
-                                {typeof daysHit === 'number' && daysHit > 0 && (
-                                  <>
-                                    <span aria-hidden="true">·</span>
-                                    <span className="acct-num">
-                                      {daysHit} hari
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-                            </td>
-                            <td className="py-3 px-2 align-middle w-36">
-                              <div className="flex items-center justify-end gap-2">
-                                <div
-                                  className="w-16 h-1.5 rounded-sm overflow-hidden"
-                                  style={{
-                                    backgroundColor: 'var(--acct-surface-alt)',
-                                  }}
-                                >
-                                  <div
-                                    className="h-full"
-                                    style={{
-                                      width: `${Math.min(
-                                        100,
-                                        Math.max(4, Math.round(sharePct))
-                                      )}%`,
-                                      backgroundColor: isRankNeg
-                                        ? 'var(--acct-neg)'
-                                        : 'var(--acct-pos)',
-                                    }}
-                                  />
-                                </div>
-                                <span className="acct-num text-xs acct-sec w-11 text-right">
-                                  {sharePct.toFixed(1).replace('.', ',')}%
-                                </span>
-                              </div>
-                            </td>
-                            <td className="py-3 pl-2 pr-6 align-middle text-right whitespace-nowrap">
-                              <div className="inline-flex items-center justify-end gap-2">
-                                <span
-                                  className={`acct-num text-[13px] font-semibold ${
-                                    isRankNeg ? 'acct-neg' : 'acct-pos'
-                                  }`}
-                                >
-                                  {isRankNeg ? '−' : '+'}
-                                  {formatRupiah(Math.abs(val), false)}
-                                </span>
-                                <ChevronRight className="w-3.5 h-3.5 acct-muted opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </>
+                      <div
+                        className="h-1.5 w-full rounded-full overflow-hidden"
+                        style={{ backgroundColor: 'var(--acct-track)' }}
+                      >
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${Math.min(100, Math.max(4, Math.round(exactPct)))}%`,
+                            backgroundColor: isRankNeg ? 'var(--acct-neg)' : 'var(--acct-pos)',
+                          }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
-            <div
-              className="px-4 sm:px-6 py-3 border-t acct-border flex flex-wrap items-center justify-between gap-2 text-xs"
-              style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
-            >
-              {rankedItems.length > 5 ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--acct-border-subtle)] text-[12.5px]">
+              {rankedItems.length > 8 ? (
                 <button
                   type="button"
                   onClick={() => setShowAllTopItems((prev) => !prev)}
-                  className="inline-flex items-center gap-1 font-semibold acct-sec hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1 font-bold acct-sec hover:acct-ink cursor-pointer"
                 >
                   {showAllTopItems ? (
                     <>
-                      <ChevronUp className="w-3.5 h-3.5" />
-                      <span>Tampilkan 5 teratas</span>
+                      <ChevronUp className="w-4 h-4" />
+                      <span>Tampilkan 8 teratas</span>
                     </>
                   ) : (
                     <>
-                      <ChevronDown className="w-3.5 h-3.5" />
-                      <span>Tampilkan {rankedItems.length} teratas</span>
+                      <ChevronDown className="w-4 h-4" />
+                      <span>Tampilkan semua {rankedItems.length} barang</span>
                     </>
                   )}
                 </button>
               ) : (
-                <span className="acct-muted">
-                  Klik baris untuk memeriksa rincian harian
+                <span className="text-[12px] acct-muted">
+                  Ketuk barang untuk melihat rincian per tanggal
                 </span>
               )}
 
               <button
                 type="button"
-                onClick={() =>
-                  onOpenPrioritas(rankedItems[0]?.name || '__ALL__')
-                }
-                className="inline-flex items-center gap-1 font-semibold acct-cobalt hover:underline cursor-pointer"
+                onClick={() => onOpenPrioritas(rankedItems[0]?.name || '__ALL__')}
+                className="inline-flex items-center gap-1 font-bold acct-lime hover:underline cursor-pointer"
               >
-                <span>Lihat seluruh {totalUniqueProducts} item</span>
-                <ArrowRight className="w-3.5 h-3.5" />
+                <span>Buka semua {totalUniqueProducts} barang</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </section>
 
-          {/* TABLE 2: COST GROUP ALLOCATION (KEPERLUAN) */}
-          <section className="acct-sheet overflow-hidden">
-            <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
+          {/* KEPERLUAN (COST GROUP ALLOCATION) — FULL UN-TRUNCATED */}
+          <section className="mf-card space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="acct-h2 text-[15.5px] acct-ink">
                   Rekapitulasi per Kelompok Biaya
                 </h2>
-                <p className="text-xs acct-muted mt-0.5">
-                  Klasifikasi operasional selisih stok beserta dugaan penyebab
-                  audit
+                <p className="text-[12px] acct-muted mt-0.5">
+                  Pembagian selisih stok beserta dugaan penyebab operasional secara lengkap.
                 </p>
               </div>
-
               <div className="acct-seg self-start sm:self-auto shrink-0">
                 <button
                   type="button"
@@ -971,7 +787,7 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                   onClick={() => onChangePurposeRankMode('neg')}
                   className="acct-seg-btn"
                 >
-                  Defisit (Kurang)
+                  Minus
                 </button>
                 <button
                   type="button"
@@ -979,108 +795,94 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                   onClick={() => onChangePurposeRankMode('pos')}
                   className="acct-seg-btn"
                 >
-                  Surplus (Lebih)
+                  Plus
                 </button>
               </div>
             </div>
 
-            {/* Proportion Rule */}
-            <div className="px-4 sm:px-6 py-3.5 border-b acct-border-subtle">
-              <div
-                className="h-2 w-full rounded-sm overflow-hidden flex"
-                style={{ backgroundColor: 'var(--acct-surface-alt)' }}
-              >
-                {activeKeperluanSegments.map((seg) => (
-                  <div
-                    key={seg.id}
-                    style={{
-                      width: `${Math.max(2, seg.pct)}%`,
-                      backgroundColor: seg.color,
-                    }}
-                    className="h-full transition-all duration-300"
-                  />
-                ))}
-              </div>
-              {activeKeperluanSegments.length > 0 && (
-                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] acct-muted">
+            {activeKeperluanSegments.length > 0 && (
+              <div className="space-y-2">
+                <div
+                  className="h-2.5 w-full rounded-full overflow-hidden flex"
+                  style={{ backgroundColor: 'var(--acct-track)' }}
+                >
                   {activeKeperluanSegments.map((seg) => (
-                    <span
+                    <div
                       key={seg.id}
-                      className="inline-flex items-center gap-1.5"
-                    >
+                      style={{
+                        width: `${Math.max(3, seg.pct)}%`,
+                        backgroundColor: seg.color,
+                      }}
+                      className="h-full"
+                    />
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] acct-muted">
+                  {activeKeperluanSegments.map((seg) => (
+                    <span key={seg.id} className="inline-flex items-center gap-1.5">
                       <span
-                        className="w-2 h-2 rounded-[2px] shrink-0"
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: seg.color }}
                       />
                       <span>
                         {seg.label}{' '}
-                        <strong className="acct-num acct-sec">
-                          {Math.round(seg.pct)}%
-                        </strong>
+                        <strong className="acct-num acct-ink">{Math.round(seg.pct)}%</strong>
                       </span>
                     </span>
                   ))}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
-            {/* Mobile Compact Tap List (Zero Horizontal Scroll) */}
-            <div className="md:hidden acct-divide">
+            <div className="space-y-2.5">
               {sortedKeperluanBuckets.map((bucket) => {
                 const rawVal = isPurposeNeg ? bucket.negVal : bucket.posVal;
-                const count = isPurposeNeg
-                  ? bucket.negItemsCount
-                  : bucket.posItemsCount;
+                const count = isPurposeNeg ? bucket.negItemsCount : bucket.posItemsCount;
                 const hasDiff = count > 0 && Math.abs(rawVal) > 0.5;
-                const pct = hasDiff
-                  ? (Math.abs(rawVal) / (totalKeperluanModeAbs || 1)) * 100
-                  : 0;
+                const pct = hasDiff ? (Math.abs(rawVal) / (totalKeperluanModeAbs || 1)) * 100 : 0;
                 return (
                   <button
                     key={bucket.id}
                     type="button"
                     onClick={() => onOpenKeperluan(bucket.id)}
-                    className="acct-tap-row"
+                    className="mf-metric-cell w-full text-left hover:border-[var(--acct-lime-border)] transition-colors cursor-pointer space-y-1.5"
                   >
-                    <div className="min-w-0 flex-1">
-                      <div className="text-[13.5px] font-semibold acct-ink truncate">
-                        {bucket.title}
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[14px] font-bold acct-ink leading-snug">
+                          {bucket.title}
+                        </div>
+                        <div className="text-[12px] acct-sec mt-0.5 leading-relaxed">
+                          {isPurposeNeg ? bucket.indicationNeg : bucket.indicationPos}
+                        </div>
                       </div>
-                      <div className="text-[11px] acct-muted mt-0.5 truncate">
-                        {count} item · {pct.toFixed(1).replace('.', ',')}% ·{' '}
-                        {isPurposeNeg ? bucket.indicationNeg : bucket.indicationPos}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span
-                        className={`acct-num text-[13px] font-semibold ${
-                          !hasDiff
-                            ? 'acct-muted'
+                      <div className="text-right shrink-0">
+                        <div
+                          className={`acct-num text-[14.5px] font-extrabold ${
+                            !hasDiff ? 'acct-muted' : isPurposeNeg ? 'acct-neg' : 'acct-pos'
+                          }`}
+                        >
+                          {!hasDiff
+                            ? 'Rp 0'
                             : isPurposeNeg
-                            ? 'acct-neg'
-                            : 'acct-pos'
-                        }`}
-                      >
-                        {!hasDiff
-                          ? 'Rp 0'
-                          : isPurposeNeg
-                          ? `−${formatRupiah(Math.abs(rawVal), false)}`
-                          : `+${formatRupiah(Math.abs(rawVal), false)}`}
-                      </span>
-                      <ChevronRight className="w-4 h-4 acct-muted" />
+                            ? `−${formatRupiah(Math.abs(rawVal), false)}`
+                            : `+${formatRupiah(Math.abs(rawVal), false)}`}
+                        </div>
+                        <div className="acct-num text-[11.5px] acct-muted mt-0.5">
+                          {count} item · {pct.toFixed(1).replace('.', ',')}%
+                        </div>
+                      </div>
                     </div>
                   </button>
                 );
               })}
-              <div
-                className="acct-double-rule px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12.5px]"
-                style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
-              >
-                <span className="font-bold acct-ink">
-                  Total ({totalKeperluanDisplayCount} item)
+
+              <div className="acct-note-cobalt flex items-center justify-between gap-3">
+                <span className="text-[13px] font-bold acct-ink">
+                  Total Keseluruhan ({totalKeperluanDisplayCount} item)
                 </span>
                 <span
-                  className={`acct-num font-bold ${
+                  className={`acct-num text-[15px] font-extrabold ${
                     isPurposeNeg ? 'acct-neg' : 'acct-pos'
                   }`}
                 >
@@ -1089,460 +891,161 @@ export const BerandaDashboardView: React.FC<BerandaDashboardViewProps> = ({
                 </span>
               </div>
             </div>
-
-            {/* Desktop Formal Table */}
-            <div className="hidden md:block">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr>
-                    <th className="acct-th py-2.5 pl-6 pr-2 w-16">Kode</th>
-                    <th className="acct-th py-2.5 px-2">
-                      Kelompok Biaya &amp; Indikasi
-                    </th>
-                    <th className="acct-th py-2.5 px-2 text-right">Item</th>
-                    <th className="acct-th py-2.5 px-2 text-right">Porsi</th>
-                    <th className="acct-th py-2.5 pl-2 pr-6 text-right">
-                      Total Nilai (Rp)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y acct-border-subtle">
-                  {sortedKeperluanBuckets.map((bucket) => {
-                    const rawVal = isPurposeNeg ? bucket.negVal : bucket.posVal;
-                    const count = isPurposeNeg
-                      ? bucket.negItemsCount
-                      : bucket.posItemsCount;
-                    const hasDiff = count > 0 && Math.abs(rawVal) > 0.5;
-                    const pct = hasDiff
-                      ? (Math.abs(rawVal) / (totalKeperluanModeAbs || 1)) * 100
-                      : 0;
-
-                    return (
-                      <tr
-                        key={bucket.id}
-                        onClick={() => onOpenKeperluan(bucket.id)}
-                        className="acct-row-hover cursor-pointer group"
-                      >
-                        <td className="py-3 pl-6 pr-2 align-middle acct-num text-xs acct-muted">
-                          {KEPERLUAN_CODES[bucket.id]}
-                        </td>
-                        <td className="py-3 px-2 align-middle">
-                          <div className="text-[13px] font-semibold acct-ink group-hover:underline">
-                            {bucket.title}
-                          </div>
-                          <div className="text-[11px] acct-muted mt-0.5 truncate max-w-[360px]">
-                            {isPurposeNeg
-                              ? bucket.indicationNeg
-                              : bucket.indicationPos}
-                          </div>
-                        </td>
-                        <td className="py-3 px-2 align-middle text-right acct-num text-xs acct-sec whitespace-nowrap">
-                          {hasDiff ? `${count}` : '0'}
-                        </td>
-                        <td className="py-3 px-2 align-middle text-right acct-num text-xs acct-sec whitespace-nowrap">
-                          {hasDiff ? `${pct.toFixed(1).replace('.', ',')}%` : '0,0%'}
-                        </td>
-                        <td className="py-3 pl-2 pr-6 align-middle text-right whitespace-nowrap">
-                          <div className="inline-flex items-center justify-end gap-2">
-                            <span
-                              className={`acct-num text-[13px] font-semibold ${
-                                !hasDiff
-                                  ? 'acct-muted'
-                                  : isPurposeNeg
-                                  ? 'acct-neg'
-                                  : 'acct-pos'
-                              }`}
-                            >
-                              {!hasDiff
-                                ? 'Rp 0'
-                                : isPurposeNeg
-                                ? `−${formatRupiah(Math.abs(rawVal), false)}`
-                                : `+${formatRupiah(Math.abs(rawVal), false)}`}
-                            </span>
-                            <ChevronRight className="w-3.5 h-3.5 acct-muted opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-                <tfoot>
-                  <tr
-                    className="acct-double-rule"
-                    style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
-                  >
-                    <td
-                      colSpan={2}
-                      className="py-3 pl-6 pr-2 text-xs font-bold acct-ink"
-                    >
-                      Total {isPurposeNeg ? 'Defisit Stok' : 'Surplus Stok'}
-                    </td>
-                    <td className="py-3 px-2 text-right acct-num text-xs font-bold acct-ink">
-                      {totalKeperluanDisplayCount}
-                    </td>
-                    <td className="py-3 px-2 text-right acct-num text-xs font-bold acct-ink">
-                      100,0%
-                    </td>
-                    <td
-                      className={`py-3 pl-2 pr-6 text-right acct-num text-[13px] font-bold whitespace-nowrap ${
-                        isPurposeNeg ? 'acct-neg' : 'acct-pos'
-                      }`}
-                    >
-                      {isPurposeNeg ? '−' : '+'}
-                      {formatRupiah(Math.abs(totalKeperluanDisplayVal), false)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-
-            <div
-              className="px-4 sm:px-6 py-3 flex items-center justify-between gap-2 text-xs"
-              style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
-            >
-              <span className="acct-muted">
-                Klik kelompok biaya untuk daftar akun bahan
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpenKpiPage(purposeRankMode)}
-                className="inline-flex items-center gap-1 font-semibold acct-cobalt hover:underline cursor-pointer whitespace-nowrap"
-              >
-                <span>
-                  Buka semua item {isPurposeNeg ? 'defisit' : 'surplus'}
-                </span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
           </section>
         </div>
 
-        {/* RIGHT RAIL: EXECUTIVE AUDIT MEMO + DEPARTMENTAL VARIANCE */}
-        <aside className="space-y-5 min-w-0">
-          {/* EXECUTIVE AUDIT NOTE */}
-          <section className="acct-sheet p-4 sm:p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b acct-border-subtle">
-              <h3 className="font-display font-bold text-sm acct-ink">
-                Catatan Eksekutif Audit
-              </h3>
-              <span className="text-[11px] acct-muted">Ringkasan</span>
-            </div>
-
-            {negProductsCount > 0 ? (
-              <p className="text-[13px] leading-relaxed acct-sec">
-                Tercatat{' '}
-                <strong className="acct-ink">{negProductsCount} item defisit</strong>{' '}
-                dengan eksposur{' '}
-                <strong className="acct-num acct-neg">
-                  −{formatRupiah(Math.abs(totalNeg), false)}
-                </strong>
-                {posProductsCount > 0 && (
-                  <>
-                    {' '}
-                    dan{' '}
-                    <strong className="acct-ink">
-                      {posProductsCount} item surplus
-                    </strong>{' '}
-                    senilai{' '}
-                    <strong className="acct-num acct-pos">
-                      +{formatRupiah(Math.abs(totalPos), false)}
-                    </strong>
-                  </>
-                )}
-                .
-                {topNegBucket && (
-                  <>
-                    {' '}
-                    Konsentrasi terbesar pada kelompok{' '}
-                    <strong className="acct-ink">{topNegBucket.title}</strong>
-                    {topUrgentItem && isRankNeg ? (
-                      <>
-                        , prioritas investigasi pertama:{' '}
-                        <strong className="acct-ink">
-                          {topUrgentItem.name}
-                        </strong>
-                        .
-                      </>
-                    ) : (
-                      '.'
-                    )}
-                  </>
-                )}
-              </p>
-            ) : (
-              <p className="text-[13px] leading-relaxed acct-sec">
-                Tidak terdapat defisit persediaan pada periode ini. Seluruh item
-                terkendali sesuai catatan sistem ESB.
-              </p>
-            )}
-
-            <div className="pt-1 flex flex-wrap items-center gap-2">
-              {topUrgentItem && (
+        {/* RIGHT COLUMN: P&L SUMMARY + CATEGORY DISTRIBUTION */}
+        <div className="space-y-5 min-w-0">
+          {/* P&L STATEMENT CARD — FULL COMPLETE ACCOUNTS */}
+          <section className="mf-card space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="acct-h2 text-[15.5px] acct-ink">
+                  Ikhtisar Laba &amp; Rugi
+                </h2>
+                <p className="text-[12px] acct-muted mt-0.5">
+                  {pnlReport
+                    ? `${formatMonthId(pnlReport.monthKey)} · ${formatPnlPeriodRange(pnlReport)}`
+                    : 'Belum ada file Profit & Loss yang diunggah'}
+                </p>
+              </div>
+              {pnlReport && (
                 <button
                   type="button"
-                  onClick={() => onOpenPrioritas(topUrgentItem.name)}
-                  className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap"
+                  onClick={() => onOpenProfitLoss(pnlReport.id)}
+                  className="text-[12px] font-bold acct-lime hover:underline cursor-pointer shrink-0"
                 >
-                  <span>Audit Item #1</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  Buka P&amp;L ({pnlMonthCount})
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => onOpenKpiPage('net')}
-                className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-2 text-xs cursor-pointer whitespace-nowrap"
-              >
-                <span>Lihat Rekonsiliasi</span>
-              </button>
-            </div>
-          </section>
-
-          {/* DEPARTMENTAL / STORAGE AREA VARIANCE */}
-          <section className="acct-sheet overflow-hidden">
-            <div className="px-4 sm:px-5 py-4 border-b acct-border">
-              <h3 className="font-display font-bold text-sm acct-ink">
-                Distribusi per Area Gudang
-              </h3>
-              <p className="text-xs acct-muted mt-0.5">
-                Klik area untuk membuka buku besar per departemen
-              </p>
             </div>
 
-            <div className="px-4 sm:px-5 pt-3.5 pb-2">
-              <div
-                className="h-2 w-full rounded-sm overflow-hidden flex"
-                style={{ backgroundColor: 'var(--acct-surface-alt)' }}
-              >
-                {categorySlices.map((slice, idx) => (
-                  <div
-                    key={slice.category}
-                    style={{
-                      width: `${(slice.pct / totalBagianPctSum) * 100}%`,
-                      backgroundColor: AREA_SHADES[idx % AREA_SHADES.length],
-                    }}
-                    className="h-full"
-                  />
+            {pnlReport ? (
+              <div className="space-y-2">
+                {pnlStatementRows.map((row) => (
+                  <button
+                    key={row.key}
+                    type="button"
+                    onClick={() => onOpenPnlMetricDetail(row.key)}
+                    className={`w-full text-left rounded-xl p-3 border transition-colors cursor-pointer ${
+                      row.isTotal
+                        ? 'bg-[var(--acct-lime-soft)] border-[var(--acct-lime-border)]'
+                        : 'bg-[var(--acct-surface-subtle)] border-[var(--acct-border-subtle)] hover:border-[var(--acct-lime-border)]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-bold acct-ink leading-snug">
+                          {row.label}
+                        </div>
+                        <div className="text-[11.5px] acct-muted mt-0.5 leading-snug">
+                          {row.note}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div
+                          className={`acct-num text-[14px] font-extrabold ${
+                            row.isTotal
+                              ? row.value < 0
+                                ? 'acct-neg'
+                                : 'acct-lime'
+                              : 'acct-ink'
+                          }`}
+                        >
+                          {row.isTotal
+                            ? formatSignedRupiah(row.value)
+                            : formatRupiah(Math.abs(row.value), false)}
+                        </div>
+                        <div className="acct-num text-[11px] acct-muted mt-0.5">
+                          {formatPercentId(row.pct)}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
                 ))}
               </div>
-            </div>
-
-            <div className="divide-y acct-border-subtle">
-              {categorySlices.map((slice, idx) => (
+            ) : (
+              <div className="mf-metric-cell text-center space-y-2.5 py-5">
+                <p className="text-[12.5px] acct-muted leading-relaxed">
+                  Unggah file Excel Profit &amp; Loss agar ringkasan Penjualan, HPP, Operasional, dan Laba Bersih muncul otomatis di sini.
+                </p>
                 <button
-                  key={slice.category}
                   type="button"
-                  onClick={() => onOpenBagian(slice.category)}
-                  className="acct-row-hover w-full text-left px-4 sm:px-5 py-3 flex items-center justify-between gap-2 cursor-pointer group"
+                  onClick={onUploadClick}
+                  className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] cursor-pointer"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span
-                      className="w-2 h-2 rounded-[2px] shrink-0"
-                      style={{
-                        backgroundColor: AREA_SHADES[idx % AREA_SHADES.length],
-                      }}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold acct-ink truncate group-hover:underline">
-                        {slice.category}
-                      </div>
-                      <div className="text-[11px] acct-muted acct-num">
-                        Net:{' '}
-                        {slice.netVal < -0.5
-                          ? `−${formatCompactRupiah(Math.abs(slice.netVal))}`
-                          : slice.netVal > 0.5
-                          ? `+${formatCompactRupiah(Math.abs(slice.netVal))}`
-                          : 'Rp 0'}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-right shrink-0 flex items-center gap-2.5">
-                    <div>
-                      {Math.abs(slice.negVal) > 0.5 && (
-                        <div className="acct-num text-xs font-semibold acct-neg">
-                          −{formatCompactRupiah(Math.abs(slice.negVal))}
-                        </div>
-                      )}
-                      <div className="acct-num text-[11px] acct-muted">
-                        {slice.pct}% bobot
-                      </div>
-                    </div>
-                    <ChevronRight className="w-3.5 h-3.5 acct-muted opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                  </div>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Unggah Laporan Laba Rugi</span>
                 </button>
-              ))}
-            </div>
+              </div>
+            )}
           </section>
-        </aside>
-      </div>
 
-      {/* ================= 5. INCOME STATEMENT SUMMARY (LABA RUGI) ================= */}
-      <section className="acct-sheet overflow-hidden">
-        <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
-                Ikhtisar Laporan Laba Rugi (Income Statement)
+          {/* CATEGORY / AREA BREAKDOWN — FULL UN-TRUNCATED */}
+          <section className="mf-card space-y-4">
+            <div>
+              <h2 className="acct-h2 text-[15.5px] acct-ink">
+                Sebaran Selisih per Kategori
               </h2>
-              {pnlReport && (
-                <span className="text-xs acct-muted">
-                  · {formatMonthId(pnlReport.monthKey)}
-                  {pnlMonthCount > 1 ? ` (${pnlMonthCount} periode)` : ''}
-                </span>
-              )}
+              <p className="text-[12px] acct-muted mt-0.5">
+                Ketuk kategori untuk membuka daftar barang lengkap pada area tersebut.
+              </p>
             </div>
-            <p className="text-xs acct-muted mt-0.5">
-              {pnlReport
-                ? `Periode ${formatPnlPeriodRange(pnlReport)}${
-                    pnlReport.branchName ? ` · ${pnlReport.branchName}` : ''
-                  } — klik pos akun untuk melihat rincian sub-akun & persentase terhadap Net Sales`
-                : 'Belum ada laporan Laba Rugi. Unggah file Excel P&L untuk menampilkan struktur pendapatan, HPP (COGS), beban operasional, dan laba bersih.'}
-            </p>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => onOpenProfitLoss(pnlReport?.id)}
-              className="acct-btn-outline px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap"
-            >
-              Buka Laba Rugi Lengkap
-            </button>
-            <button
-              type="button"
-              onClick={onUploadClick}
-              className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Unggah Laba Rugi</span>
-            </button>
-          </div>
-        </div>
-
-        {pnlReport && (
-          <>
-            {/* Mobile Compact Tap List (Zero Horizontal Scroll) */}
-            <div className="md:hidden acct-divide">
-              {pnlStatementRows.map((row) => (
-                <button
-                  key={row.key}
-                  type="button"
-                  onClick={() => onOpenPnlMetricDetail(row.key)}
-                  className={`acct-tap-row ${
-                    row.isGrandTotal ? 'acct-double-rule' : ''
-                  }`}
-                  style={
-                    row.isSubtotal || row.isGrandTotal
-                      ? { backgroundColor: 'var(--acct-surface-subtle)' }
-                      : undefined
-                  }
-                >
-                  <div className="min-w-0 flex-1">
+            {categorySlices.length === 0 ? (
+              <div className="py-6 text-center text-[12.5px] acct-muted">
+                Belum ada data kategori pada periode ini.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {categorySlices.map((slice) => (
+                  <button
+                    key={slice.category}
+                    type="button"
+                    onClick={() => onOpenBagian(slice.category)}
+                    className="mf-metric-cell w-full text-left hover:border-[var(--acct-lime-border)] transition-colors cursor-pointer space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="text-[13.5px] font-bold acct-ink leading-snug break-words">
+                        {slice.category}
+                      </span>
+                      <span className="acct-num text-[13.5px] font-bold acct-neg shrink-0">
+                        −{formatRupiah(Math.abs(slice.negVal), false)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11.5px] acct-muted">
+                      <span>Porsi defisit: <strong className="acct-num acct-ink">{slice.pct.toFixed(1).replace('.', ',')}%</strong></span>
+                      <span>
+                        Net:{' '}
+                        <strong
+                          className={`acct-num ${
+                            slice.netVal < -0.5 ? 'acct-neg' : slice.netVal > 0.5 ? 'acct-pos' : 'acct-ink'
+                          }`}
+                        >
+                          {slice.netVal < -0.5 ? '−' : slice.netVal > 0.5 ? '+' : ''}
+                          {formatRupiah(Math.abs(slice.netVal), false)}
+                        </strong>
+                      </span>
+                    </div>
                     <div
-                      className={`text-[13.5px] acct-ink truncate ${
-                        row.isSubtotal || row.isGrandTotal
-                          ? 'font-bold'
-                          : 'font-semibold'
-                      }`}
+                      className="h-1.5 w-full rounded-full overflow-hidden"
+                      style={{ backgroundColor: 'var(--acct-track)' }}
                     >
-                      {row.label}
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, Math.max(4, Math.round(slice.pct)))}%`,
+                          backgroundColor: 'var(--acct-lime)',
+                        }}
+                      />
                     </div>
-                    <div className="text-[11px] acct-muted mt-0.5 truncate">
-                      {formatPercentId(row.pct)} dari Penjualan · {row.note}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span
-                      className={`acct-num text-[13px] ${
-                        row.isGrandTotal
-                          ? row.value < 0
-                            ? 'font-bold acct-neg'
-                            : 'font-bold acct-pos'
-                          : 'font-semibold acct-ink'
-                      }`}
-                    >
-                      {formatSignedRupiah(row.value)}
-                    </span>
-                    <ChevronRight className="w-4 h-4 acct-muted" />
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* Desktop Formal Table */}
-            <div className="hidden md:block">
-              <table className="w-full border-collapse text-left">
-                <thead>
-                  <tr>
-                    <th className="acct-th py-2.5 pl-6 pr-2 w-20">Akun</th>
-                    <th className="acct-th py-2.5 px-2">Pos Laporan Laba Rugi</th>
-                    <th className="acct-th py-2.5 px-2">Keterangan</th>
-                    <th className="acct-th py-2.5 px-2 text-right">
-                      % Net Sales
-                    </th>
-                    <th className="acct-th py-2.5 pl-2 pr-6 text-right">
-                      Nominal (Rp)
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y acct-border-subtle">
-                  {pnlStatementRows.map((row) => (
-                    <tr
-                      key={row.key}
-                      onClick={() => onOpenPnlMetricDetail(row.key)}
-                      className={`acct-row-hover cursor-pointer group ${
-                        row.isGrandTotal ? 'acct-double-rule' : ''
-                      }`}
-                      style={
-                        row.isSubtotal || row.isGrandTotal
-                          ? { backgroundColor: 'var(--acct-surface-subtle)' }
-                          : undefined
-                      }
-                    >
-                      <td className="py-3 pl-6 pr-2 align-middle acct-num text-xs acct-muted font-medium">
-                        {row.code}
-                      </td>
-                      <td
-                        className={`py-3 px-2 align-middle text-[13px] acct-ink group-hover:underline ${
-                          row.isSubtotal || row.isGrandTotal
-                            ? 'font-bold'
-                            : 'font-medium'
-                        }`}
-                      >
-                        {row.label}
-                      </td>
-                      <td className="py-3 px-2 align-middle text-xs acct-muted">
-                        {row.note}
-                      </td>
-                      <td className="py-3 px-2 align-middle text-right acct-num text-xs acct-sec whitespace-nowrap">
-                        {formatPercentId(row.pct)}
-                      </td>
-                      <td className="py-3 pl-2 pr-6 align-middle text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <span
-                            className={`acct-num text-[13px] ${
-                              row.isGrandTotal
-                                ? row.value < 0
-                                  ? 'font-bold acct-neg'
-                                  : 'font-bold acct-pos'
-                                : row.isSubtotal
-                                ? 'font-bold acct-ink'
-                                : 'font-semibold acct-ink'
-                            }`}
-                          >
-                            {formatSignedRupiah(row.value)}
-                          </span>
-                          <ChevronRight className="w-3.5 h-3.5 acct-muted opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </section>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      </div>
     </div>
   );
 };

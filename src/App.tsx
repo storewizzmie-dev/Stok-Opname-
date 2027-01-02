@@ -1194,6 +1194,7 @@ export default function App() {
         onToggleDark={() => setIsDark((prev) => !prev)}
         periodLabel={currentPeriodChipLabel || undefined}
         onOpenDatePicker={activeMonth ? () => setIsRangePickerOpen(true) : undefined}
+        onQuickUpload={() => fileInputRef.current?.click()}
       />
 
       {/* ===== PC Desktop Executive Accounting Topbar (>= 1024px) ===== */}
@@ -2733,71 +2734,82 @@ export default function App() {
           </div>
         )}
 
-        {/* PAGE 5: PENGATURAN */}
+        {/* PAGE 5: PENGATURAN (MindFlow Profile & Settings Style — Lengkap Inline) */}
         {activeTab === 'pengaturan' && (
-          <div className="acct-root max-w-2xl mx-auto space-y-4">
-            <div>
-              <h1 className="acct-h1 text-[19px] sm:text-[21px] acct-ink">
-                Pengaturan & Pusat Data
-              </h1>
-              <p className="text-[12px] acct-muted mt-0.5">
-                Upload laporan Excel/CSV, scan foto PO, dan atur tampilan aplikasi.
-              </p>
-            </div>
+          <div className="acct-root max-w-3xl mx-auto space-y-4">
+            {/* Profile / Outlet Header Card */}
+            <section className="mf-hero-card space-y-5">
+              <div className="flex items-center gap-3.5">
+                <div className="w-14 h-14 rounded-2xl bg-[#7EE844] text-[#081209] font-display font-extrabold text-[20px] grid place-items-center shrink-0 shadow-[0_8px_22px_-6px_rgba(126,232,68,0.55)]">
+                  {(berandaPnlReport?.branchName || 'Wizzmie Store')
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w) => w[0]?.toUpperCase() || '')
+                    .join('') || 'WM'}
+                </div>
+                <div className="min-w-0">
+                  <h1 className="acct-h1 text-[19px] sm:text-[22px] acct-ink leading-snug">
+                    {berandaPnlReport?.branchName || 'Stokku Outlet'}
+                  </h1>
+                  <p className="text-[12.5px] acct-muted mt-0.5 leading-snug">
+                    Pusat Data Akuntansi, Upload Laporan Excel/CSV & Preferensi Tampilan
+                  </p>
+                </div>
+              </div>
 
-            {/* Ringkasan Data Tersimpan */}
-            <section className="acct-sheet overflow-hidden">
-              <div className="grid grid-cols-3 divide-x divide-[var(--acct-hairline)]">
-                <div className="p-3.5 sm:p-4 min-w-0">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
-                    Stock Opname
+              {/* 3 Profile Counters (just like MindFlow Screen 08) */}
+              <div className="grid grid-cols-3 gap-2.5">
+                <div className="mf-metric-cell text-center">
+                  <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-lime leading-none">
+                    {allDates.length}
                   </div>
-                  <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-ink">
-                    {allDates.length} hr
+                  <div className="text-[11.5px] font-semibold acct-ink mt-1.5">
+                    Hari Opname
                   </div>
-                  <div className="mt-0.5 text-[11px] acct-muted truncate">
-                    {allMonths.length} bulan
+                  <div className="text-[10.5px] acct-muted mt-0.5">
+                    {allMonths.length} bulan tersimpan
                   </div>
                 </div>
-                <div className="p-3.5 sm:p-4 min-w-0">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
-                    Laba Rugi
-                  </div>
-                  <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-cobalt">
+                <div className="mf-metric-cell text-center">
+                  <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-ink leading-none">
                     {pnlReportList.length}
                   </div>
-                  <div className="mt-0.5 text-[11px] acct-muted truncate">
-                    periode P&L
+                  <div className="text-[11.5px] font-semibold acct-ink mt-1.5">
+                    Laba Rugi
+                  </div>
+                  <div className="text-[10.5px] acct-muted mt-0.5">
+                    periode P&L aktif
                   </div>
                 </div>
-                <div className="p-3.5 sm:p-4 min-w-0">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
-                    Kedatangan
-                  </div>
-                  <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-ink">
+                <div className="mf-metric-cell text-center">
+                  <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-ink leading-none">
                     {kedatanganItems.length}
                   </div>
-                  <div className="mt-0.5 text-[11px] acct-muted truncate">
-                    item jadwal
+                  <div className="text-[11.5px] font-semibold acct-ink mt-1.5">
+                    Kedatangan
+                  </div>
+                  <div className="text-[10.5px] acct-muted mt-0.5">
+                    item jadwal PO
                   </div>
                 </div>
               </div>
             </section>
 
             {/* Upload Laporan Excel / CSV */}
-            <section className="acct-sheet p-4 sm:p-5 space-y-3">
+            <section className="mf-card space-y-3">
               <div>
-                <h2 className="acct-h2 text-[14.5px] acct-ink">
+                <h2 className="acct-h2 text-[15px] acct-ink">
                   Upload File Excel / CSV (Otomatis Terdeteksi)
                 </h2>
-                <p className="text-[12px] acct-muted mt-0.5 leading-relaxed">
-                  Mendukung Stock Opname, Profit Loss Consolidation, dan laporan POS (Recapitulation, Daily Sales, Material Usage). Bisa pilih 1 hingga 30 file sekaligus.
+                <p className="text-[12.5px] acct-muted mt-1 leading-relaxed">
+                  Mendukung Stock Opname harian (bisa unggah 1 sampai 30 file per tanggal sekaligus tanpa data tertimpa), Profit &amp; Loss Consolidation, dan laporan POS (Recapitulation, Daily Sales, Material Usage).
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="acct-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-[13px] font-semibold cursor-pointer"
+                className="acct-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-[13.5px] cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>Pilih File Excel / CSV</span>
@@ -2805,7 +2817,7 @@ export default function App() {
             </section>
 
             {/* Scan Foto PO Kedatangan */}
-            <section className="acct-sheet p-4 sm:p-5">
+            <section className="mf-card">
               <PengaturanPoImageUploader
                 onItemsAdded={(newItems, summaryText) => {
                   handleUpdateKedatanganItems((prev) => [...prev, ...newItems]);
@@ -2818,51 +2830,72 @@ export default function App() {
               />
             </section>
 
-            {/* Preferensi Tampilan & Panduan */}
-            <section className="acct-sheet overflow-hidden acct-divide">
+            {/* Preferensi Tema */}
+            <section className="acct-sheet overflow-hidden">
               <button
                 type="button"
                 onClick={() => setIsDark((prev) => !prev)}
                 className="acct-tap-row"
               >
-                <div className="w-9 h-9 rounded-lg acct-sheet-soft flex items-center justify-center shrink-0">
-                  {isDark ? (
-                    <Sun className="w-4 h-4 acct-warn" />
-                  ) : (
-                    <Moon className="w-4 h-4 acct-cobalt" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-bold acct-ink">
-                    Tema Tampilan
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-[var(--acct-lime-soft)] border border-[var(--acct-lime-border)] flex items-center justify-center shrink-0">
+                    {isDark ? (
+                      <Sun className="w-4 h-4 acct-lime" />
+                    ) : (
+                      <Moon className="w-4 h-4 acct-lime" />
+                    )}
                   </div>
-                  <div className="text-[11.5px] acct-muted">
-                    Saat ini: {isDark ? 'Mode Gelap (Executive Slate)' : 'Mode Terang (Accounting Paper)'}
+                  <div className="min-w-0">
+                    <div className="text-[14px] font-bold acct-ink">
+                      Tema Tampilan Layar
+                    </div>
+                    <div className="text-[12px] acct-muted leading-snug mt-0.5">
+                      Saat ini: {isDark ? 'Mode Gelap (Obsidian Lime)' : 'Mode Terang (Emerald Light)'}
+                    </div>
                   </div>
                 </div>
-                <span className="text-[12px] font-bold acct-cobalt shrink-0">
-                  Ganti
+                <span className="text-[12.5px] font-bold acct-lime shrink-0">
+                  Ubah
                 </span>
               </button>
+            </section>
 
-              <button
-                type="button"
-                onClick={() => setActiveInfoKey('profitLoss')}
-                className="acct-tap-row"
-              >
-                <div className="w-9 h-9 rounded-lg acct-sheet-soft flex items-center justify-center shrink-0">
-                  <FileSpreadsheet className="w-4 h-4 acct-cobalt" />
+            {/* Panduan Lengkap Istilah Akuntansi & Stok — Langsung Terbaca Tanpa Popup */}
+            <section className="mf-card space-y-3">
+              <div>
+                <h2 className="acct-h2 text-[15px] acct-ink">
+                  Panduan Istilah Akuntansi &amp; Stock Opname
+                </h2>
+                <p className="text-[12px] acct-muted mt-0.5">
+                  Penjelasan bahasa sederhana agar mudah dipahami seluruh tim outlet.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="mf-metric-cell space-y-1">
+                  <div className="text-[12.5px] font-bold acct-lime">Penjualan Bersih (Net Sales)</div>
+                  <p className="text-[12px] acct-sec leading-relaxed">
+                    Total omzet penjualan setelah dikurangi diskon dan promo. Ini adalah dasar perhitungan seluruh persentase biaya.
+                  </p>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[13.5px] font-bold acct-ink">
-                    Panduan Istilah Akuntansi & Laba Rugi
-                  </div>
-                  <div className="text-[11.5px] acct-muted">
-                    Penjelasan sederhana Net Sales, HPP, Operasional, & Margin
-                  </div>
+                <div className="mf-metric-cell space-y-1">
+                  <div className="text-[12.5px] font-bold acct-ink">Modal Bahan (HPP / COGS)</div>
+                  <p className="text-[12px] acct-sec leading-relaxed">
+                    Total biaya bahan baku makanan, minuman, dan kemasan yang terpakai untuk menghasilkan penjualan pada periode berjalan.
+                  </p>
                 </div>
-                <ChevronRight className="w-4 h-4 acct-muted shrink-0" />
-              </button>
+                <div className="mf-metric-cell space-y-1">
+                  <div className="text-[12.5px] font-bold acct-neg">Selisih Minus (Kurang)</div>
+                  <p className="text-[12px] acct-sec leading-relaxed">
+                    Stok fisik di gudang lebih sedikit dibanding catatan sistem (Fisik &lt; Sistem). Menandakan potensi waste, salah takar, atau barang keluar belum tercatat.
+                  </p>
+                </div>
+                <div className="mf-metric-cell space-y-1">
+                  <div className="text-[12.5px] font-bold acct-pos">Selisih Plus (Lebih)</div>
+                  <p className="text-[12px] acct-sec leading-relaxed">
+                    Stok fisik di gudang lebih banyak dibanding catatan sistem (Fisik &gt; Sistem). Biasanya karena barang datang belum di-input ke sistem atau salah hitung.
+                  </p>
+                </div>
+              </div>
             </section>
           </div>
         )}
