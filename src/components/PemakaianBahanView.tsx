@@ -31,6 +31,7 @@ import {
   PageBar,
   type LimeBarDatum,
 } from './MindflowVisuals';
+import { Sparkline } from './Charts';
 
 interface PemakaianBahanViewProps {
   externalSyncTick?: number;
@@ -147,6 +148,11 @@ const MaterialDetailInlineCard: React.FC<{
         <span className="hidden md:block w-40 text-right text-[14px] acct-sec tabular-nums">
           {formatNativeUnitQty(item.totalQty, item.unit)} {item.unit}
         </span>
+        <Sparkline
+          values={item.dailyEntries.map((e) => e.qty)}
+          fill={false}
+          className="w-14 md:w-28 h-7 shrink-0"
+        />
         <span className="text-right md:w-40 shrink-0">
           <span className="list-amount block acct-ink">
             {formatNativeUnitQty(item.avg7Qty, item.unit)} {item.unit}
@@ -725,6 +731,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
                 <div className="hidden md:flex gap-3 px-4 py-2.5 border-t acct-border bg-[var(--acct-surface-subtle)] text-[12px] font-semibold acct-muted" aria-hidden="true">
                   <span className="flex-1">Bahan</span>
                   <span className="w-40 text-right">Total {analytics.rangeDates.length} hari</span>
+                  <span className="w-28 text-center">Naik turun</span>
                   <span className="w-40 text-right">Rata-rata per hari</span>
                   <span className="w-[18px]" />
                 </div>

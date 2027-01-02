@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
+  Coins,
+  Package,
   Percent,
+  Receipt,
+  Scale,
   Search,
   Trash2,
 } from 'lucide-react';
@@ -17,6 +21,7 @@ import {
   formatSignedRupiah,
 } from '../lib/profitLoss';
 import { LimeVerticalBarChart, PageBar, StatCell } from './MindflowVisuals';
+import { Donut } from './Charts';
 
 /** Rp 412.500.000 menjadi "412,5 jt" untuk label grafik. */
 const formatJuta = (v: number) =>
@@ -146,6 +151,7 @@ export function ProfitLossView({
   const cogsPct = pctOfSales(report.totalCogs);
   const opexPct = pctOfSales(report.totalOpex);
   const netPct = pctOfSales(report.netProfit);
+  const otherCost = report.netSales - Math.abs(report.totalCogs) - Math.abs(report.totalOpex) - report.netProfit;
 
   const barChartData = [
     {
@@ -263,18 +269,19 @@ export function ProfitLossView({
         )}
 
       <section aria-label="Ringkasan laba rugi" className="stat-strip grid-cols-2 lg:grid-cols-4">
-        <StatCell label="Penjualan bersih" value={formatSignedRupiah(report.netSales)} note="Setelah diskon dan promo" />
+        <StatCell icon={<Coins />} label="Penjualan bersih" value={formatSignedRupiah(report.netSales)} note="Setelah diskon dan promo" />
         <StatCell
-          label="Modal bahan (HPP)"
+          icon={<Package />} label="Modal bahan (HPP)"
           value={formatSignedRupiah(report.totalCogs)}
           note={`${formatPercentId(cogsPct)} dari penjualan`}
         />
         <StatCell
-          label="Biaya operasional"
+          icon={<Receipt />} label="Biaya operasional"
           value={formatSignedRupiah(report.totalOpex)}
           note={`${formatPercentId(opexPct)} dari penjualan`}
         />
         <StatCell
+          icon={<Scale />}
           label={report.netProfit < 0 ? 'Rugi bersih' : 'Laba bersih'}
           value={formatSignedRupiah(report.netProfit)}
           note={`${formatPercentId(netPct)} dari penjualan`}
@@ -283,6 +290,7 @@ export function ProfitLossView({
       </section>
 
       {/* ================= 2. MINDFLOW VERTICAL BAR CHART (STRUKTUR LABA RUGI) ================= */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] gap-3 lg:gap-4">
       <section className="mf-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -314,6 +322,24 @@ export function ProfitLossView({
           height={168}
         />
       </section>
+        {report.netProfit > 0 && report.netSales > 0 && (
+          <section className="mf-card">
+            <h2 className="panel-title mb-4">Ke mana uang penjualan</h2>
+            <Donut
+              centerLabel="Penjualan"
+              centerValue={formatJuta(report.netSales)}
+              slices={[
+                { key: '1', label: 'Modal bahan', value: Math.abs(report.totalCogs), text: formatSignedRupiah(report.totalCogs) },
+                { key: '2', label: 'Operasional', value: Math.abs(report.totalOpex), text: formatSignedRupiah(report.totalOpex) },
+                { key: '3', label: 'Laba bersih', value: report.netProfit, text: formatSignedRupiah(report.netProfit) },
+                ...(otherCost > 1
+                  ? [{ key: '4', label: 'Biaya lain', value: otherCost, text: formatSignedRupiah(otherCost) }]
+                  : []),
+              ]}
+            />
+          </section>
+        )}
+      </div>
 
       {/* ================= 3. FILTER TOOLBAR ================= */}
       <section className="mf-card space-y-3">
@@ -387,7 +413,7 @@ export function ProfitLossView({
               row.kind === 'anchor'
                 ? row.value < 0
                   ? 'acct-neg'
-                  : 'acct-lime'
+                  : 'acct-ok'
                 : row.value < 0
                 ? 'acct-neg'
                 : 'acct-ink';

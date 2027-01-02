@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CalendarDays, LayoutGrid, Moon, Sun, Upload, X } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, LayoutGrid, Moon, Sun, Upload, X } from 'lucide-react';
 import type { WaveNavItem } from './WaveBottomNavbar';
 import { NAV_GROUPS } from './DesktopSidebar';
 
@@ -56,7 +56,12 @@ export const MobileRightNav: React.FC<MobileRightNavProps> = ({
   return (
     <>
       <header className="lg:hidden sticky top-0 z-30 h-[60px] px-4 flex items-center justify-between gap-3 acct-mobile-topbar">
-        <h1 className="text-[18px] font-bold leading-tight acct-ink truncate">{pageTitle}</h1>
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="brand-mark !w-8 !h-8 !rounded-[10px]">
+            <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
+          </span>
+          <h1 className="text-[18px] font-bold leading-tight acct-ink truncate">{pageTitle}</h1>
+        </div>
         <div className="flex items-center gap-2 shrink-0">
           {periodLabel && onOpenDatePicker && (
             <button
@@ -140,9 +145,9 @@ export const MobileRightNav: React.FC<MobileRightNavProps> = ({
 
       <nav
         aria-label="Menu cepat"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 acct-mobile-bottombar"
+        className="lg:hidden fixed z-30 acct-mobile-bottombar"
       >
-        <div className="grid grid-cols-5 max-w-lg mx-auto">
+        <div className="grid grid-cols-5 gap-1">
           {TABS.map((id) => {
             const item = items.find((i) => i.id === id);
             if (!item) return null;

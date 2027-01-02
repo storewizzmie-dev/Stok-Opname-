@@ -18,6 +18,9 @@ interface DesktopSidebarProps {
   branchName?: string;
   isDark: boolean;
   onToggleDark: () => void;
+  lastDateLabel?: string;
+  filledDays: number;
+  totalDays: number;
 }
 
 export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
@@ -27,18 +30,21 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   branchName,
   isDark,
   onToggleDark,
+  lastDateLabel,
+  filledDays,
+  totalDays,
 }) => (
   <aside aria-label="Menu utama" className="stokku-sidebar hidden lg:flex lg:flex-col shrink-0">
     <button
       type="button"
       onClick={() => onSelect('beranda')}
-      className="flex items-center gap-3 px-2 pb-5 text-left cursor-pointer shrink-0"
+      className="flex items-center gap-3 px-2 pb-6 text-left cursor-pointer shrink-0"
     >
       <span className="brand-mark">
         <ClipboardCheck className="w-[18px] h-[18px]" aria-hidden="true" />
       </span>
       <span className="min-w-0">
-        <span className="block text-[16px] font-bold leading-tight acct-ink">Stokku</span>
+        <span className="block text-[18px] font-bold leading-tight acct-ink">Stokku</span>
         <span className="block text-[12px] acct-muted truncate">
           {branchName?.trim() || 'Stok & keuangan outlet'}
         </span>
@@ -71,7 +77,21 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       ))}
     </nav>
 
-    <div className="pt-3 border-t acct-border shrink-0">
+    <div className="pt-3 space-y-2 shrink-0">
+      {lastDateLabel && (
+        <div className="side-card">
+          <div className="text-[12px] acct-muted">Stok terakhir dicek</div>
+          <div className="text-[14px] font-bold acct-ink">{lastDateLabel}</div>
+          <div className="mt-2.5 flex items-center gap-2.5">
+            <span className="meter flex-1">
+              <i style={{ width: `${(filledDays / Math.max(1, totalDays)) * 100}%` }} />
+            </span>
+            <span className="text-[12px] acct-sec tabular-nums">
+              {filledDays}/{totalDays} hari
+            </span>
+          </div>
+        </div>
+      )}
       <button type="button" onClick={onToggleDark} className="nav-link">
         {isDark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
         <span>{isDark ? 'Pakai mode terang' : 'Pakai mode gelap'}</span>

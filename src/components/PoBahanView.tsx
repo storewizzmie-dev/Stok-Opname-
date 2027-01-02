@@ -766,17 +766,20 @@ export function PoBahanView({
 
       <section aria-label="Ringkasan PO" className="stat-strip is-three grid-cols-3">
         <StatCell
+          icon={<History />}
           label="Data penjualan"
           value={`${usageDatesDesc.length} hari`}
           note={`${recipeMenuCount} resep menu`}
         />
         <StatCell
+          icon={<ClipboardCheck />}
           label="Stok terisi"
           value={`${filledStockCount} dari ${itemDefs.length}`}
           note={filledStockCount < itemDefs.length ? 'Kosong = 0' : 'Semua sudah diisi'}
           onClick={() => setActiveSubTab('input')}
         />
         <StatCell
+          icon={<ShoppingCart />}
           label="Saran pesan"
           value={calcResult ? `${formatKg1(calcResult.totalPoKg)} kg` : 'Belum'}
           note={
@@ -1301,9 +1304,9 @@ export function PoBahanView({
 
       {/* ================= TAB 1: INPUT STOK & TARGET PO ================= */}
       {activeSubTab === 'input' && (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-4 items-start">
           {/* Date Config Card */}
-          <section className="mf-card p-4 space-y-3">
+          <section className="mf-card p-4 space-y-3 lg:order-2 lg:sticky lg:top-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="acct-h2 text-[15px] acct-ink">Tanggal</h2>
@@ -1329,7 +1332,7 @@ export function PoBahanView({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
               <div>
                 <label className="block text-[11.5px] font-semibold acct-sec mb-1">
                   Stok dihitung (closing)
@@ -1473,7 +1476,7 @@ export function PoBahanView({
               })}
             </div>
 
-            <div className="p-3 sticky bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 rounded-b-xl border-t acct-border bg-[var(--acct-surface)]">
+            <div className="p-3 sticky bottom-[calc(86px+env(safe-area-inset-bottom))] lg:bottom-0 rounded-b-xl border-t acct-border bg-[var(--acct-surface)]">
               <button
                 type="button"
                 onClick={handleCalculate}
