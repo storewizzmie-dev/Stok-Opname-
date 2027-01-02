@@ -316,7 +316,7 @@ export function KeperluanDetailPage({
   return (
     <div className="acct-root space-y-5 pb-6">
       {/* STICKY ACCOUNTING TOPBAR */}
-      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3">
+      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 lg:-mt-6 -mx-4 sm:-mx-6 lg:-mx-7 px-4 sm:px-6 lg:px-7 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -325,10 +325,10 @@ export function KeperluanDetailPage({
               className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Beranda</span>
+              <span>Kembali</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] acct-muted truncate">
+              <div className="hidden">
                 <span>Beranda</span>
                 <span aria-hidden="true">/</span>
                 <span>Kelompok Biaya</span>
@@ -337,7 +337,7 @@ export function KeperluanDetailPage({
                   {activeGroupDef.shortLabel}
                 </span>
               </div>
-              <h1 className="font-display font-bold text-sm sm:text-base acct-ink truncate">
+              <h1 className="font-bold text-[18px] leading-snug acct-ink">
                 {KEPERLUAN_CODES[activeGroupDef.id]} · {activeGroupDef.title}
               </h1>
             </div>
@@ -437,17 +437,17 @@ export function KeperluanDetailPage({
                 </span>
                 <span className="text-xs acct-muted acct-num">
                   · {activeModeList.length} item{' '}
-                  {mode === 'neg' ? 'defisit' : 'surplus'}
+                  {mode === 'neg' ? 'kurang' : 'lebih'}
                 </span>
               </div>
               <p className="text-xs acct-muted">
-                Indikasi audit:{' '}
+                Kemungkinan penyebab:{' '}
                 <strong className="acct-sec">
                   {mode === 'neg'
                     ? activeGroupDef.indicationNeg
                     : activeGroupDef.indicationPos}
                 </strong>
-                . Klik baris barang untuk membuka jurnal opname per tanggal.
+                . Ketuk barang untuk melihat riwayat per tanggal.
               </p>
             </div>
 
@@ -458,7 +458,7 @@ export function KeperluanDetailPage({
                 onClick={() => onChangeMode('neg')}
                 className="acct-seg-btn"
               >
-                Defisit ({minusProducts.length})
+                Kurang ({minusProducts.length})
               </button>
               <button
                 type="button"
@@ -466,7 +466,7 @@ export function KeperluanDetailPage({
                 onClick={() => onChangeMode('pos')}
                 className="acct-seg-btn"
               >
-                Surplus ({plusProducts.length})
+                Lebih ({plusProducts.length})
               </button>
             </div>
           </div>
@@ -501,7 +501,7 @@ export function KeperluanDetailPage({
                 className="acct-input w-full px-3 py-2 text-xs sm:text-[13px] font-medium cursor-pointer"
               >
                 <option value="ALL">
-                  Semua Area ({activeModeList.length} item)
+                  Semua Kategori ({activeModeList.length} item)
                 </option>
                 {availableBagianList.map((b) => (
                   <option key={b.bagian} value={b.bagian}>
@@ -541,7 +541,7 @@ export function KeperluanDetailPage({
 
         {filteredProducts.length === 0 ? (
           <div className="px-6 py-12 text-center text-xs acct-muted">
-            Tidak ada item {mode === 'neg' ? 'defisit' : 'surplus'} yang cocok
+            Tidak ada item {mode === 'neg' ? 'kurang' : 'lebih'} yang cocok
             dengan filter pada kelompok <strong>{activeGroupDef.title}</strong>.
           </div>
         ) : (
@@ -674,8 +674,8 @@ export function KeperluanDetailPage({
                             <span aria-hidden="true">·</span>
                             <span className="acct-num">
                               {mode === 'neg'
-                                ? `${s.negDays} hr defisit`
-                                : `${s.posDays} hr surplus`}
+                                ? `${s.negDays} hr kurang`
+                                : `${s.posDays} hr lebih`}
                             </span>
                           </div>
                         </td>
@@ -774,7 +774,7 @@ export function KeperluanDetailPage({
                   onClick={() => onOpenProductInCekBarang(s.name)}
                   className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
                 >
-                  <span>Buka di All Item</span>
+                  <span>Lihat di Semua Barang</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -790,7 +790,7 @@ export function KeperluanDetailPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div className="mf-metric-cell">
                 <div className="text-[11px] font-semibold acct-muted">
-                  {mode === 'neg' ? 'Total Defisit' : 'Total Surplus'}
+                  {mode === 'neg' ? 'Total Kurang' : 'Total Lebih'}
                 </div>
                 <div
                   className={`mt-1 acct-num text-[17px] font-extrabold ${

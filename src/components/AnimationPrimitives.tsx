@@ -92,7 +92,14 @@ function formatIdThousandsFast(intNum: number): string {
   return out;
 }
 
+/**
+ * Animasi hitung-naik dimatikan: selama berjalan ia menampilkan nilai rupiah dan
+ * nama barang yang salah ("Paper Bowl 800 ml" sempat terbaca "773 ml").
+ */
+const COUNTUP_ENABLED: boolean = false;
+
 function parseAnimatableTokens(text: string): NumberTokenSpec[] {
+  if (!COUNTUP_ENABLED) return [];
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > 140) return [];
   if (!/\d/.test(trimmed)) return [];

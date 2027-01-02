@@ -54,7 +54,8 @@ import {
 import {
   InlineExpandBox,
   LimeVerticalBarChart,
-  ProgressRingMetric,
+  PageBar,
+  StatCell,
   type LimeBarDatum,
 } from './MindflowVisuals';
 
@@ -687,9 +688,9 @@ export function PoBahanView({
   const poChartData = useMemo<LimeBarDatum[]>(() => {
     if (!calcResult) return [];
     const ordered = calcResult.items.filter((i) => i.poKg > 0);
-    return ordered.slice(0, 8).map((i) => ({
+    return [...ordered].sort((a, b) => b.poKg - a.poKg).slice(0, 5).map((i) => ({
       key: i.name,
-      label: i.name.split(' ')[0].slice(0, 6),
+      label: i.name,
       value: i.poKg,
       displayValue: `${formatKg1(i.poKg)} kg`,
       tone: 'lime',
@@ -716,13 +717,6 @@ export function PoBahanView({
     });
   }, [displayedHistoryDates, analytics.usageByDate, analytics.outliers, itemDefs, expandedHistoryDates]);
 
-  const orderedPct =
-    calcResult && calcResult.items.length > 0
-      ? Math.round((calcResult.orderedItemCount / calcResult.items.length) * 100)
-      : 0;
-  const filledPct =
-    itemDefs.length > 0 ? Math.round((filledStockCount / itemDefs.length) * 100) : 0;
-
   return (
     <div data-no-countup className="acct-root space-y-4">
       <input
@@ -737,93 +731,62 @@ export function PoBahanView({
         }}
       />
 
-      {/* MindFlow Hero Card + 3 Circular Progress Rings */}
-      <section className="mf-hero-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
-              Kalkulator Belanja &amp; Proyeksi Stok
-            </div>
-            <h1 className="acct-h1 text-[20px] sm:text-[23px] acct-ink mt-0.5 break-words">
-              PO Bahan Harian
-            </h1>
-            <p className="text-[12.5px] acct-muted mt-1 leading-relaxed">
-              {hasData
-                ? `Target PO ${formatShortDayDateId(settings.targetDate)} · ${itemDefs.length} bahan aktif (termasuk 4 komponen Sambal Matah & Es Tube/Es Serut dengan faktor susut).`
-                : 'Upload laporan POS di panel bawah untuk menghitung saran belanja otomatis lengkap dengan rumus & rincian per bahan.'}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+      <PageBar
+        actions={
+          <>
             <button
               type="button"
+              aria-expanded={uploadPanelOpen}
               onClick={() => setUploadPanelOpen((v) => !v)}
-              className={`acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer ${
-                uploadPanelOpen ? 'border-[var(--acct-lime-border)] acct-lime' : ''
-              }`}
+              className="acct-btn-outline inline-flex items-center justify-center gap-2 px-4 text-[14px] cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5 acct-lime" />
-              <span>Upload POS</span>
+              <Upload className="w-4 h-4" aria-hidden="true" />
+              <span>Data POS</span>
             </button>
-
             <button
               type="button"
+              aria-expanded={settingsPanelOpen}
               onClick={() => setSettingsPanelOpen((v) => !v)}
-              className={`acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer ${
-                settingsPanelOpen ? 'border-[var(--acct-lime-border)] acct-lime' : ''
-              }`}
+              className="acct-btn-outline inline-flex items-center justify-center gap-2 px-4 text-[14px] cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5 acct-lime" />
-              <span>Resep &amp; Es</span>
+              <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+              <span>Resep &amp; susut es</span>
             </button>
+          </>
+        }
+      >
+        {hasData ? (
+          <>
+            Pesanan untuk <strong className="acct-ink">{formatShortDayDateId(settings.targetDate)}</strong>. Isi sisa stok, lalu tekan Hitung.
+          </>
+        ) : (
+          'Upload laporan POS dulu supaya kebutuhan bahan bisa dihitung.'
+        )}
+      </PageBar>
 
-            <button
-              type="button"
-              onClick={handleCalculate}
-              className="acct-btn-primary inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[12.5px] font-bold min-h-[40px] cursor-pointer shrink-0"
-            >
-              <Calculator className="w-3.5 h-3.5" />
-              <span>Hitung PO</span>
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <ProgressRingMetric
-            percent={hasData ? Math.min(100, Math.round((usageDatesDesc.length / 30) * 100)) : 0}
-            centerText={`${usageDatesDesc.length}`}
-            centerSub="hari POS"
-            label="Data Penjualan"
-            detail={`${recipeMenuCount} menu resep`}
-            tone="lime"
-            size={84}
-            onClick={() => setUploadPanelOpen((v) => !v)}
-          />
-          <ProgressRingMetric
-            percent={filledPct}
-            centerText={`${filledStockCount}/${itemDefs.length}`}
-            centerSub="terisi"
-            label="Input Sisa Stok"
-            detail={`Target ${formatCompactDayDateId(settings.targetDate)}`}
-            tone="lime"
-            size={84}
-            onClick={() => setActiveSubTab('input')}
-          />
-          <ProgressRingMetric
-            percent={calcResult ? Math.max(15, orderedPct) : 0}
-            centerText={calcResult ? `${formatKg1(calcResult.totalPoKg)}` : '—'}
-            centerSub={calcResult ? 'kg PO' : 'belum'}
-            label="Total Saran PO"
-            detail={
-              calcResult
-                ? `${calcResult.orderedItemCount} dari ${calcResult.items.length} bahan`
-                : 'Tekan Hitung PO'
-            }
-            tone={calcResult && calcResult.orderedItemCount > 0 ? 'lime' : 'neutral'}
-            size={84}
-            onClick={() => setActiveSubTab('hasil')}
-          />
-        </div>
+      <section aria-label="Ringkasan PO" className="stat-strip is-three grid-cols-3">
+        <StatCell
+          label="Data penjualan"
+          value={`${usageDatesDesc.length} hari`}
+          note={`${recipeMenuCount} resep menu`}
+        />
+        <StatCell
+          label="Stok terisi"
+          value={`${filledStockCount} dari ${itemDefs.length}`}
+          note={filledStockCount < itemDefs.length ? 'Kosong = 0' : 'Semua sudah diisi'}
+          onClick={() => setActiveSubTab('input')}
+        />
+        <StatCell
+          label="Saran pesan"
+          value={calcResult ? `${formatKg1(calcResult.totalPoKg)} kg` : 'Belum'}
+          note={
+            calcResult
+              ? `${calcResult.orderedItemCount} dari ${calcResult.items.length} bahan`
+              : 'Belum dihitung'
+          }
+          tone={calcResult && calcResult.orderedItemCount > 0 ? 'lime' : 'neutral'}
+          onClick={() => setActiveSubTab('hasil')}
+        />
       </section>
 
       {/* Inline Notice Banner */}
@@ -857,9 +820,10 @@ export function PoBahanView({
       )}
 
       {/* INLINE PANEL A: UPLOAD & STATUS DATA POS (Zero Popup) */}
+      {(uploadPanelOpen || !hasData) && (
       <InlineExpandBox
-        title="Upload & Status Data Laporan POS (.xlsx / .csv)"
-        subtitle={`Tersimpan: ${recapDates.length} hr Recap · ${dailyDates.length} hr Daily Sales · ${recipeMenuCount} menu Resep`}
+        title="Data laporan POS"
+        subtitle={`Tersimpan: ${recapDates.length} hari rekap · ${dailyDates.length} hari penjualan harian · ${recipeMenuCount} resep menu`}
         open={uploadPanelOpen || !hasData}
         onToggle={() => setUploadPanelOpen((v) => !v)}
         rightBadge={
@@ -993,7 +957,7 @@ export function PoBahanView({
                     <button
                       type="button"
                       onClick={handleResetAllData}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#FF6B6B] text-[#081209] text-[12px] font-bold cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-xl bg-[var(--acct-neg)] text-white dark:text-[#2A0E10] text-[12px] font-bold cursor-pointer"
                     >
                       Ya, Hapus Semua
                     </button>
@@ -1004,16 +968,18 @@ export function PoBahanView({
           )}
         </div>
       </InlineExpandBox>
+      )}
 
       {/* INLINE PANEL B: PENGATURAN RESEP SAMBAL MATAH, SUSUT ES & PARAMETER (Zero Popup) */}
+      {settingsPanelOpen && (
       <InlineExpandBox
-        title="Pengaturan Resep Sambal Matah, Susut Es & Parameter PO"
+        title="Resep sambal matah, susut es, dan cadangan"
         subtitle={`Susut Es Tube +${settings.esTubeShrinkagePct}% · Es Serut +${settings.esSerutShrinkagePct}% · Hasil Sambal ${settings.sambalYieldKg} kg · Buffer ${settings.bufferPct}%`}
         open={settingsPanelOpen}
         onToggle={() => setSettingsPanelOpen((v) => !v)}
         rightBadge={
           <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[var(--acct-surface-subtle)] acct-lime">
-            Otomatis Tersimpan
+            Tersimpan otomatis
           </span>
         }
       >
@@ -1083,7 +1049,7 @@ export function PoBahanView({
                     roundIceToPack: e.target.checked,
                   }))
                 }
-                className="w-4 h-4 accent-[#7EE844]"
+                className="w-4 h-4 accent-[var(--acct-accent)]"
               />
               <span>Bulatkan PO Es ke kelipatan pack (10 kg / pack)</span>
             </label>
@@ -1284,7 +1250,7 @@ export function PoBahanView({
                   onChange={(e) =>
                     setSettings((prev) => ({ ...prev, enableTrend: e.target.checked }))
                   }
-                  className="w-4 h-4 accent-[#7EE844]"
+                  className="w-4 h-4 accent-[var(--acct-accent)]"
                 />
                 <span>Aktifkan penyesuaian tren penjualan mingguan otomatis</span>
               </label>
@@ -1300,9 +1266,10 @@ export function PoBahanView({
           </div>
         </div>
       </InlineExpandBox>
+      )}
 
       {/* 3-Tab MindFlow Electric Lime Switcher */}
-      <div className="acct-seg grid grid-cols-3 w-full">
+      <div className="acct-seg !grid grid-cols-3 w-full">
         <button
           type="button"
           data-active={activeSubTab === 'input'}
@@ -1310,7 +1277,7 @@ export function PoBahanView({
           className="acct-seg-btn justify-center"
         >
           <CalendarDays className="w-3.5 h-3.5" />
-          <span>Input Stok</span>
+          <span>1. Isi stok</span>
         </button>
         <button
           type="button"
@@ -1319,7 +1286,7 @@ export function PoBahanView({
           className="acct-seg-btn justify-center"
         >
           <ShoppingCart className="w-3.5 h-3.5" />
-          <span>Saran PO{calcResult ? ` (${calcResult.orderedItemCount})` : ''}</span>
+          <span>2. Saran PO{calcResult ? ` (${calcResult.orderedItemCount})` : ''}</span>
         </button>
         <button
           type="button"
@@ -1339,9 +1306,9 @@ export function PoBahanView({
           <section className="mf-card p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="acct-h2 text-[15px] acct-ink">Jadwal PO &amp; Sisa Stok</h2>
+                <h2 className="acct-h2 text-[15px] acct-ink">Tanggal</h2>
                 <p className="text-[12px] acct-muted mt-0.5">
-                  Tentukan tanggal sisa stok di gudang dan tanggal barang PO dipakai.
+                  Kapan stok dihitung, dan kapan barang pesanan dipakai.
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -1350,14 +1317,14 @@ export function PoBahanView({
                   onClick={() => applyPoDatePreset(1)}
                   className="acct-btn-outline px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
                 >
-                  PO Besok
+                  Untuk besok
                 </button>
                 <button
                   type="button"
                   onClick={() => applyPoDatePreset(2)}
                   className="acct-btn-outline px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
                 >
-                  PO Lusa
+                  Untuk lusa
                 </button>
               </div>
             </div>
@@ -1365,7 +1332,7 @@ export function PoBahanView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-[11.5px] font-semibold acct-sec mb-1">
-                  Tanggal Sisa Stok (Closing)
+                  Stok dihitung (closing)
                 </label>
                 <input
                   type="date"
@@ -1378,7 +1345,7 @@ export function PoBahanView({
               </div>
               <div>
                 <label className="block text-[11.5px] font-semibold acct-sec mb-1">
-                  Tanggal Target PO (Barang Dipakai)
+                  Barang dipakai
                 </label>
                 <input
                   type="date"
@@ -1393,14 +1360,14 @@ export function PoBahanView({
           </section>
 
           {/* Complete Vertical Stock & Incoming Form */}
-          <section className="mf-card overflow-hidden">
+          <section className="mf-card !p-0">
             <div className="px-4 py-3.5 border-b border-[var(--acct-hairline)] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="acct-h2 text-[15px] acct-ink">
-                  Stok Sisa &amp; Kiriman Masuk ({itemDefs.length} Bahan)
+                  Sisa stok dan kiriman ({itemDefs.length} bahan)
                 </h2>
                 <p className="text-[12px] acct-muted mt-0.5">
-                  Tulis dalam <strong>gram</strong> (misal 2500) atau pakai satuan <strong>kg / pack</strong> (misal 2,5kg atau 3 pack).
+                  Angka saja dibaca <strong>gram</strong> untuk sisa dan <strong>kg</strong> untuk kiriman. Bisa juga ditulis 2,5kg atau 3 pack.
                 </p>
               </div>
               <button
@@ -1419,7 +1386,7 @@ export function PoBahanView({
                 const isIce = Boolean(def.packSizeKg);
 
                 return (
-                  <div key={def.name} className="p-3.5 sm:px-4 space-y-2.5">
+                  <div key={def.name} className="px-4 py-3 space-y-2 lg:space-y-0 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-6">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="min-w-0 flex flex-wrap items-center gap-1.5">
                         {isIce && <Snowflake className="w-4 h-4 acct-lime shrink-0" />}
@@ -1506,14 +1473,14 @@ export function PoBahanView({
               })}
             </div>
 
-            <div className="p-4 border-t border-[var(--acct-hairline)] bg-[var(--acct-bg-subtle)]">
+            <div className="p-3 sticky bottom-[calc(60px+env(safe-area-inset-bottom))] lg:bottom-0 rounded-b-xl border-t acct-border bg-[var(--acct-surface)]">
               <button
                 type="button"
                 onClick={handleCalculate}
                 className="acct-btn-primary w-full py-3 text-[13.5px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Calculator className="w-4 h-4" />
-                <span>Hitung Saran PO Sekarang</span>
+                <span>Hitung saran PO</span>
               </button>
             </div>
           </section>
@@ -1552,7 +1519,7 @@ export function PoBahanView({
                       PO untuk {formatShortDayDateId(calcResult.targetDate)}
                     </h2>
                     <p className="text-[12px] acct-muted mt-0.5 leading-relaxed">
-                      Total rekomendasi <strong className="acct-lime">{formatKg1(calcResult.totalPoKg)} kg</strong> ({calcResult.orderedItemCount} bahan perlu dipesan dari {calcResult.items.length} bahan). Seluruh rumus &amp; rincian akuntansi tampil lengkap di setiap kartu bahan.
+                      Total <strong className="acct-lime">{formatKg1(calcResult.totalPoKg)} kg</strong> untuk {calcResult.orderedItemCount} bahan. Ketuk bahan untuk melihat cara hitungnya.
                     </p>
                   </div>
 
@@ -1563,7 +1530,7 @@ export function PoBahanView({
                       className="acct-btn-outline inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold cursor-pointer"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      <span>Hitung Ulang</span>
+                      <span>Hitung ulang</span>
                     </button>
                     <button
                       type="button"
@@ -1571,7 +1538,7 @@ export function PoBahanView({
                       className="acct-btn-outline inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12px] font-semibold cursor-pointer"
                     >
                       <ClipboardCheck className="w-3.5 h-3.5" />
-                      <span>{showWaPreview ? 'Tutup Teks WA' : 'Lihat Teks WA'}</span>
+                      <span>{showWaPreview ? 'Tutup teks' : 'Lihat teks'}</span>
                     </button>
                     <button
                       type="button"
@@ -1579,7 +1546,7 @@ export function PoBahanView({
                       className="acct-btn-primary flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[12.5px] font-bold cursor-pointer"
                     >
                       {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copied ? 'Tersalin WA' : 'Salin Format WA'}</span>
+                      <span>{copied ? 'Tersalin WA' : 'Salin untuk WhatsApp'}</span>
                     </button>
                   </div>
                 </div>
@@ -1603,77 +1570,54 @@ export function PoBahanView({
                 {poChartData.length > 0 && (
                   <div className="rounded-xl border border-[var(--acct-border)] bg-[var(--acct-bg-subtle)] p-3.5 space-y-2">
                     <div className="text-[12px] font-bold acct-ink">
-                      Grafik Saran Belanja Bahan Terbesar (kg)
+                      Pesanan terbanyak
                     </div>
                     <LimeVerticalBarChart data={poChartData} height={115} />
                   </div>
                 )}
               </section>
 
-              {/* COMPLETE INLINE PO ITEM CARDS (ZERO POPUPS, ZERO TRUNCATION) */}
-              <div className="space-y-3">
+              <div className="panel overflow-hidden">
                 {calcResult.items.map((item) => {
                   const hasOrder = item.poKg > 0;
                   const packStr = formatPackEquiv(item.poKg, item.packSizeKg);
-                  const samplesOpen = Boolean(expandedResultSamples[item.name]);
+                  const isOpen = Boolean(expandedResultSamples[item.name]);
 
                   return (
-                    <article
-                      key={item.name}
-                      className={`mf-card overflow-hidden ${
-                        hasOrder ? 'border-[var(--acct-lime-border)]' : ''
-                      }`}
-                    >
-                      <div className="p-4 space-y-3">
-                        {/* Top row: Name + Badges + Prominent Order Recommendation */}
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {item.packSizeKg && (
-                                <Snowflake className="w-4 h-4 acct-lime shrink-0" />
-                              )}
-                              <h3 className="text-[15px] font-extrabold acct-ink break-words leading-snug">
-                                {item.name}
-                              </h3>
-                              {item.isDerivedFromSambal && (
-                                <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[var(--acct-surface-subtle)] acct-muted">
-                                  Turunan Sambal Matah
-                                </span>
-                              )}
-                              {item.shrinkagePct > 0 && (
-                                <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[var(--acct-lime-soft)] acct-lime">
-                                  Susut +{item.shrinkagePct}%
-                                </span>
-                              )}
-                            </div>
-                            <p className="mt-1 text-[12px] acct-sec leading-relaxed break-words">
-                              {item.reason}
-                            </p>
-                          </div>
+                    <article key={item.name} className="stock-item first:border-t-0" data-open={isOpen}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() =>
+                          setExpandedResultSamples((prev) => ({ ...prev, [item.name]: !prev[item.name] }))
+                        }
+                        className="list-row !border-t-0 cursor-pointer"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="list-name block">{item.name}</span>
+                          <span className="list-meta block">
+                            Butuh {formatKgSmart(item.targetNeedKg)} kg, tersisa {formatKgSmart(item.initialRemainingKg)} kg
+                          </span>
+                        </span>
+                        <span className="text-right shrink-0">
+                          <span className={`list-amount block !text-[16px] ${hasOrder ? 'acct-lime' : 'acct-muted'}`}>
+                            {hasOrder ? `${formatKg1(item.poKg)} kg` : 'Cukup'}
+                          </span>
+                          {packStr && <span className="list-meta block">{packStr}</span>}
+                        </span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`w-[18px] h-[18px] acct-muted shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+                        />
+                      </button>
 
-                          <div className="text-right shrink-0">
-                            <div className="text-[10.5px] font-bold uppercase tracking-wider acct-muted">
-                              Saran Order
-                            </div>
-                            <div
-                              className={`acct-num text-[18px] sm:text-[20px] font-extrabold leading-tight mt-0.5 ${
-                                hasOrder ? 'acct-lime' : 'acct-ink'
-                              }`}
-                            >
-                              {hasOrder ? `${formatKg1(item.poKg)} kg` : 'Cukup'}
-                            </div>
-                            {packStr && (
-                              <div className="text-[11.5px] acct-num font-bold acct-ink mt-0.5">
-                                Setara {packStr} ({item.packSizeKg} kg/pack)
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
+                      {isOpen && (
+                      <div className="stock-detail space-y-4">
+                        <p className="text-[14px] acct-sec leading-relaxed break-words">{item.reason}</p>
                         {/* 4-Cell Complete Stock Flow Grid */}
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           <div className="mf-metric-cell">
-                            <div className="text-[10.5px] font-semibold acct-muted">Sisa + Kiriman</div>
+                            <div className="text-[10.5px] font-semibold acct-muted">Sisa + kiriman</div>
                             <div className="mt-0.5 acct-num text-[13.5px] font-bold acct-ink">
                               {formatKgSmart(item.totalAvailableTodayKg)} kg
                             </div>
@@ -1682,7 +1626,7 @@ export function PoBahanView({
                             </div>
                           </div>
                           <div className="mf-metric-cell">
-                            <div className="text-[10.5px] font-semibold acct-muted">Terpakai Jeda</div>
+                            <div className="text-[10.5px] font-semibold acct-muted">Terpakai sebelum itu</div>
                             <div className="mt-0.5 acct-num text-[13.5px] font-bold acct-warn">
                               {formatKgSmart(item.usedBetweenKg)} kg
                             </div>
@@ -1691,7 +1635,7 @@ export function PoBahanView({
                             </div>
                           </div>
                           <div className="mf-metric-cell">
-                            <div className="text-[10.5px] font-semibold acct-muted">Sisa Awal Target</div>
+                            <div className="text-[10.5px] font-semibold acct-muted">Sisa di hari itu</div>
                             <div className="mt-0.5 acct-num text-[13.5px] font-bold acct-ink">
                               {formatKgSmart(item.initialRemainingKg)} kg
                             </div>
@@ -1700,12 +1644,12 @@ export function PoBahanView({
                             </div>
                           </div>
                           <div className="mf-metric-cell">
-                            <div className="text-[10.5px] font-semibold acct-muted">Kebutuhan Target</div>
+                            <div className="text-[10.5px] font-semibold acct-muted">Kebutuhan</div>
                             <div className="mt-0.5 acct-num text-[13.5px] font-extrabold acct-lime">
                               {formatKgSmart(item.targetNeedKg)} kg
                             </div>
                             <div className="text-[10.5px] acct-muted acct-num">
-                              Avg 7h: {formatKgSmart(item.avg7UsageKg)} kg/hr
+                              Rata-rata 7 hari: {formatKgSmart(item.avg7UsageKg)} kg/hr
                             </div>
                           </div>
                         </div>
@@ -1722,28 +1666,10 @@ export function PoBahanView({
                         {/* Inline Expandable Same-Weekday Reference Samples */}
                         {item.samples.length > 0 && (
                           <div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedResultSamples((prev) => ({
-                                  ...prev,
-                                  [item.name]: !prev[item.name],
-                                }))
-                              }
-                              className="w-full flex items-center justify-between gap-2 rounded-xl border border-[var(--acct-border)] bg-[var(--acct-surface-subtle)] hover:border-[var(--acct-lime-border)] px-3 py-2 text-[12px] font-bold acct-ink cursor-pointer transition-colors"
-                            >
-                              <span>
-                                Referensi Hari {calcResult.targetDayName} Sebelumnya ({item.samples.length} sampel)
-                              </span>
-                              <ChevronDown
-                                className={`w-4 h-4 acct-lime transition-transform duration-200 ${
-                                  samplesOpen ? 'rotate-180' : ''
-                                }`}
-                              />
-                            </button>
-
-                            {samplesOpen && (
-                              <div className="mt-2 rounded-xl border border-[var(--acct-border)] bg-[var(--acct-bg-subtle)] overflow-hidden acct-divide">
+                            <h4 className="text-[14px] font-bold acct-ink">
+                              Pemakaian hari {calcResult.targetDayName} sebelumnya
+                            </h4>
+                                                          <div className="mt-2 rounded-xl border border-[var(--acct-border)] bg-[var(--acct-bg-subtle)] overflow-hidden acct-divide">
                                 {item.samples.map((sp) => (
                                   <div
                                     key={sp.date}
@@ -1765,10 +1691,10 @@ export function PoBahanView({
                                   </div>
                                 ))}
                               </div>
-                            )}
                           </div>
                         )}
                       </div>
+                      )}
                     </article>
                   );
                 })}
@@ -1836,7 +1762,7 @@ export function PoBahanView({
                     onClick={() => setHistoryDayFilter('all')}
                     className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[12px] font-bold border cursor-pointer transition-colors ${
                       historyDayFilter === 'all'
-                        ? 'bg-[#7EE844] border-[#7EE844] text-[#081209]'
+                        ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
                         : 'acct-btn-outline'
                     }`}
                   >
@@ -1849,7 +1775,7 @@ export function PoBahanView({
                       onClick={() => setHistoryDayFilter(dowIdx)}
                       className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[12px] font-bold border cursor-pointer transition-colors ${
                         historyDayFilter === dowIdx
-                          ? 'bg-[#7EE844] border-[#7EE844] text-[#081209]'
+                          ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
                           : 'acct-btn-outline'
                       }`}
                     >

@@ -232,15 +232,15 @@ export function PnlPeriodPickerModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[420px] max-h-[90vh] bg-white dark:bg-[#13224A] border border-[#BFDBFE] dark:border-[#2E4A8F] rounded-3xl overflow-hidden shadow-2xl flex flex-col"
+        className="w-full max-w-[420px] max-h-[90vh] bg-[var(--acct-surface)] border border-[var(--acct-border)] rounded-2xl overflow-hidden shadow-2xl flex flex-col"
       >
         {/* Top Glowing Live Capsule Header */}
         <div
           className="px-4 py-3 text-white flex items-center justify-between gap-2 shrink-0"
-          style={{ background: 'var(--gradient-ember)' }}
+          style={{ background: 'var(--acct-accent)', color: 'var(--acct-accent-fg)' }}
         >
           <div className="min-w-0 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#1D4ED8] dark:bg-[#B81458] border border-white/30 flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-transparent border border-white/30 flex items-center justify-center shrink-0">
               <FileSpreadsheet className="w-4 h-4 text-white" />
             </div>
             <div className="min-w-0">
@@ -250,16 +250,16 @@ export function PnlPeriodPickerModal({
                     ? formatDateId(periodStartIso)
                     : formatDateRangeLabel(periodStartIso, periodEndIso)}
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-[#1E40AF] dark:bg-[#9E114B] border border-white/30 text-white shrink-0">
+                <span className="px-2 py-0.5 rounded-full text-[12px] font-extrabold bg-transparent border border-white/30 text-white shrink-0">
                   {isSingleDay ? '1 Hari' : `${totalSelectedDays} Hari`}
                 </span>
                 {queueTotal > 1 && (
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-white text-[#2563EB] dark:text-[#D81B68] shrink-0">
+                  <span className="px-1.5 py-0.5 rounded-full text-[12px] font-extrabold bg-white text-[#2563EB] dark:text-[#D81B68] shrink-0">
                     {queueIndex + 1}/{queueTotal}
                   </span>
                 )}
               </div>
-              <div className="text-[10px] text-white font-medium truncate">
+              <div className="text-[12px] text-white font-medium truncate">
                 {item.fileName} · Net Sales {formatSignedRupiah(item.report.netSales)}
               </div>
             </div>
@@ -269,7 +269,7 @@ export function PnlPeriodPickerModal({
             type="button"
             onClick={onCancel}
             aria-label="Batal"
-            className="w-7 h-7 rounded-full bg-[#1E40AF] dark:bg-[#9E114B] hover:brightness-110 border border-white/30 flex items-center justify-center text-white shrink-0 cursor-pointer transition-all"
+            className="w-7 h-7 rounded-full bg-transparent hover:brightness-110 border border-white/30 flex items-center justify-center text-white shrink-0 cursor-pointer transition-all"
           >
             <X className="w-4 h-4" />
           </button>
@@ -282,18 +282,18 @@ export function PnlPeriodPickerModal({
               <button
                 type="button"
                 onClick={() => setSelectedYear((y) => y - 1)}
-                className="p-0.5 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
+                className="p-0.5 rounded-lg hover:bg-[var(--acct-surface-hover)] text-[var(--acct-ink-secondary)] cursor-pointer"
                 aria-label="Tahun sebelumnya"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
-              <span className="px-1.5 font-mono font-extrabold text-[11px] text-slate-900 dark:text-white">
+              <span className="px-1.5 font-extrabold text-[12px] text-[var(--acct-ink-secondary)]">
                 {selectedYear}
               </span>
               <button
                 type="button"
                 onClick={() => setSelectedYear((y) => y + 1)}
-                className="p-0.5 rounded-lg hover:bg-[#DBEAFE] dark:hover:bg-[#253E80] text-slate-700 dark:text-white cursor-pointer"
+                className="p-0.5 rounded-lg hover:bg-[var(--acct-surface-hover)] text-[var(--acct-ink-secondary)] cursor-pointer"
                 aria-label="Tahun berikutnya"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
@@ -308,10 +308,10 @@ export function PnlPeriodPickerModal({
                     key={m.num}
                     type="button"
                     onClick={() => setSelectedMonthNum(m.num)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold shrink-0 transition-all cursor-pointer ${
+                    className={`px-2.5 py-1.5 rounded-xl text-[12px] font-extrabold shrink-0 transition-all cursor-pointer ${
                       isSelected
-                        ? 'btn-3d-primary text-white'
-                        : 'btn-3d-soft text-slate-600 dark:text-white'
+                        ? 'btn-3d-primary'
+                        : 'btn-3d-soft text-[var(--acct-ink-secondary)]'
                     }`}
                   >
                     {m.short}
@@ -335,10 +335,10 @@ export function PnlPeriodPickerModal({
                     setEndDay(preset.end);
                     setSelectionPhase('complete');
                   }}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 transition-all cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-full text-[12px] font-bold shrink-0 transition-all cursor-pointer ${
                     isPresetActive
-                      ? 'btn-3d-primary text-white'
-                      : 'btn-3d-soft text-slate-700 dark:text-white'
+                      ? 'btn-3d-primary'
+                      : 'btn-3d-soft text-[var(--acct-ink-secondary)]'
                   }`}
                 >
                   {preset.label}
@@ -359,13 +359,13 @@ export function PnlPeriodPickerModal({
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[10px] font-semibold text-slate-600 dark:text-white mt-1">
+            <div className="flex items-center justify-between text-[12px] font-semibold text-[var(--acct-ink-secondary)] mt-1">
               <span>
                 {selectionPhase === 'awaitingSecond'
                   ? 'Ketuk tanggal kedua untuk rentang, atau langsung Simpan'
                   : 'Ketuk 1× = 1 hari · Ketuk 2 tanggal / geser = rentang'}
               </span>
-              <span className="font-mono text-[#2563EB] dark:text-[#FF3D8B] font-bold">
+              <span className="font-mono text-[var(--acct-accent)] font-bold">
                 {normStartDay === normEndDay
                   ? `Tgl ${normStartDay}`
                   : `Tgl ${normStartDay}–${normEndDay}`}
@@ -416,34 +416,34 @@ export function PnlPeriodPickerModal({
                   }}
                   className={`relative h-11 rounded-2xl flex flex-col items-center justify-center transition-all cursor-pointer border ${
                     isStart || isEnd
-                      ? 'btn-3d-primary text-white scale-[1.03] z-10'
+                      ? 'btn-3d-primary z-10'
                       : isBetween
-                      ? 'bg-[#DBEAFE] dark:bg-[#2B4794] text-[#1D4ED8] dark:text-white border-[#60A5FA] dark:border-[#FF3D8B] shadow-xs'
+                      ? 'bg-[var(--acct-lime-soft)] text-[var(--acct-accent)] border-[var(--acct-lime-border)] shadow-xs'
                       : existingLabel
-                      ? 'btn-3d-soft text-[#1D4ED8] dark:text-white border-[#60A5FA] dark:border-[#FF3D8B]'
-                      : 'btn-3d-soft text-slate-800 dark:text-white'
+                      ? 'btn-3d-soft text-[var(--acct-accent)] border-[var(--acct-lime-border)]'
+                      : 'btn-3d-soft text-[var(--acct-ink-secondary)]'
                   }`}
                 >
                   <span
-                    className={`text-[8px] font-bold uppercase tracking-wider leading-none ${
+                    className={`text-[12px] normal-case font-bold uppercase tracking-wider leading-none ${
                       isStart || isEnd
-                        ? 'text-white'
+                        ? ''
                         : isBetween
-                        ? 'text-[#1D4ED8] dark:text-white'
+                        ? 'text-[var(--acct-accent)]'
                         : isWeekend
-                        ? 'text-rose-500 dark:text-[#FF8A1E]'
-                        : 'text-slate-500 dark:text-white'
+                        ? 'text-[var(--acct-neg)]'
+                        : 'text-[var(--acct-ink-secondary)]'
                     }`}
                   >
                     {dow}
                   </span>
-                  <span className="text-xs sm:text-[13px] font-mono font-extrabold tabular-nums leading-tight mt-0.5">
+                  <span className="text-xs sm:text-[13px] font-extrabold tabular-nums leading-tight mt-0.5">
                     {day}
                   </span>
                   {existingLabel && (
                     <span
                       className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
-                        isStart || isEnd ? 'bg-white' : 'bg-[#2563EB] dark:bg-[#FF3D8B]'
+                        isStart || isEnd ? 'bg-white' : 'bg-[var(--acct-accent)]'
                       }`}
                     />
                   )}
@@ -453,8 +453,8 @@ export function PnlPeriodPickerModal({
           </div>
 
           {overlappingLabels.length > 0 && (
-            <div className="btn-3d-soft rounded-xl px-3 py-2 border border-[#60A5FA] dark:border-[#FF3D8B] flex items-center gap-2 text-[11px] text-[#1E3A8A] dark:text-white">
-              <AlertCircle className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#FF3D8B] shrink-0" />
+            <div className="btn-3d-soft rounded-xl px-3 py-2 border border-[var(--acct-lime-border)] flex items-center gap-2 text-[12px] text-[#1E3A8A] dark:text-white">
+              <AlertCircle className="w-3.5 h-3.5 text-[var(--acct-accent)] shrink-0" />
               <span className="truncate">
                 Beririsan dengan periode tersimpan: <strong>{overlappingLabels.join(', ')}</strong>
               </span>
@@ -466,7 +466,7 @@ export function PnlPeriodPickerModal({
             <button
               type="button"
               onClick={onCancel}
-              className="btn-3d-soft px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-white cursor-pointer"
+              className="btn-3d-soft px-3.5 py-2 rounded-xl text-xs font-bold text-[var(--acct-ink-secondary)] cursor-pointer"
             >
               Batal
             </button>

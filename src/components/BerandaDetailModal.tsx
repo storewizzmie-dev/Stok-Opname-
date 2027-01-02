@@ -224,10 +224,10 @@ export function BerandaDetailModal({
               className="font-display text-base font-bold acct-ink truncate"
             >
               {modalType === 'neg'
-                ? 'Rincian Defisit Stok (Minus)'
+                ? 'Barang yang kurang'
                 : modalType === 'pos'
-                ? 'Rincian Surplus Stok (Lebih)'
-                : 'Rekonsiliasi Selisih Bersih (Net Variance)'}
+                ? 'Barang yang lebih'
+                : 'Selisih akhir'}
             </h2>
             <p className="text-xs acct-muted truncate mt-0.5">{periodLabel}</p>
           </div>
@@ -248,7 +248,7 @@ export function BerandaDetailModal({
               <div className="acct-sheet-subtle p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="text-xs acct-muted font-semibold">
-                    {modalType === 'neg' ? 'Total Nilai Defisit' : 'Total Nilai Surplus'}
+                    {modalType === 'neg' ? 'Total Nilai Kurang' : 'Total Nilai Lebih'}
                   </div>
                   <div
                     className={`acct-num text-xl font-bold mt-0.5 ${
@@ -299,7 +299,7 @@ export function BerandaDetailModal({
                     onChange={(e) => setCategoryFilter(e.target.value)}
                     className="acct-input w-full px-3 py-2 text-xs cursor-pointer"
                   >
-                    <option value="ALL">Semua Area ({activeBaseList.length})</option>
+                    <option value="ALL">Semua Kategori ({activeBaseList.length})</option>
                     {availableCategories.map((cat) => (
                       <option key={cat} value={cat}>
                         {cat}
@@ -383,7 +383,7 @@ export function BerandaDetailModal({
                                       onClick={() => onOpenProductInCekBarang(s.name)}
                                       className="inline-flex items-center gap-1 font-semibold acct-cobalt hover:underline cursor-pointer"
                                     >
-                                      <span>Buka All Item</span>
+                                      <span>Lihat di Semua Barang</span>
                                       <ExternalLink className="w-3 h-3" />
                                     </button>
                                   </div>
@@ -435,7 +435,7 @@ export function BerandaDetailModal({
                       className="acct-row-hover cursor-pointer"
                     >
                       <td className="py-3 px-4 font-semibold acct-ink">
-                        Total Surplus Stok ({countsAndSample.posRowCount} catatan)
+                        Total stok lebih ({countsAndSample.posRowCount} catatan)
                       </td>
                       <td className="py-3 px-4 text-right acct-num font-bold acct-pos whitespace-nowrap">
                         +{formatRupiah(absPos)}
@@ -446,7 +446,7 @@ export function BerandaDetailModal({
                       className="acct-row-hover cursor-pointer"
                     >
                       <td className="py-3 px-4 font-semibold acct-ink">
-                        Total Defisit Stok ({countsAndSample.negRowCount} catatan)
+                        Total stok kurang ({countsAndSample.negRowCount} catatan)
                       </td>
                       <td className="py-3 px-4 text-right acct-num font-bold acct-neg whitespace-nowrap">
                         −{formatRupiah(absNeg)}
@@ -457,7 +457,7 @@ export function BerandaDetailModal({
                       style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
                     >
                       <td className="py-3 px-4 font-bold acct-ink">
-                        Selisih Bersih (Surplus − Defisit)
+                        Selisih akhir (Lebih − Kurang)
                       </td>
                       <td
                         className={`py-3 px-4 text-right acct-num font-bold whitespace-nowrap ${

@@ -229,24 +229,24 @@ export function BerandaKpiDetailPage({
 
   const pageTitle =
     pageType === 'neg'
-      ? 'Buku Pembantu Defisit Stok (Minus)'
+      ? 'Barang yang kurang'
       : pageType === 'pos'
-      ? 'Buku Pembantu Surplus Stok (Lebih)'
+      ? 'Barang yang lebih'
       : pageType === 'pas'
-      ? 'Daftar Item Sesuai Opname (Pas)'
-      : 'Laporan Rekonsiliasi Selisih Bersih';
+      ? 'Barang yang pas'
+      : 'Selisih akhir';
 
   const pageTabs: { id: BerandaKpiPageType; label: string; count: number }[] = [
-    { id: 'neg', label: 'Defisit', count: summary.negProductCount },
-    { id: 'pos', label: 'Surplus', count: summary.posProductCount },
-    { id: 'net', label: 'Rekonsiliasi', count: summary.activeDates.length },
-    { id: 'pas', label: 'Sesuai (Pas)', count: summary.pasProductCount },
+    { id: 'neg', label: 'Kurang', count: summary.negProductCount },
+    { id: 'pos', label: 'Lebih', count: summary.posProductCount },
+    { id: 'net', label: 'Selisih akhir', count: summary.activeDates.length },
+    { id: 'pas', label: 'Pas', count: summary.pasProductCount },
   ];
 
   return (
     <div className="acct-root space-y-5 pb-6">
       {/* ================= STICKY ACCOUNTING TOPBAR ================= */}
-      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3">
+      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 lg:-mt-6 -mx-4 sm:-mx-6 lg:-mx-7 px-4 sm:px-6 lg:px-7 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -255,18 +255,18 @@ export function BerandaKpiDetailPage({
               className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Beranda</span>
+              <span>Kembali</span>
             </button>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] acct-muted truncate">
+              <div className="hidden">
                 <span>Beranda</span>
                 <span aria-hidden="true">/</span>
                 <span className="font-semibold acct-sec truncate">
                   {pageTitle}
                 </span>
               </div>
-              <h1 className="font-display font-bold text-sm sm:text-base acct-ink truncate">
+              <h1 className="font-bold text-[18px] leading-snug acct-ink">
                 {pageTitle}
               </h1>
             </div>
@@ -304,7 +304,7 @@ export function BerandaKpiDetailPage({
           <div className="text-xs acct-muted acct-num">
             {pageType === 'neg' && (
               <>
-                Total Defisit:{' '}
+                Total Kurang:{' '}
                 <strong className="acct-neg">
                   −{formatRupiah(Math.abs(summary.totalNeg))}
                 </strong>
@@ -312,7 +312,7 @@ export function BerandaKpiDetailPage({
             )}
             {pageType === 'pos' && (
               <>
-                Total Surplus:{' '}
+                Total Lebih:{' '}
                 <strong className="acct-pos">
                   +{formatRupiah(Math.abs(summary.totalPos))}
                 </strong>
@@ -320,7 +320,7 @@ export function BerandaKpiDetailPage({
             )}
             {pageType === 'net' && (
               <>
-                Selisih Bersih:{' '}
+                Selisih akhir:{' '}
                 <strong
                   className={
                     summary.netTotal < -0.5
@@ -355,7 +355,7 @@ export function BerandaKpiDetailPage({
           <section className="acct-sheet overflow-hidden">
             <div className="px-4 sm:px-6 py-4 border-b acct-border">
               <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
-                Ikhtisar Rekonsiliasi Persediaan (Surplus vs Defisit)
+                Lebih dikurangi kurang
               </h2>
               <p className="text-xs acct-muted mt-0.5">
                 Perbandingan posisi kredit (kelebihan fisik) terhadap debit
@@ -389,10 +389,10 @@ export function BerandaKpiDetailPage({
                     </td>
                     <td className="py-3.5 px-2">
                       <div className="text-[13px] font-semibold acct-ink group-hover:underline">
-                        Total Surplus Stok (Hitungan Gudang &gt; Sistem ESB)
+                        Total stok lebih (Hitungan Gudang &gt; Sistem ESB)
                       </div>
                       <div className="text-xs acct-muted mt-0.5">
-                        Klik untuk membuka daftar rincian barang surplus
+                        Klik untuk membuka daftar rincian barang lebih
                       </div>
                     </td>
                     <td className="py-3.5 px-2 text-right acct-num text-xs acct-sec">
@@ -412,10 +412,10 @@ export function BerandaKpiDetailPage({
                     </td>
                     <td className="py-3.5 px-2">
                       <div className="text-[13px] font-semibold acct-ink group-hover:underline">
-                        Total Defisit Stok (Hitungan Gudang &lt; Sistem ESB)
+                        Total stok kurang (Hitungan Gudang &lt; Sistem ESB)
                       </div>
                       <div className="text-xs acct-muted mt-0.5">
-                        Klik untuk membuka daftar rincian barang defisit
+                        Klik untuk membuka daftar rincian barang kurang
                       </div>
                     </td>
                     <td className="py-3.5 px-2 text-right acct-num text-xs acct-sec">
@@ -436,13 +436,13 @@ export function BerandaKpiDetailPage({
                     </td>
                     <td className="py-3.5 px-2">
                       <div className="text-[13px] font-bold acct-ink">
-                        Selisih Bersih Periode (Surplus − Defisit)
+                        Selisih akhir (Lebih − Kurang)
                       </div>
                       <div className="text-xs acct-muted mt-0.5">
                         {summary.netTotal < -0.5
-                          ? 'Posisi net defisit — total kekurangan lebih besar daripada surplus'
+                          ? 'Lebih banyak barang yang kurang daripada yang lebih'
                           : summary.netTotal > 0.5
-                          ? 'Posisi net surplus — surplus menutup defisit, namun item defisit tetap perlu diaudit'
+                          ? 'Nilai yang lebih menutup yang kurang, tetapi barang kurang tetap perlu dicek'
                           : 'Seimbang tepat Rp 0'}
                       </div>
                     </td>
@@ -472,7 +472,7 @@ export function BerandaKpiDetailPage({
             <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
-                  Rekapitulasi Rekonsiliasi per Tanggal
+                  Selisih per tanggal
                 </h2>
                 <p className="text-xs acct-muted mt-0.5">
                   Klik tanggal untuk memeriksa detail seluruh item pada laporan
@@ -534,8 +534,8 @@ export function BerandaKpiDetailPage({
                     <th className="acct-th py-2.5 pl-6 pr-2">Tanggal Opname</th>
                     <th className="acct-th py-2.5 px-2 text-right">Selisih</th>
                     <th className="acct-th py-2.5 px-2 text-right">Pas</th>
-                    <th className="acct-th py-2.5 px-2 text-right">Surplus (+)</th>
-                    <th className="acct-th py-2.5 px-2 text-right">Defisit (−)</th>
+                    <th className="acct-th py-2.5 px-2 text-right">Lebih (+)</th>
+                    <th className="acct-th py-2.5 px-2 text-right">Kurang (−)</th>
                     <th className="acct-th py-2.5 pl-2 pr-6 text-right">
                       Net Harian (Rp)
                     </th>
@@ -598,11 +598,11 @@ export function BerandaKpiDetailPage({
             <div>
               <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
                 {pageType === 'net'
-                  ? 'Rincian Item dengan Selisih Bersih'
-                  : 'Buku Pembantu Rincian Barang'}
+                  ? 'Rincian Item dengan Selisih akhir'
+                  : 'Daftar barang'}
               </h2>
               <p className="text-xs acct-muted mt-0.5">
-                Klik baris barang untuk membuka jurnal opname per tanggal
+                Ketuk barang untuk melihat riwayat per tanggal
               </p>
             </div>
 
@@ -658,7 +658,7 @@ export function BerandaKpiDetailPage({
                 className="acct-input w-full px-3 py-2 text-xs sm:text-[13px] font-medium cursor-pointer"
               >
                 <option value="ALL">
-                  Semua Area ({itemsForPage.length})
+                  Semua Kategori ({itemsForPage.length})
                 </option>
                 {availableCategories.map((cat) => (
                   <option key={cat} value={cat}>
@@ -679,9 +679,9 @@ export function BerandaKpiDetailPage({
               >
                 <option value="largest">
                   {pageType === 'neg'
-                    ? 'Defisit Terbesar'
+                    ? 'Kurang terbesar'
                     : pageType === 'pos'
-                    ? 'Surplus Terbesar'
+                    ? 'Lebih terbesar'
                     : pageType === 'pas'
                     ? 'Hari Pas Terbanyak'
                     : 'Dampak Net Terbesar'}
@@ -1003,7 +1003,7 @@ export function BerandaKpiDetailPage({
                 onClick={() => onOpenProductInCekBarang(selectedItem.stat.name)}
                 className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
               >
-                <span>Buka Lengkap di All Item</span>
+                <span>Lihat di Semua Barang</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </button>
               <button

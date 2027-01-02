@@ -77,7 +77,7 @@ export const INFO_GUIDES: Record<InfoGuideKey, InfoGuideData> = {
       },
       {
         label: 'Angka di kanan',
-        text: 'Hasil gabungan bagian itu. Merah artinya secara total masih Kurang, Hijau artinya masih Lebih.',
+        text: 'Hasil gabungan bagian itu. Merah artinya secara total masih Kurang, Biru artinya masih Lebih.',
       },
       {
         label: 'Ketuk nama bagian',
