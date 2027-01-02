@@ -246,16 +246,20 @@ export const DayBars: React.FC<{
   diverging?: boolean;
   height?: number;
   format: (v: number) => string;
-}> = ({ data, selectedKey, onSelect, diverging, height = 190, format }) => {
+  /** Tulis angka di atas batang bila cukup lebar; batang terpilih selalu diberi angka. */
+  formatValue?: (v: number) => string;
+  reference?: { value: number; label: string };
+}> = ({ data, selectedKey, onSelect, diverging, height = 190, format, formatValue, reference }) => {
   const id = useId().replace(/:/g, '');
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const B = 22;
-  const ih = height - B - 6;
+  const T = formatValue ? 24 : 6;
+  const ih = height - B - T;
   const max = Math.max(1, ...data.map((d) => Math.abs(d.value)));
   const hasNeg = diverging && data.some((d) => d.value < 0);
   const hasPos = !diverging || data.some((d) => d.value > 0);
-  const zero = hasNeg && hasPos ? 6 + ih / 2 : hasNeg ? 6 : 6 + ih;
+  const zero = hasNeg && hasPos ? T + ih / 2 : hasNeg ? T : T + ih;
   const scale = hasNeg && hasPos ? ih / 2 / max : ih / max;
   const slot = width / Math.max(1, data.length);
   const bw = Math.min(26, Math.max(3, slot - (slot > 14 ? 6 : 2)));
@@ -308,6 +312,26 @@ export const DayBars: React.FC<{
               </g>
             );
           })}
+          {reference && reference.value > 0 && !diverging && (
+            <g pointerEvents="none">
+              <line x1="0" x2={width} y1={zero - reference.value * scale} y2={zero - reference.value * scale} stroke="var(--acct-ink)" strokeWidth="1.25" strokeDasharray="6 5" opacity="0.7" />
+            </g>
+          )}
+          {formatValue &&
+            data.map((d, i) =>
+              slot >= 34 || selectedKey === d.key ? (
+                <text
+                  key={d.key}
+                  x={Math.min(width - 16, Math.max(16, i * slot + slot / 2))}
+                  y={zero - Math.abs(d.value) * scale - 7}
+                  textAnchor="middle"
+                  pointerEvents="none"
+                  className={selectedKey === d.key ? 'bar-value is-on' : 'bar-value'}
+                >
+                  {formatValue(d.value)}
+                </text>
+              ) : null
+            )}
         </svg>
       )}
       {hover !== null && data[hover] && (
