@@ -1097,7 +1097,7 @@ export function formatShortRupiahTag(amount: number): string {
   return '';
 }
 
-export function formatRupiah(amount: number, includeShort = true): string {
+export function formatRupiah(amount: number, includeShort = false): string {
   if (!Number.isFinite(amount)) return 'Rp 0';
   const abs = Math.round(Math.abs(amount));
   const base = `Rp ${abs.toLocaleString('id-ID', {
@@ -1107,7 +1107,7 @@ export function formatRupiah(amount: number, includeShort = true): string {
 }
 
 export function formatCompactRupiah(amount: number): string {
-  return formatRupiah(amount, true);
+  return formatRupiah(amount, false);
 }
 
 export function formatExactRupiah(amount: number, isUnitPrice = false): string {

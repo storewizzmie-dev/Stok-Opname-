@@ -21,7 +21,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { ProgressRingMetric } from './MindflowVisuals';
+import { PageBar, StatCell } from './MindflowVisuals';
 
 export interface KedatanganItem {
   id: string;
@@ -1993,7 +1993,7 @@ export function PengaturanPoImageUploader({
   };
 
   return (
-    <div className="w-full max-w-3xl mx-auto space-y-3">
+    <div className="w-full space-y-3">
       <input
         ref={imgInputRef}
         type="file"
@@ -2003,18 +2003,18 @@ export function PengaturanPoImageUploader({
         onChange={handleImageChange}
       />
 
-      <div className="flex flex-col items-center gap-2.5">
+      <div>
         <button
           type="button"
           disabled={isScanning}
           onClick={() => imgInputRef.current?.click()}
-          className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-[11px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-sm font-bold shadow-xs cursor-pointer transition-colors disabled:opacity-60"
+          className="acct-btn-outline w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 text-[14px] cursor-pointer disabled:opacity-60"
         >
           <ImagePlus className="w-4 h-4 shrink-0" />
           <span>
             {isScanning
-              ? 'Sedang Membaca Gambar PO...'
-              : 'Upload Gambar Kedatangan (Bisa Banyak Sekaligus)'}
+              ? 'Membaca foto…'
+              : 'Pilih foto PO'}
           </span>
         </button>
       </div>
@@ -2030,7 +2030,7 @@ export function PengaturanPoImageUploader({
           {isScanning && (
             <div className="w-full h-1.5 rounded-full bg-[#EAE4DB] dark:bg-[#2D2824] overflow-hidden">
               <div
-                className="h-full bg-[#C93622] transition-all duration-200"
+                className="h-full bg-[var(--acct-accent)] transition-all duration-200"
                 style={{ width: `${ocrProgress}%` }}
               />
             </div>
@@ -3146,8 +3146,8 @@ export function KedatanganView({
             onClick={() => handleToggleDone(x.id)}
             className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
               x.done
-                ? 'bg-[#7EE844] border-[#7EE844] text-[#081209]'
-                : 'border-[var(--acct-border-strong)] bg-[var(--acct-surface)] hover:border-[#7EE844]'
+                ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
+                : 'border-[var(--acct-border-strong)] bg-[var(--acct-surface)] hover:border-[var(--acct-accent)]'
             }`}
             title={x.done ? 'Tandai belum diterima' : 'Tandai sudah diterima'}
           >
@@ -3240,35 +3240,22 @@ export function KedatanganView({
         onChange={handleInlineImageChange}
       />
 
-      {/* MindFlow Hero Card + 3 Circular Progress Rings */}
-      <section className="mf-hero-card p-4 sm:p-5 space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
-              Penerimaan &amp; Jadwal Supplier
-            </div>
-            <h1 className="acct-h1 text-[20px] sm:text-[23px] acct-ink mt-0.5 break-words">
-              Kedatangan Barang
-            </h1>
-            <p className="text-[12.5px] acct-muted mt-1 leading-relaxed">
-              Seluruh daftar kiriman, nama barang, jumlah satuan, dan checklist penerimaan tampil lengkap langsung di halaman ini.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+      <PageBar
+        actions={
+          <>
             <button
               type="button"
               onClick={() => setShowInlineDateFilter((v) => !v)}
-              className={`acct-btn-outline inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer ${
+              className={`acct-btn-outline inline-flex items-center justify-center gap-1.5 px-3 text-[14px] font-semibold cursor-pointer ${
                 selectedDate !== 'ALL' || showInlineDateFilter
                   ? 'border-[var(--acct-lime-border)] acct-lime font-bold'
                   : ''
               }`}
             >
-              <CalendarDays className="w-3.5 h-3.5 acct-lime shrink-0" />
+              <CalendarDays className="w-4 h-4 acct-lime shrink-0" />
               <span>
                 {selectedDate === 'ALL'
-                  ? 'Filter Tanggal'
+                  ? 'Tanggal'
                   : `${formatArrivalDateCompact(selectedDate).dayNum} ${
                       formatArrivalDateCompact(selectedDate).monthShort
                     }`}
@@ -3281,103 +3268,59 @@ export function KedatanganView({
                 if (showQuickAdd) setShowQuickAdd(false);
                 else handleOpenQuickAddForShipment();
               }}
-              className={`acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer ${
+              className={`acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 text-[14px] font-semibold cursor-pointer ${
                 showQuickAdd ? 'border-[var(--acct-lime-border)] acct-lime' : ''
               }`}
             >
-              <Plus className="w-3.5 h-3.5" />
-              <span>{showQuickAdd ? 'Tutup Form' : 'Input Manual'}</span>
+              <Plus className="w-4 h-4" />
+              <span>{showQuickAdd ? 'Tutup' : 'Tambah manual'}</span>
             </button>
 
             <button
               type="button"
               disabled={isScanning}
               onClick={() => inlineImgInputRef.current?.click()}
-              className="acct-btn-primary flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[12.5px] font-bold min-h-[40px] cursor-pointer disabled:opacity-60"
+              className="acct-btn-primary flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 text-[14px] font-bold cursor-pointer disabled:opacity-60"
             >
-              <ImagePlus className="w-3.5 h-3.5" />
-              <span>{isScanning ? 'Membaca...' : 'Scan Foto PO'}</span>
+              <ImagePlus className="w-4 h-4" />
+              <span>{isScanning ? 'Membaca…' : 'Foto PO'}</span>
             </button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        {stats.total === 0
+          ? 'Catat barang yang akan datang, lalu centang saat barangnya tiba.'
+          : stats.pendingCount > 0
+          ? `${stats.pendingCount} barang belum datang dari ${activePendingShipmentsCount} kiriman. Centang saat barangnya tiba.`
+          : 'Semua barang sudah diterima.'}
+      </PageBar>
 
-        {/* 3 Circular Progress Rings */}
-        <div className="grid grid-cols-3 gap-2 sm:gap-3">
-          <ProgressRingMetric
-            percent={completionPct}
-            centerText={`${completionPct}%`}
-            centerSub={`${stats.doneCount}/${stats.total}`}
-            label="Sudah Diterima"
-            detail={`${stats.pendingCount} barang menunggu`}
-            tone="lime"
-            size={84}
-            onClick={() => setStatusFilter('DONE')}
-          />
-          <ProgressRingMetric
-            percent={stats.todayTomorrowPending > 0 ? Math.max(15, soonPct) : 100}
-            centerText={`${stats.todayTomorrowPending}`}
-            centerSub="barang"
-            label="Hari Ini & Besok"
-            detail={
-              stats.upcomingPendingDate
-                ? `Terdekat ${stats.upcomingPendingDate.compact.dayNum} ${stats.upcomingPendingDate.compact.monthShort}`
-                : 'Tidak ada jadwal dekat'
-            }
-            tone={stats.todayTomorrowPending > 0 ? 'warn' : 'lime'}
-            size={84}
-            onClick={() => setStatusFilter('PENDING')}
-          />
-          <ProgressRingMetric
-            percent={stats.overduePending > 0 ? Math.max(15, overduePct) : 100}
-            centerText={`${stats.overduePending}`}
-            centerSub="lewat"
-            label="Lewat Jadwal"
-            detail={stats.overduePending > 0 ? 'Perlu cek supplier' : 'Semua tepat waktu'}
-            tone={stats.overduePending > 0 ? 'neg' : 'lime'}
-            size={84}
-            onClick={() => setStatusFilter('PENDING')}
-          />
-        </div>
-
-        {/* 4 Detailed Stat Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <div className="mf-metric-cell">
-            <div className="text-[11px] font-semibold acct-muted">Kiriman Menunggu</div>
-            <div className="mt-1 acct-num text-[17px] font-extrabold acct-ink">
-              {activePendingShipmentsCount} kiriman
-            </div>
-            <div className="text-[11px] acct-muted mt-0.5">
-              Dari {allShipmentGroups.length} total kiriman terjadwal
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[11px] font-semibold acct-muted">Belum Diterima</div>
-            <div className="mt-1 acct-num text-[17px] font-extrabold acct-warn">
-              {stats.pendingCount} barang
-            </div>
-            <div className="text-[11px] acct-muted mt-0.5">
-              Siap dicentang langsung saat tiba
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[11px] font-semibold acct-muted">Supplier Terdaftar</div>
-            <div className="mt-1 acct-num text-[17px] font-extrabold acct-ink">
-              {stats.sortedSuppliers.length} supplier
-            </div>
-            <div className="text-[11px] acct-muted mt-0.5">
-              Terbagi di {stats.sortedDates.length} tanggal kedatangan
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[11px] font-semibold acct-muted">Sudah Diterima</div>
-            <div className="mt-1 acct-num text-[17px] font-extrabold acct-lime">
-              {stats.doneCount} barang
-            </div>
-            <div className="text-[11px] acct-muted mt-0.5">
-              {completionPct}% selesai dari {stats.total} item
-            </div>
-          </div>
-        </div>
+      <section aria-label="Ringkasan kedatangan" className="stat-strip is-three grid-cols-3">
+        <StatCell
+          label="Lewat jadwal"
+          value={`${stats.overduePending}`}
+          note={stats.overduePending > 0 ? 'Hubungi supplier' : 'Tidak ada yang telat'}
+          tone={stats.overduePending > 0 ? 'neg' : 'neutral'}
+          onClick={() => setStatusFilter('PENDING')}
+        />
+        <StatCell
+          label="Hari ini & besok"
+          value={`${stats.todayTomorrowPending}`}
+          note={
+            stats.upcomingPendingDate
+              ? `Terdekat ${stats.upcomingPendingDate.compact.dayNum} ${stats.upcomingPendingDate.compact.monthShort}`
+              : 'Belum ada jadwal'
+          }
+          tone={stats.todayTomorrowPending > 0 ? 'warn' : 'neutral'}
+          onClick={() => setStatusFilter('PENDING')}
+        />
+        <StatCell
+          label="Sudah diterima"
+          value={`${stats.doneCount} dari ${stats.total}`}
+          note={`${completionPct}% selesai`}
+          tone="lime"
+          onClick={() => setStatusFilter('DONE')}
+        />
       </section>
 
       {/* Inline Date Filter Panel (Zero Popup) */}
@@ -3404,12 +3347,12 @@ export function KedatanganView({
               onClick={() => handlePickDateFromModal('ALL')}
               className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
                 selectedDate === 'ALL'
-                  ? 'bg-[#7EE844] border-[#7EE844] text-[#081209]'
+                  ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
                   : 'border-[var(--acct-border)] bg-[var(--acct-surface-subtle)] hover:border-[var(--acct-lime-border)]'
               }`}
             >
               <div className="text-[12.5px] font-bold">Semua Tanggal</div>
-              <div className={`text-[11px] mt-0.5 ${selectedDate === 'ALL' ? 'text-[#081209]/80' : 'acct-muted'}`}>
+              <div className={`text-[11px] mt-0.5 ${selectedDate === 'ALL' ? 'text-[var(--acct-accent-fg)] opacity-80' : 'acct-muted'}`}>
                 {stats.total} barang · {stats.pendingCount} menunggu
               </div>
             </button>
@@ -3422,14 +3365,14 @@ export function KedatanganView({
                   onClick={() => handlePickDateFromModal(d.dt)}
                   className={`rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#7EE844] border-[#7EE844] text-[#081209]'
+                      ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
                       : 'border-[var(--acct-border)] bg-[var(--acct-surface-subtle)] hover:border-[var(--acct-lime-border)]'
                   }`}
                 >
                   <div className="text-[12.5px] font-bold leading-snug">
                     {d.compact.dayNum} {d.compact.monthShort} {d.dt.slice(0, 4)}
                   </div>
-                  <div className={`text-[11px] mt-0.5 leading-snug ${active ? 'text-[#081209]/80 font-semibold' : 'acct-muted'}`}>
+                  <div className={`text-[11px] mt-0.5 leading-snug ${active ? 'text-[var(--acct-accent-fg)] opacity-80 font-semibold' : 'acct-muted'}`}>
                     {d.rel.label} · {d.pending > 0 ? `${d.pending} sisa` : `${d.done} selesai`}
                   </div>
                 </button>
@@ -3444,9 +3387,6 @@ export function KedatanganView({
         <section className="mf-card p-4 sm:p-5 space-y-3.5 border-[var(--acct-lime-border)]">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
-                Input Jadwal Manual
-              </div>
               <h2 className="text-[15px] font-bold acct-ink mt-0.5">
                 Tambah Barang Kedatangan
               </h2>
@@ -3561,7 +3501,7 @@ export function KedatanganView({
           {isScanning && (
             <div className="w-full h-2 rounded-full bg-[var(--acct-track)] overflow-hidden">
               <div
-                className="h-full bg-[#7EE844] transition-all duration-200 rounded-full"
+                className="h-full bg-[var(--acct-accent)] transition-all duration-200 rounded-full"
                 style={{ width: `${ocrProgress}%` }}
               />
             </div>
@@ -3606,10 +3546,10 @@ export function KedatanganView({
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
             <h2 className="acct-h2 text-[17px] acct-ink">
-              Belum Ada Jadwal Kedatangan
+              Belum ada jadwal kedatangan
             </h2>
             <p className="text-[12.5px] acct-muted leading-relaxed">
-              Scan foto tabel Purchase Order atau tambahkan barang manual agar seluruh kiriman supplier, tanggal tiba, dan checklist penerimaan tampil lengkap di sini.
+              Foto tabel PO untuk mengisi otomatis, atau tambah barang satu per satu.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -3619,7 +3559,7 @@ export function KedatanganView({
               className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] font-bold cursor-pointer"
             >
               <ImagePlus className="w-4 h-4" />
-              <span>Scan Foto PO</span>
+              <span>Foto PO</span>
             </button>
             <button
               type="button"
@@ -3627,7 +3567,7 @@ export function KedatanganView({
               className="acct-btn-outline inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] font-semibold cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Input Manual</span>
+              <span>Tambah manual</span>
             </button>
           </div>
         </section>
@@ -3814,7 +3754,7 @@ export function KedatanganView({
                       {showDateDivider && (
                         <div className="px-1 pt-1 flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-[#7EE844]" />
+                            <span className="w-2 h-2 rounded-full bg-[var(--acct-accent)]" />
                             <span className="text-[12px] font-bold uppercase tracking-wider acct-ink">
                               {g.compact.fullText}
                             </span>
@@ -3893,10 +3833,10 @@ export function KedatanganView({
                             <div
                               className={`h-full rounded-full transition-all duration-300 ${
                                 allDone
-                                  ? 'bg-[#7EE844]'
+                                  ? 'bg-[var(--acct-accent)]'
                                   : isOverdue
                                   ? 'bg-[#FF6B6B]'
-                                  : 'bg-[#7EE844]'
+                                  : 'bg-[var(--acct-accent)]'
                               }`}
                               style={{ width: `${pct}%` }}
                             />

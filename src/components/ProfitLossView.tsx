@@ -16,7 +16,13 @@ import {
   formatPnlPeriodRange,
   formatSignedRupiah,
 } from '../lib/profitLoss';
-import { LimeVerticalBarChart, ProgressRingMetric } from './MindflowVisuals';
+import { LimeVerticalBarChart, PageBar, StatCell } from './MindflowVisuals';
+
+/** Rp 412.500.000 menjadi "412,5 jt" untuk label grafik. */
+const formatJuta = (v: number) =>
+  Math.abs(v) >= 1e6
+    ? `${(v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 })} jt`
+    : formatSignedRupiah(v);
 
 type SectionFilter = 'all' | PnlSection;
 
@@ -125,44 +131,11 @@ export function ProfitLossView({
   if (!report) {
     return (
       <div className="acct-root">
-        <section className="mf-hero-card space-y-5">
-          <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-[var(--acct-lime-soft)] border border-[var(--acct-lime-border)] flex items-center justify-center shrink-0">
-              <Percent className="w-5 h-5 acct-lime" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[12px] font-bold acct-lime">
-                Laporan Laba Rugi (Income Statement)
-              </div>
-              <h1 className="acct-h1 text-[20px] sm:text-[23px] acct-ink mt-0.5">
-                Belum Ada Data Laba Rugi
-              </h1>
-              <p className="text-[13px] acct-sec mt-1.5 leading-relaxed max-w-2xl">
-                Upload file Excel <strong>Profit Loss Consolidation Report</strong> dari sistem ESB melalui menu <strong>Pengaturan</strong>. Periode, persentase tiap biaya terhadap Penjualan Bersih (Net Sales), dan laba bersih akan langsung dihitung otomatis.
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="mf-metric-cell space-y-1">
-              <div className="text-[13px] font-bold acct-lime">1. Periode Otomatis</div>
-              <p className="text-[12px] acct-sec leading-relaxed">
-                Tanggal awal &amp; akhir periode dibaca langsung dari file Excel tanpa perlu input manual.
-              </p>
-            </div>
-            <div className="mf-metric-cell space-y-1">
-              <div className="text-[13px] font-bold acct-lime">2. Persentase Akuntansi</div>
-              <p className="text-[12px] acct-sec leading-relaxed">
-                Setiap pos otomatis dihitung porsinya dibagi Penjualan Bersih (Net Sales).
-              </p>
-            </div>
-            <div className="mf-metric-cell space-y-1">
-              <div className="text-[13px] font-bold acct-lime">3. Penjelasan Lengkap Inline</div>
-              <p className="text-[12px] acct-sec leading-relaxed">
-                Semua nominal, rumus, arti istilah, dan perbandingan bulan lalu tampil lengkap langsung di halaman.
-              </p>
-            </div>
-          </div>
+        <section className="panel px-6 py-12 text-center">
+          <h2 className="text-[18px] font-bold acct-ink">Belum ada data laba rugi</h2>
+          <p className="text-[14px] acct-sec mt-2 mx-auto max-w-md leading-relaxed">
+            Tekan Upload di kanan atas, lalu pilih file <strong>Profit Loss Consolidation Report</strong> dari ESB. Periodenya terbaca otomatis.
+          </p>
         </section>
       </div>
     );
@@ -171,7 +144,6 @@ export function ProfitLossView({
   const netSales = report.netSales || 0;
   const pctOfSales = (v: number) => (netSales > 0 ? (v / netSales) * 100 : 0);
   const cogsPct = pctOfSales(report.totalCogs);
-  const grossPct = pctOfSales(report.grossProfit);
   const opexPct = pctOfSales(report.totalOpex);
   const netPct = pctOfSales(report.netProfit);
 
@@ -180,7 +152,7 @@ export function ProfitLossView({
       key: 'sales',
       label: 'Penjualan',
       value: Math.abs(report.netSales),
-      displayValue: formatSignedRupiah(report.netSales),
+      displayValue: formatJuta(report.netSales),
       tone: 'lime' as const,
       active: sectionFilter === 'revenue',
     },
@@ -188,30 +160,30 @@ export function ProfitLossView({
       key: 'cogs',
       label: 'HPP',
       value: Math.abs(report.totalCogs),
-      displayValue: formatSignedRupiah(report.totalCogs),
-      tone: 'warn' as const,
+      displayValue: formatJuta(report.totalCogs),
+      tone: 'neutral' as const,
       active: sectionFilter === 'cogs',
     },
     {
       key: 'gross',
-      label: 'Laba Kotor',
+      label: 'Laba kotor',
       value: Math.abs(report.grossProfit),
-      displayValue: formatSignedRupiah(report.grossProfit),
+      displayValue: formatJuta(report.grossProfit),
       tone: report.grossProfit >= 0 ? ('lime' as const) : ('neg' as const),
     },
     {
       key: 'opex',
-      label: 'Operasional',
+      label: 'Biaya',
       value: Math.abs(report.totalOpex),
-      displayValue: formatSignedRupiah(report.totalOpex),
-      tone: 'neg' as const,
+      displayValue: formatJuta(report.totalOpex),
+      tone: 'neutral' as const,
       active: sectionFilter === 'opex',
     },
     {
       key: 'net',
-      label: 'Laba Bersih',
+      label: 'Laba bersih',
       value: Math.abs(report.netProfit),
-      displayValue: formatSignedRupiah(report.netProfit),
+      displayValue: formatJuta(report.netProfit),
       tone: report.netProfit >= 0 ? ('lime' as const) : ('neg' as const),
       active: sectionFilter === 'other',
     },
@@ -223,23 +195,9 @@ export function ProfitLossView({
 
   return (
     <div className="acct-root space-y-4">
-      {/* ================= 1. HERO ANALYTICS + 3 CIRCULAR MARGIN RINGS ================= */}
-      <section className="mf-hero-card space-y-5">
-        <div className="flex flex-col md:flex-row md:items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="text-[12px] font-semibold acct-lime">
-              {report.branchName || 'Laporan Laba Rugi'} ·{' '}
-              {formatPnlPeriodRange(report)}
-            </div>
-            <h1 className="acct-h1 text-[20px] sm:text-[24px] acct-ink leading-tight">
-              Laporan Laba &amp; Rugi Lengkap
-            </h1>
-            <p className="text-[12.5px] acct-sec leading-snug">
-              Semua angka, persentase dari Penjualan Bersih, perbandingan bulan lalu, dan rumus ditampilkan lengkap tanpa dipotong.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <PageBar
+        actions={
+          <>
             {allReportKeys.length > 1 && (
               <select
                 value={resolvedKey}
@@ -263,14 +221,17 @@ export function ProfitLossView({
             <button
               type="button"
               onClick={() => setConfirmDeleteInline((prev) => !prev)}
-              className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-2 text-[12px] acct-neg cursor-pointer"
+              className="acct-btn-outline inline-flex items-center gap-1.5 justify-center px-4 text-[14px] cursor-pointer"
               title="Hapus periode ini"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              <span>Hapus Periode</span>
+              <span>Hapus periode ini</span>
             </button>
-          </div>
-        </div>
+          </>
+        }
+      >
+        Periode <strong className="acct-ink">{formatPnlPeriodRange(report)}</strong>. Persen dihitung dari penjualan bersih.
+      </PageBar>
 
         {/* Inline Delete Confirmation (No Popup!) */}
         {confirmDeleteInline && (
@@ -301,82 +262,24 @@ export function ProfitLossView({
           </div>
         )}
 
-        {/* 3 Circular Margin Progress Rings */}
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-          <ProgressRingMetric
-            percent={Math.max(0, grossPct)}
-            centerText={`${grossPct.toFixed(1).replace('.', ',')}%`}
-            centerSub="Gross"
-            label="Margin Kotor"
-            detail={formatSignedRupiah(report.grossProfit)}
-            tone={report.grossProfit >= 0 ? 'lime' : 'neg'}
-          />
-          <ProgressRingMetric
-            percent={Math.max(0, Math.abs(cogsPct))}
-            centerText={`${Math.abs(cogsPct).toFixed(1).replace('.', ',')}%`}
-            centerSub="HPP"
-            label="Modal Bahan"
-            detail={formatSignedRupiah(report.totalCogs)}
-            tone={Math.abs(cogsPct) <= 45 ? 'lime' : 'warn'}
-          />
-          <ProgressRingMetric
-            percent={Math.max(0, Math.abs(netPct))}
-            centerText={`${netPct.toFixed(1).replace('.', ',')}%`}
-            centerSub={report.netProfit >= 0 ? 'Laba' : 'Rugi'}
-            label="Margin Bersih"
-            detail={formatSignedRupiah(report.netProfit)}
-            tone={report.netProfit >= 0 ? 'lime' : 'neg'}
-          />
-        </div>
-
-        {/* Complete 4-Column Financial Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-          <div className="mf-metric-cell">
-            <div className="text-[11.5px] acct-muted">Penjualan Bersih (Net Sales)</div>
-            <div className="acct-num text-[17px] font-extrabold acct-ink mt-0.5 break-words">
-              {formatSignedRupiah(report.netSales)}
-            </div>
-            <div className="text-[11.5px] acct-lime font-semibold mt-0.5">
-              Basis 100,0% pendapatan
-            </div>
-          </div>
-
-          <div className="mf-metric-cell">
-            <div className="text-[11.5px] acct-muted">Modal Bahan (HPP / COGS)</div>
-            <div className="acct-num text-[17px] font-extrabold acct-warn mt-0.5 break-words">
-              {formatSignedRupiah(report.totalCogs)}
-            </div>
-            <div className="text-[11.5px] acct-muted acct-num mt-0.5">
-              {formatPercentId(cogsPct)} dari penjualan
-            </div>
-          </div>
-
-          <div className="mf-metric-cell">
-            <div className="text-[11.5px] acct-muted">Biaya Operasional (OPEX)</div>
-            <div className="acct-num text-[17px] font-extrabold acct-neg mt-0.5 break-words">
-              {formatSignedRupiah(report.totalOpex)}
-            </div>
-            <div className="text-[11.5px] acct-muted acct-num mt-0.5">
-              {formatPercentId(opexPct)} dari penjualan
-            </div>
-          </div>
-
-          <div className="mf-metric-cell border-[var(--acct-lime-border)]">
-            <div className="text-[11.5px] acct-muted">
-              {report.netProfit < 0 ? 'Rugi Bersih' : 'Laba Bersih (Net Profit)'}
-            </div>
-            <div
-              className={`acct-num text-[17px] font-extrabold mt-0.5 break-words ${
-                report.netProfit < 0 ? 'acct-neg' : 'acct-lime'
-              }`}
-            >
-              {formatSignedRupiah(report.netProfit)}
-            </div>
-            <div className="text-[11.5px] acct-muted acct-num mt-0.5">
-              Margin {formatPercentId(netPct)}
-            </div>
-          </div>
-        </div>
+      <section aria-label="Ringkasan laba rugi" className="stat-strip grid-cols-2 lg:grid-cols-4">
+        <StatCell label="Penjualan bersih" value={formatSignedRupiah(report.netSales)} note="Setelah diskon dan promo" />
+        <StatCell
+          label="Modal bahan (HPP)"
+          value={formatSignedRupiah(report.totalCogs)}
+          note={`${formatPercentId(cogsPct)} dari penjualan`}
+        />
+        <StatCell
+          label="Biaya operasional"
+          value={formatSignedRupiah(report.totalOpex)}
+          note={`${formatPercentId(opexPct)} dari penjualan`}
+        />
+        <StatCell
+          label={report.netProfit < 0 ? 'Rugi bersih' : 'Laba bersih'}
+          value={formatSignedRupiah(report.netProfit)}
+          note={`${formatPercentId(netPct)} dari penjualan`}
+          tone={report.netProfit < 0 ? 'neg' : 'lime'}
+        />
       </section>
 
       {/* ================= 2. MINDFLOW VERTICAL BAR CHART (STRUKTUR LABA RUGI) ================= */}
@@ -384,10 +287,10 @@ export function ProfitLossView({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="acct-h2 text-[15px] acct-ink">
-              Visualisasi Struktur Keuangan
+              Dari penjualan ke laba
             </h2>
             <p className="text-[12px] acct-muted">
-              Perbandingan skala Penjualan, HPP, Laba Kotor, Biaya Operasional, dan Laba Bersih.
+              Ketuk batang untuk menyaring rinciannya di bawah.
             </p>
           </div>
           {prevReport && (
@@ -408,7 +311,7 @@ export function ProfitLossView({
             else if (key === 'net') setSectionFilter('other');
             else setSectionFilter('all');
           }}
-          height={132}
+          height={168}
         />
       </section>
 
@@ -435,30 +338,32 @@ export function ProfitLossView({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama akun atau kode pos (contoh: Gaji, Listrik, COGS)..."
+              placeholder="Cari, misalnya gaji atau listrik"
               className="acct-input w-full h-10 pl-9 pr-3 text-[13px]"
             />
           </div>
 
+          <div className="grid grid-cols-2 sm:flex gap-2">
           <button
             type="button"
             onClick={() => setHideZero((prev) => !prev)}
-            className={`px-3.5 h-10 rounded-xl text-[12px] font-bold cursor-pointer whitespace-nowrap ${
-              hideZero ? 'acct-btn-primary' : 'acct-btn-outline'
+            className={`px-3.5 h-10 text-[12px] font-bold cursor-pointer whitespace-nowrap ${
+              'acct-btn-outline'
             }`}
           >
-            {hideZero ? 'Sembunyikan Rp 0: Aktif' : 'Sembunyikan Rp 0'}
+            {hideZero ? 'Tampilkan Rp 0' : 'Sembunyikan Rp 0'}
           </button>
 
           <button
             type="button"
             onClick={() => setShowAllNotes((prev) => !prev)}
-            className={`px-3.5 h-10 rounded-xl text-[12px] font-bold cursor-pointer whitespace-nowrap ${
-              showAllNotes ? 'acct-btn-primary' : 'acct-btn-outline'
+            className={`px-3.5 h-10 text-[12px] font-bold cursor-pointer whitespace-nowrap ${
+              'acct-btn-outline'
             }`}
           >
-            {showAllNotes ? 'Ringkas Penjelasan' : 'Buka Semua Penjelasan'}
+            {showAllNotes ? 'Tutup penjelasan' : 'Buka penjelasan'}
           </button>
+          </div>
         </div>
       </section>
 
@@ -468,11 +373,11 @@ export function ProfitLossView({
           Tidak ada pos akuntansi yang cocok dengan filter ini.
         </section>
       ) : (
-        <div className="space-y-2.5">
+        <div className="panel overflow-hidden">
           {filteredRows.map((row, idx) => {
             const rowKey = `${row.account}-${row.description}-${idx}`;
             const isTotal = row.kind === 'anchor' || row.kind === 'summary';
-            const isExpanded = showAllNotes || isTotal || Boolean(expandedRowIds[rowKey]);
+            const isExpanded = showAllNotes || Boolean(expandedRowIds[rowKey]);
             const pct = pctOfSales(row.value);
             const prevMatch = prevRowMap.get(row.description.trim().toLowerCase()) ?? null;
             const deltaVal = prevMatch ? row.value - prevMatch.value : null;
@@ -490,48 +395,43 @@ export function ProfitLossView({
             return (
               <article
                 key={rowKey}
-                className={`rounded-2xl border p-4 space-y-2.5 transition-colors ${
-                  row.kind === 'anchor'
-                    ? 'bg-[var(--acct-lime-soft)] border-[var(--acct-lime-border)]'
-                    : row.kind === 'summary'
-                    ? 'bg-[var(--acct-surface-subtle)] border-[var(--acct-border-strong)]'
-                    : 'bg-[var(--acct-surface)] border-[var(--acct-border)]'
+                className={`border-t first:border-t-0 acct-border-subtle ${
+                  isTotal ? 'bg-[var(--acct-surface-subtle)]' : ''
                 }`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="text-[14.5px] font-bold acct-ink leading-snug break-words">
+                <button
+                  type="button"
+                  aria-expanded={isExpanded}
+                  onClick={() => toggleRow(rowKey)}
+                  className="list-row !border-t-0 cursor-pointer"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className={`list-name block ${isTotal ? '!font-bold' : '!font-medium'}`}>
                       {row.description}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] acct-muted">
-                      {row.account && <span className="acct-num">Akun {row.account}</span>}
-                      <span>· {SECTION_LABELS[row.section]}</span>
-                      {deltaVal !== null && Math.abs(deltaVal) >= 1 && (
-                        <span
-                          className={`acct-num font-semibold ${
-                            deltaVal < 0 ? 'acct-neg' : 'acct-lime'
-                          }`}
-                        >
-                          · vs Bln Lalu: {deltaVal > 0 ? '+' : ''}
-                          {formatSignedRupiah(deltaVal)}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="sm:text-right shrink-0">
-                    <div className={`acct-num text-[16px] font-extrabold leading-tight ${valTone}`}>
-                      {formatSignedRupiah(row.value)}
-                    </div>
-                    <div className="acct-num text-[12px] acct-muted mt-0.5">
-                      {formatPercentId(pct)} dari Net Sales
-                    </div>
-                  </div>
-                </div>
+                    </span>
+                    <span className="list-meta block">
+                      {row.account ? `Akun ${row.account} · ` : ''}
+                      {SECTION_LABELS[row.section]}
+                      {deltaVal !== null && Math.abs(deltaVal) >= 1
+                        ? ` · ${deltaVal > 0 ? 'naik' : 'turun'} ${formatSignedRupiah(Math.abs(deltaVal))} dari bulan lalu`
+                        : ''}
+                    </span>
+                  </span>
+                  <span className="text-right shrink-0">
+                    <span className={`list-amount block ${valTone}`}>{formatSignedRupiah(row.value)}</span>
+                    <span className="list-meta block">{formatPercentId(pct)}</span>
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className={`w-[18px] h-[18px] acct-muted shrink-0 transition-transform ${
+                      isExpanded ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
 
                 {/* Inline Detail Breakdown (Always visible on totals/subtotals, expandable inline on every item!) */}
                 {detail && (
-                  <div className="pt-2 border-t border-[var(--acct-border-subtle)] space-y-2 text-[12px] leading-relaxed">
+                  <div className="px-4 pb-4 pt-1 space-y-3 text-[12px] leading-relaxed">
                     <div className="acct-sec">
                       <strong className="acct-lime">Ringkasan: </strong>
                       {detail.simpleAnalysis}
@@ -539,19 +439,19 @@ export function ProfitLossView({
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div className="mf-metric-cell">
-                        <div className="text-[11px] acct-muted">Rumus Perhitungan</div>
+                        <div className="text-[11px] acct-muted">Cara hitung</div>
                         <div className="acct-num font-semibold acct-ink mt-0.5 break-words">
                           {detail.formulaEquation}
                         </div>
                       </div>
                       <div className="mf-metric-cell">
-                        <div className="text-[11px] acct-muted">Rata-rata / Hari</div>
+                        <div className="text-[11px] acct-muted">Rata-rata per hari</div>
                         <div className="acct-num font-semibold acct-ink mt-0.5">
                           {formatSignedRupiah(detail.dailyAvgValue)}
                         </div>
                       </div>
                       <div className="mf-metric-cell">
-                        <div className="text-[11px] acct-muted">Porsi per Rp 100rb Omzet</div>
+                        <div className="text-[11px] acct-muted">Dari tiap Rp 100 ribu penjualan</div>
                         <div className="font-semibold acct-ink mt-0.5 break-words">
                           {detail.perScaleText}
                         </div>
@@ -573,25 +473,6 @@ export function ProfitLossView({
                   </div>
                 )}
 
-                {!isTotal && !showAllNotes && (
-                  <button
-                    type="button"
-                    onClick={() => toggleRow(rowKey)}
-                    className="inline-flex items-center gap-1 text-[12px] font-bold acct-lime hover:underline cursor-pointer pt-0.5"
-                  >
-                    {isExpanded ? (
-                      <>
-                        <ChevronUp className="w-3.5 h-3.5" />
-                        <span>Sembunyikan rumus &amp; penjelasan</span>
-                      </>
-                    ) : (
-                      <>
-                        <ChevronDown className="w-3.5 h-3.5" />
-                        <span>Lihat arti akun, rumus &amp; rata-rata harian</span>
-                      </>
-                    )}
-                  </button>
-                )}
               </article>
             );
           })}

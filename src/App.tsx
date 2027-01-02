@@ -390,7 +390,7 @@ export default function App() {
   const [pendingPnlBatchTotal, setPendingPnlBatchTotal] = useState<number>(0);
   const [isDark, setIsDark] = useState<boolean>(() => {
     try {
-      return localStorage.getItem(THEME_KEY) !== 'light';
+      return localStorage.getItem(THEME_KEY) === 'dark';
     } catch {
       return false;
     }
@@ -740,14 +740,18 @@ export default function App() {
         setPoSyncTick((prev) => prev + 1);
         if (!hasStockFiles && parsedPnlItems.length === 0) {
           setStatus({
-            text: `Laporan POS untuk PO Bahan berhasil dimuat: ${poSummaries.join(' · ')}.`,
+            text: `${poSummaries.length} file POS berhasil dimuat. Isi sisa stok, lalu tekan Hitung saran PO.`,
           });
           setActiveTab('po');
           return;
         }
       }
 
-      setActiveTab('pengaturan');
+      // Langsung ke hasilnya, bukan ke halaman upload.
+      setActiveTab(
+        hasStockFiles ? 'beranda' : parsedPnlItems.length > 0 ? 'labarugi' : 'pengaturan'
+      );
+      window.scrollTo({ top: 0, behavior: 'auto' });
     } catch (err) {
       const message =
         err instanceof Error ? err.message : 'Format file tidak sesuai.';
@@ -1030,19 +1034,19 @@ export default function App() {
     },
     {
       id: 'harian',
-      label: 'Harian',
+      label: 'Laporan Harian',
       mobileLabel: 'Harian',
       icon: <CalendarDays className="w-5 h-5" />,
     },
     {
       id: 'barang',
-      label: 'All Item',
-      mobileLabel: 'All Item',
+      label: 'Semua Barang',
+      mobileLabel: 'Barang',
       icon: <Package className="w-5 h-5" />,
     },
     {
       id: 'labarugi',
-      label: 'Laba',
+      label: 'Laba Rugi',
       mobileLabel: 'Laba',
       icon: <Coins className="w-5 h-5" />,
     },
@@ -1060,7 +1064,7 @@ export default function App() {
     },
     {
       id: 'pemakaian',
-      label: 'Pakai',
+      label: 'Pemakaian Bahan',
       mobileLabel: 'Pakai',
       icon: <Layers className="w-5 h-5" />,
     },
@@ -1133,6 +1137,8 @@ export default function App() {
     } else if (targetId === 'kedatangan') {
       setNavResetTick((prev) => prev + 1);
     }
+    if (targetId === 'barang') setSelectedProduct('');
+    setStatus(null);
     setActiveTab(targetId);
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
@@ -1141,8 +1147,11 @@ export default function App() {
     viewScope === 'day' && activeDay
       ? formatDateId(activeDay)
       : activeRange.start && activeRange.end
-      ? formatDateRangeFullLabel(activeRange.start, activeRange.end)
+      ? formatDateRangeLabel(activeRange.start, activeRange.end)
       : '';
+  const pageTitle = navItems.find((n) => n.id === activeTab)?.label ?? 'Beranda';
+  // Halaman stok punya pemilih tanggal sendiri; halaman lain tidak memakai periode ini.
+  const showPeriodChip = activeTab === 'beranda' && Boolean(currentPeriodChipLabel);
 
   return (
       <LenisGsapProvider
@@ -1169,118 +1178,62 @@ export default function App() {
         activeId={activeTab}
         onSelect={handleSelectNavTab}
         branchName={berandaPnlReport?.branchName}
+        isDark={isDark}
+        onToggleDark={() => setIsDark((prev) => !prev)}
       />
 
       <div className="min-w-0 flex flex-col min-h-screen">
-      {/* ===== Native Mobile App Top Bar + Fixed Bottom Tab Bar (< 1024px) ===== */}
       <MobileRightNav
         items={navItems}
         activeId={activeTab}
-        pageTitle={
-          ({
-            beranda: 'Beranda',
-            harian: 'Laporan Harian',
-            barang: 'All Item',
-            labarugi: 'Laba & Rugi',
-            kedatangan: 'Kedatangan',
-            po: 'PO Bahan',
-            pemakaian: 'Pemakaian Bahan',
-            pengaturan: 'Pengaturan',
-          } as Record<string, string>)[activeTab] || 'Beranda'
-        }
+        pageTitle={pageTitle}
         onSelect={handleSelectNavTab}
-        branchName={berandaPnlReport?.branchName}
         isDark={isDark}
         onToggleDark={() => setIsDark((prev) => !prev)}
-        periodLabel={currentPeriodChipLabel || undefined}
-        onOpenDatePicker={activeMonth ? () => setIsRangePickerOpen(true) : undefined}
+        periodLabel={showPeriodChip ? currentPeriodChipLabel : undefined}
+        onOpenDatePicker={() => setIsRangePickerOpen(true)}
         onQuickUpload={() => fileInputRef.current?.click()}
       />
 
-      {/* ===== PC Desktop Executive Accounting Topbar (>= 1024px) ===== */}
       {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
-      <header className="hidden lg:flex stokku-topbar items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <h1 className="font-display font-bold text-[18px] tracking-tight acct-ink truncate">
-            {({
-              beranda: 'Beranda',
-              harian: 'Laporan Harian',
-              barang: 'All Item',
-              labarugi: 'Laba & Rugi',
-              kedatangan: 'Kedatangan',
-              po: 'PO Bahan',
-              pemakaian: 'Pemakaian Bahan',
-              pengaturan: 'Pengaturan',
-            } as Record<string, string>)[activeTab] || 'Beranda'}
-          </h1>
-
-          {currentPeriodChipLabel && (
-            <button
-              type="button"
-              onClick={() => setIsRangePickerOpen(true)}
-              className="acct-btn-outline inline-flex items-center gap-2 px-3 py-1.5 text-[12px] cursor-pointer shrink-0"
-            >
-              <CalendarDays className="w-3.5 h-3.5 acct-cobalt" />
-              <span>{currentPeriodChipLabel}</span>
-              <ChevronDown className="w-3.5 h-3.5 acct-muted" />
-            </button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isDark}
-            onClick={() => setIsDark((prev) => !prev)}
-            className="acct-btn-outline inline-flex items-center gap-2 px-3 py-1.5 text-[12px] cursor-pointer"
-            title={isDark ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
-          >
-            {isDark ? <Sun className="w-3.5 h-3.5 acct-warn" /> : <Moon className="w-3.5 h-3.5 acct-sec" />}
-            <span>{isDark ? 'Terang' : 'Gelap'}</span>
-          </button>
-
-          {activeMonth ? (
-            <button
-              type="button"
-              onClick={() => setIsRangePickerOpen(true)}
-              className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-[12px] cursor-pointer"
-            >
-              <CalendarRange className="w-3.5 h-3.5" />
-              <span>Ubah Periode</span>
-            </button>
-          ) : (
+        <header className="hidden lg:flex stokku-topbar items-center justify-between gap-4">
+          <h1 className="text-[20px] font-bold tracking-tight acct-ink truncate">{pageTitle}</h1>
+          <div className="flex items-center gap-2 shrink-0">
+            {showPeriodChip && (
+              <button
+                type="button"
+                onClick={() => setIsRangePickerOpen(true)}
+                aria-label={`Ubah periode, sekarang ${currentPeriodChipLabel}`}
+                className="acct-btn-outline inline-flex items-center gap-2 px-3.5 text-[14px] cursor-pointer"
+              >
+                <CalendarDays className="w-4 h-4 acct-muted" aria-hidden="true" />
+                <span>{currentPeriodChipLabel}</span>
+                <ChevronDown className="w-4 h-4 acct-muted" aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-[12px] cursor-pointer"
+              className="acct-btn-primary inline-flex items-center gap-2 px-4 text-[14px] cursor-pointer"
             >
-              <Upload className="w-3.5 h-3.5" />
-              <span>Unggah Excel</span>
+              <Upload className="w-4 h-4" aria-hidden="true" />
+              <span>Upload file</span>
             </button>
-          )}
-        </div>
-      </header>
+          </div>
+        </header>
       )}
 
-      <main className="wz-main max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-7 pt-3 lg:pt-6 pb-24 lg:pb-10 space-y-4 flex-1 min-w-0">
+      <main className="wz-main max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-7 pt-4 lg:pt-6 pb-24 lg:pb-10 space-y-4 flex-1 min-w-0">
         {status && (
-          <div
-            role="status"
-            className={`px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between gap-3 ${
-              status.isError
-                ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300'
-                : 'bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300'
-            }`}
-          >
-            <span>{status.text}</span>
+          <div role="status" data-error={Boolean(status.isError)} className="notice">
+            <span className="flex-1 min-w-0 py-1.5">{status.text}</span>
             <button
               type="button"
               onClick={() => setStatus(null)}
-              className="p-1 rounded-md hover:bg-black/5 dark:hover:bg-white/10 shrink-0 cursor-pointer"
+              className="w-9 h-9 grid place-items-center rounded-md shrink-0 acct-sec cursor-pointer"
               aria-label="Tutup pesan"
             >
-              <X className="w-4 h-4" />
+              <X className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
         )}
@@ -1824,9 +1777,9 @@ export default function App() {
                             x2="0"
                             y2="1"
                           >
-                            <stop offset="0%" stopColor={isDark ? '#FF70A8' : '#60A5FA'} />
-                            <stop offset="50%" stopColor={isDark ? '#FF3D8B' : '#2563EB'} />
-                            <stop offset="100%" stopColor={isDark ? '#D81B68' : '#1D4ED8'} />
+                            <stop offset="0%" stopColor={isDark ? '#FF70A8' : '#7DB9A0'} />
+                            <stop offset="50%" stopColor={isDark ? '#FF3D8B' : '#0F6B4C'} />
+                            <stop offset="100%" stopColor={isDark ? '#D81B68' : '#0F6B4C'} />
                           </linearGradient>
 
                           {/* Inactive Bar Gradient */}
@@ -1837,8 +1790,8 @@ export default function App() {
                             x2="0"
                             y2="1"
                           >
-                            <stop offset="0%" stopColor={isDark ? '#1A2D60' : '#EFF6FF'} />
-                            <stop offset="100%" stopColor={isDark ? '#2E4A8F' : '#BFDBFE'} />
+                            <stop offset="0%" stopColor={isDark ? '#1A2D60' : '#E6F2ED'} />
+                            <stop offset="100%" stopColor={isDark ? '#2E4A8F' : '#B5D8C8'} />
                           </linearGradient>
 
                           {/* Glow Filter for the Smooth Curve */}
@@ -1853,7 +1806,7 @@ export default function App() {
                               dx="0"
                               dy="2"
                               stdDeviation="3"
-                              floodColor={isDark ? '#FF3D8B' : '#2563EB'}
+                              floodColor={isDark ? '#FF3D8B' : '#0F6B4C'}
                               floodOpacity="0.35"
                             />
                           </filter>
@@ -1884,7 +1837,7 @@ export default function App() {
                                 y1={yPos}
                                 x2={svgW - plotRight}
                                 y2={yPos}
-                                stroke={isDark ? '#2E2E33' : '#DBEAFE'}
+                                stroke={isDark ? '#2E2E33' : '#DDE3E7'}
                                 strokeWidth="1"
                               />
                             </g>
@@ -1930,7 +1883,7 @@ export default function App() {
                                       y1={plotTop - 10}
                                       x2={pt.cx - Math.round(colSlotW / 2)}
                                       y2={baseY}
-                                      stroke={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(37,99,235,0.35)'}
+                                      stroke={isDark ? 'rgba(255,255,255,0.35)' : 'rgba(15,107,76,0.35)'}
                                       strokeWidth="1.5"
                                       strokeDasharray="4 4"
                                     />
@@ -1938,7 +1891,7 @@ export default function App() {
                                       x={pt.cx}
                                       y={plotTop - 14}
                                       textAnchor="middle"
-                                      fill={isDark ? '#FFFFFF' : '#1D4ED8'}
+                                      fill={isDark ? '#FFFFFF' : '#0F6B4C'}
                                       fontSize="9"
                                       fontWeight="800"
                                     >
@@ -1964,12 +1917,12 @@ export default function App() {
                                   pt.isFocused
                                     ? isDark
                                       ? '#FFFFFF'
-                                      : '#1D4ED8'
+                                      : '#0F6B4C'
                                     : pt.isActive
                                     ? 'transparent'
                                     : isDark
                                     ? '#3F3F46'
-                                    : '#BFDBFE'
+                                    : '#B5D8C8'
                                 }
                                 strokeWidth={pt.isFocused ? '2' : '1'}
                               />
@@ -1997,7 +1950,7 @@ export default function App() {
                           <path
                             d={smoothCurvePath}
                             fill="none"
-                            stroke={isDark ? '#FFFFFF' : '#2563EB'}
+                            stroke={isDark ? '#FFFFFF' : '#0F6B4C'}
                             strokeWidth="2.75"
                             strokeLinecap="round"
                             filter="url(#refMagentaGlow)"
@@ -2023,14 +1976,14 @@ export default function App() {
                                 cx={pt.cx}
                                 cy={pt.lineY}
                                 r="6.5"
-                                fill={isDark ? 'rgba(255,255,255,0.22)' : 'rgba(37,99,235,0.2)'}
+                                fill={isDark ? 'rgba(255,255,255,0.22)' : 'rgba(15,107,76,0.2)'}
                               />
                               <circle
                                 cx={pt.cx}
                                 cy={pt.lineY}
                                 r="4"
                                 fill="#FFFFFF"
-                                stroke={isDark ? '#52525B' : '#1D4ED8'}
+                                stroke={isDark ? '#52525B' : '#0F6B4C'}
                                 strokeWidth="2.5"
                               />
                             </g>
@@ -2160,10 +2113,7 @@ export default function App() {
                 ) : !summary ? (
                   <>
                     <EmptyStateCard
-                      onUploadClick={() => {
-                        setActiveTab('pengaturan');
-                        window.scrollTo({ top: 0, behavior: 'smooth' });
-                      }}
+                      onUploadClick={() => fileInputRef.current?.click()}
                     />
                     {pnlReportList.length > 0 && renderProfitChartSection()}
                     <BerandaProfitLossCard
@@ -2446,11 +2396,11 @@ export default function App() {
                       sphereShadow: '0 0 10px rgba(168, 85, 247, 0.55)',
                     },
                     {
-                      color: '#2563EB',
+                      color: '#0F6B4C',
                       gradStart: '#38BDF8',
-                      gradEnd: '#1D4ED8',
+                      gradEnd: '#0F6B4C',
                       sphereGrad:
-                        'radial-gradient(circle at 32% 28%, #BAE6FD 0%, #3B82F6 48%, #1E40AF 100%)',
+                        'radial-gradient(circle at 32% 28%, #BAE6FD 0%, #2F8A68 48%, #0B573D 100%)',
                       sphereShadow: '0 0 10px rgba(59, 130, 246, 0.55)',
                     },
                     {
@@ -2576,16 +2526,6 @@ export default function App() {
 
                   return (
                     <BerandaDashboardView
-                      periodLabel={
-                        viewScope === 'day'
-                          ? formatDateId(activeDay)
-                          : formatDateRangeFullLabel(
-                              activeRange.start,
-                              activeRange.end
-                            )
-                      }
-                      branchName={berandaPnlReport?.branchName}
-                      activeDaysCount={summary.activeDates.length}
                       totalRowsCount={summary.totalRowsCount}
                       totalPasRowsCount={summary.totalPasRowsCount}
                       dailyStats={chartDays}
@@ -2598,7 +2538,6 @@ export default function App() {
                       pasProductCount={summary.pasProductCount}
                       totalUniqueProducts={totalUniqueProducts}
                       accExact={accExact}
-                      accPctNum={accPctNum}
                       purposeRankMode={purposeRankMode}
                       onChangePurposeRankMode={setPurposeRankMode}
                       sortedKeperluanBuckets={sortedKeperluanBuckets.map((b) => ({
@@ -2624,7 +2563,6 @@ export default function App() {
                         negDays: it.negDays,
                         posDays: it.posDays,
                       }))}
-                      totalRankedAbs={totalRankedAbs}
                       categorySlices={categorySlices.map((s) => ({
                         category: s.category,
                         pct: s.pct,
@@ -2632,8 +2570,6 @@ export default function App() {
                         netVal: s.netVal,
                       }))}
                       pnlReport={berandaPnlReport}
-                      pnlMonthCount={pnlReportList.length}
-                      onOpenDatePicker={() => setIsRangePickerOpen(true)}
                       onOpenKpiPage={openKpiPage}
                       onOpenKeperluan={(id) => {
                         resetBerandaSubPages();
@@ -2677,10 +2613,7 @@ export default function App() {
           <div className="space-y-5">
             {!summary ? (
               <EmptyStateCard
-                onUploadClick={() => {
-                  setActiveTab('pengaturan');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onUploadClick={() => fileInputRef.current?.click()}
               />
             ) : (
               <HarianV2
@@ -2707,10 +2640,7 @@ export default function App() {
           <div className="space-y-5">
             {!summary ? (
               <EmptyStateCard
-                onUploadClick={() => {
-                  setActiveTab('pengaturan');
-                  window.scrollTo({ top: 0, behavior: 'smooth' });
-                }}
+                onUploadClick={() => fileInputRef.current?.click()}
               />
             ) : (
               <BarangV2
@@ -2726,7 +2656,7 @@ export default function App() {
                 onSelectMonth={(m) => handleSelectMonth(m)}
                 onOpenRangePicker={() => setIsRangePickerOpen(true)}
                 onOpenInfo={(k) => setActiveInfoKey(k)}
-                selected={effectiveSelectedProduct}
+                selected={selectedProduct}
                 onSelect={(n) => setSelectedProduct(n)}
                 resetKey={navResetTick}
               />
@@ -2736,88 +2666,48 @@ export default function App() {
 
         {/* PAGE 5: PENGATURAN (MindFlow Profile & Settings Style — Lengkap Inline) */}
         {activeTab === 'pengaturan' && (
-          <div className="acct-root max-w-3xl mx-auto space-y-4">
-            {/* Profile / Outlet Header Card */}
-            <section className="mf-hero-card space-y-5">
-              <div className="flex items-center gap-3.5">
-                <div className="w-14 h-14 rounded-2xl bg-[#7EE844] text-[#081209] font-display font-extrabold text-[20px] grid place-items-center shrink-0 shadow-[0_8px_22px_-6px_rgba(126,232,68,0.55)]">
-                  {(berandaPnlReport?.branchName || 'Wizzmie Store')
-                    .split(/\s+/)
-                    .filter(Boolean)
-                    .slice(0, 2)
-                    .map((w) => w[0]?.toUpperCase() || '')
-                    .join('') || 'WM'}
-                </div>
-                <div className="min-w-0">
-                  <h1 className="acct-h1 text-[19px] sm:text-[22px] acct-ink leading-snug">
-                    {berandaPnlReport?.branchName || 'Stokku Outlet'}
-                  </h1>
-                  <p className="text-[12.5px] acct-muted mt-0.5 leading-snug">
-                    Pusat Data Akuntansi, Upload Laporan Excel/CSV & Preferensi Tampilan
-                  </p>
-                </div>
-              </div>
-
-              {/* 3 Profile Counters (just like MindFlow Screen 08) */}
-              <div className="grid grid-cols-3 gap-2.5">
-                <div className="mf-metric-cell text-center">
-                  <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-lime leading-none">
-                    {allDates.length}
-                  </div>
-                  <div className="text-[11.5px] font-semibold acct-ink mt-1.5">
-                    Hari Opname
-                  </div>
-                  <div className="text-[10.5px] acct-muted mt-0.5">
-                    {allMonths.length} bulan tersimpan
-                  </div>
-                </div>
-                <div className="mf-metric-cell text-center">
-                  <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-ink leading-none">
-                    {pnlReportList.length}
-                  </div>
-                  <div className="text-[11.5px] font-semibold acct-ink mt-1.5">
-                    Laba Rugi
-                  </div>
-                  <div className="text-[10.5px] acct-muted mt-0.5">
-                    periode P&L aktif
-                  </div>
-                </div>
-                <div className="mf-metric-cell text-center">
-                  <div className="acct-num text-[20px] sm:text-[22px] font-extrabold acct-ink leading-none">
-                    {kedatanganItems.length}
-                  </div>
-                  <div className="text-[11.5px] font-semibold acct-ink mt-1.5">
-                    Kedatangan
-                  </div>
-                  <div className="text-[10.5px] acct-muted mt-0.5">
-                    item jadwal PO
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Upload Laporan Excel / CSV */}
-            <section className="mf-card space-y-3">
+          <div className="acct-root max-w-3xl space-y-4">
+            <section className="panel p-4 sm:p-6 space-y-4">
               <div>
-                <h2 className="acct-h2 text-[15px] acct-ink">
-                  Upload File Excel / CSV (Otomatis Terdeteksi)
-                </h2>
-                <p className="text-[12.5px] acct-muted mt-1 leading-relaxed">
-                  Mendukung Stock Opname harian (bisa unggah 1 sampai 30 file per tanggal sekaligus tanpa data tertimpa), Profit &amp; Loss Consolidation, dan laporan POS (Recapitulation, Daily Sales, Material Usage).
+                <h2 className="panel-title">Upload file Excel atau CSV</h2>
+                <p className="text-[14px] acct-sec mt-1 leading-relaxed">
+                  Pilih filenya saja, jenis laporan dikenali otomatis. Bisa banyak file sekaligus.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="acct-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-[13.5px] cursor-pointer"
+                className="acct-btn-primary w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 text-[14px] cursor-pointer"
               >
-                <Upload className="w-4 h-4" />
-                <span>Pilih File Excel / CSV</span>
+                <Upload className="w-4 h-4" aria-hidden="true" />
+                <span>Pilih file</span>
               </button>
+              <dl className="text-[14px] border-t acct-border-subtle">
+                {(
+                  [
+                    ['Stock opname harian', `${allDates.length} hari tersimpan`],
+                    ['Laba rugi (Profit & Loss)', `${pnlReportList.length} periode tersimpan`],
+                    ['Laporan POS', 'Dipakai di PO Bahan dan Pemakaian Bahan'],
+                  ] as const
+                ).map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="flex flex-col sm:flex-row sm:justify-between gap-x-4 py-2.5 border-b last:border-b-0 acct-border-subtle"
+                  >
+                    <dt className="font-semibold acct-ink">{k}</dt>
+                    <dd className="acct-muted">{v}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
 
-            {/* Scan Foto PO Kedatangan */}
-            <section className="mf-card">
+            <section className="panel p-4 sm:p-6 space-y-4">
+              <div>
+                <h2 className="panel-title">Foto PO kedatangan</h2>
+                <p className="text-[14px] acct-sec mt-1 leading-relaxed">
+                  Foto tabel PO dibaca menjadi daftar barang datang. {kedatanganItems.length} barang tersimpan.
+                </p>
+              </div>
               <PengaturanPoImageUploader
                 onItemsAdded={(newItems, summaryText) => {
                   handleUpdateKedatanganItems((prev) => [...prev, ...newItems]);
@@ -2830,72 +2720,49 @@ export default function App() {
               />
             </section>
 
-            {/* Preferensi Tema */}
-            <section className="acct-sheet overflow-hidden">
-              <button
-                type="button"
-                onClick={() => setIsDark((prev) => !prev)}
-                className="acct-tap-row"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-[var(--acct-lime-soft)] border border-[var(--acct-lime-border)] flex items-center justify-center shrink-0">
-                    {isDark ? (
-                      <Sun className="w-4 h-4 acct-lime" />
-                    ) : (
-                      <Moon className="w-4 h-4 acct-lime" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[14px] font-bold acct-ink">
-                      Tema Tampilan Layar
-                    </div>
-                    <div className="text-[12px] acct-muted leading-snug mt-0.5">
-                      Saat ini: {isDark ? 'Mode Gelap (Obsidian Lime)' : 'Mode Terang (Emerald Light)'}
-                    </div>
-                  </div>
-                </div>
-                <span className="text-[12.5px] font-bold acct-lime shrink-0">
-                  Ubah
-                </span>
-              </button>
+            <section className="panel p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="panel-title">Tampilan layar</h2>
+              <div className="acct-seg !grid grid-cols-2 sm:w-60">
+                <button
+                  type="button"
+                  data-active={!isDark}
+                  aria-pressed={!isDark}
+                  onClick={() => setIsDark(false)}
+                  className="acct-seg-btn"
+                >
+                  <Sun className="w-4 h-4" aria-hidden="true" /> Terang
+                </button>
+                <button
+                  type="button"
+                  data-active={isDark}
+                  aria-pressed={isDark}
+                  onClick={() => setIsDark(true)}
+                  className="acct-seg-btn"
+                >
+                  <Moon className="w-4 h-4" aria-hidden="true" /> Gelap
+                </button>
+              </div>
             </section>
 
-            {/* Panduan Lengkap Istilah Akuntansi & Stok — Langsung Terbaca Tanpa Popup */}
-            <section className="mf-card space-y-3">
-              <div>
-                <h2 className="acct-h2 text-[15px] acct-ink">
-                  Panduan Istilah Akuntansi &amp; Stock Opname
-                </h2>
-                <p className="text-[12px] acct-muted mt-0.5">
-                  Penjelasan bahasa sederhana agar mudah dipahami seluruh tim outlet.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div className="mf-metric-cell space-y-1">
-                  <div className="text-[12.5px] font-bold acct-lime">Penjualan Bersih (Net Sales)</div>
-                  <p className="text-[12px] acct-sec leading-relaxed">
-                    Total omzet penjualan setelah dikurangi diskon dan promo. Ini adalah dasar perhitungan seluruh persentase biaya.
-                  </p>
-                </div>
-                <div className="mf-metric-cell space-y-1">
-                  <div className="text-[12.5px] font-bold acct-ink">Modal Bahan (HPP / COGS)</div>
-                  <p className="text-[12px] acct-sec leading-relaxed">
-                    Total biaya bahan baku makanan, minuman, dan kemasan yang terpakai untuk menghasilkan penjualan pada periode berjalan.
-                  </p>
-                </div>
-                <div className="mf-metric-cell space-y-1">
-                  <div className="text-[12.5px] font-bold acct-neg">Selisih Minus (Kurang)</div>
-                  <p className="text-[12px] acct-sec leading-relaxed">
-                    Stok fisik di gudang lebih sedikit dibanding catatan sistem (Fisik &lt; Sistem). Menandakan potensi waste, salah takar, atau barang keluar belum tercatat.
-                  </p>
-                </div>
-                <div className="mf-metric-cell space-y-1">
-                  <div className="text-[12.5px] font-bold acct-pos">Selisih Plus (Lebih)</div>
-                  <p className="text-[12px] acct-sec leading-relaxed">
-                    Stok fisik di gudang lebih banyak dibanding catatan sistem (Fisik &gt; Sistem). Biasanya karena barang datang belum di-input ke sistem atau salah hitung.
-                  </p>
-                </div>
-              </div>
+            <section className="panel p-4 sm:p-6">
+              <h2 className="panel-title">Arti istilah dan warna</h2>
+              <dl className="mt-3 space-y-3.5 text-[14px] leading-relaxed">
+                {(
+                  [
+                    ['Kurang', 'acct-neg', 'Barang di gudang lebih sedikit dari catatan sistem. Bisa karena terbuang, salah takar, atau keluar tanpa dicatat.'],
+                    ['Lebih', 'acct-pos', 'Barang di gudang lebih banyak dari catatan sistem. Biasanya barang datang belum diinput atau salah hitung.'],
+                    ['Pas', 'acct-lime', 'Hitungan gudang sama dengan catatan sistem.'],
+                    ['Selisih akhir', 'acct-ink', 'Nilai yang lebih dikurangi nilai yang kurang.'],
+                    ['Penjualan bersih', 'acct-ink', 'Total penjualan setelah diskon dan promo.'],
+                    ['Modal bahan (HPP)', 'acct-ink', 'Biaya makanan, minuman, dan kemasan yang terpakai untuk penjualan itu.'],
+                  ] as const
+                ).map(([k, cls, v]) => (
+                  <div key={k} className="sm:grid sm:grid-cols-[160px_minmax(0,1fr)] sm:gap-4">
+                    <dt className={`font-bold ${cls}`}>{k}</dt>
+                    <dd className="acct-sec">{v}</dd>
+                  </div>
+                ))}
+              </dl>
             </section>
           </div>
         )}
@@ -3033,28 +2900,19 @@ function EmptyStateCard({
 }) {
   return (
     <div className="acct-root">
-      <section className="acct-sheet p-6 sm:p-8 space-y-4">
-        <div className="space-y-1.5 max-w-xl">
-          <div className="text-[11px] font-bold uppercase tracking-wider acct-cobalt">
-            Audit Stok & Keuangan
-          </div>
-          <h1 className="acct-h1 text-[20px] sm:text-[24px] acct-ink">
-            Pantau Stok Gudang & Laba Rugi dengan Mudah
-          </h1>
-          <p className="text-[13px] acct-sec leading-relaxed">
-            Upload file Excel Stock Opname harian atau Profit Loss melalui menu <strong>Pengaturan</strong>. Sistem langsung menghitung barang kurang, barang lebih, dan ringkasan keuangan dengan bahasa sederhana.
-          </p>
-        </div>
-        <div>
-          <button
-            type="button"
-            onClick={onUploadClick}
-            className="acct-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold cursor-pointer"
-          >
-            <Upload className="w-4 h-4" />
-            <span>Upload File di Pengaturan</span>
-          </button>
-        </div>
+      <section className="panel px-6 py-12 text-center">
+        <h2 className="text-[18px] font-bold acct-ink">Belum ada data stok</h2>
+        <p className="text-[14px] acct-sec mt-2 mx-auto max-w-md leading-relaxed">
+          Upload file Excel stock opname harian. Barang yang kurang dan lebih langsung dihitung.
+        </p>
+        <button
+          type="button"
+          onClick={onUploadClick}
+          className="acct-btn-primary mt-5 inline-flex items-center gap-2 px-5 text-[14px] cursor-pointer"
+        >
+          <Upload className="w-4 h-4" aria-hidden="true" />
+          <span>Upload file</span>
+        </button>
       </section>
     </div>
   );

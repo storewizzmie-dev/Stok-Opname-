@@ -270,7 +270,7 @@ export function BagianDetailPage({
   return (
     <div className="acct-root space-y-5 pb-6">
       {/* STICKY TOPBAR */}
-      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3">
+      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 lg:-mt-6 -mx-4 sm:-mx-6 lg:-mx-7 px-4 sm:px-6 lg:px-7 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -279,20 +279,20 @@ export function BagianDetailPage({
               className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Beranda</span>
+              <span>Kembali</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] acct-muted truncate">
+              <div className="hidden">
                 <span>Beranda</span>
                 <span aria-hidden="true">/</span>
-                <span>Area Gudang</span>
+                <span>Kategori Gudang</span>
                 <span aria-hidden="true">/</span>
                 <span className="font-semibold acct-sec truncate">
                   {effectiveBagian}
                 </span>
               </div>
-              <h1 className="font-display font-bold text-sm sm:text-base acct-ink truncate">
-                Buku Pembantu Area — {effectiveBagian}
+              <h1 className="font-bold text-[18px] leading-snug acct-ink">
+                Kategori {effectiveBagian}
               </h1>
             </div>
           </div>
@@ -317,10 +317,10 @@ export function BagianDetailPage({
       <section className="acct-sheet overflow-hidden">
         <div className="px-4 sm:px-6 py-3 border-b acct-border flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-semibold acct-sec">
-            Pilih Area Gudang ({categoryStatsList.length} departemen)
+            Pilih kategori ({categoryStatsList.length} kategori)
           </span>
           <span className="text-xs acct-muted acct-num">
-            Total {mode === 'pos' ? 'Surplus' : 'Defisit'} Outlet:{' '}
+            Total {mode === 'pos' ? 'Lebih' : 'Kurang'} Outlet:{' '}
             <strong className={mode === 'pos' ? 'acct-pos' : 'acct-neg'}>
               {mode === 'pos'
                 ? `+${formatRupiah(summary.totalPos, false)}`
@@ -388,25 +388,25 @@ export function BagianDetailPage({
       <section className="acct-sheet overflow-hidden">
         <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x acct-border">
           <div className="p-4">
-            <div className="text-xs acct-muted">Defisit Area {effectiveBagian}</div>
+            <div className="text-xs acct-muted">Kurang di {effectiveBagian}</div>
             <div className="mt-1 acct-num text-lg font-bold acct-neg">
               −{formatRupiah(Math.abs(groupNegVal), false)}
             </div>
             <div className="mt-0.5 text-[11px] acct-muted acct-num">
-              {minusProducts.length} item · {activeCategoryStat?.negPct ?? 0}% total defisit
+              {minusProducts.length} item · {activeCategoryStat?.negPct ?? 0}% total kurang
             </div>
           </div>
           <div className="p-4">
-            <div className="text-xs acct-muted">Surplus Area {effectiveBagian}</div>
+            <div className="text-xs acct-muted">Lebih di {effectiveBagian}</div>
             <div className="mt-1 acct-num text-lg font-bold acct-pos">
               +{formatRupiah(Math.abs(groupPosVal), false)}
             </div>
             <div className="mt-0.5 text-[11px] acct-muted acct-num">
-              {plusProducts.length} item · {activeCategoryStat?.posPct ?? 0}% total surplus
+              {plusProducts.length} item · {activeCategoryStat?.posPct ?? 0}% total lebih
             </div>
           </div>
           <div className="p-4">
-            <div className="text-xs acct-muted">Selisih Bersih Area</div>
+            <div className="text-xs acct-muted">Selisih akhir</div>
             <div
               className={`mt-1 acct-num text-lg font-bold ${
                 groupNetVal < -0.5
@@ -432,11 +432,11 @@ export function BagianDetailPage({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
-                Daftar Akun Barang — Area {effectiveBagian}
+                Daftar Akun Barang — Kategori {effectiveBagian}
               </h2>
               <p className="text-xs acct-muted mt-0.5">
-                Klik baris barang untuk membuka rincian Sistem ESB, Fisik Gudang,
-                dan jurnal opname per tanggal
+                Ketuk baris barang untuk membuka rincian Sistem ESB, Fisik Gudang,
+                dan riwayat per tanggal
               </p>
             </div>
 
@@ -447,7 +447,7 @@ export function BagianDetailPage({
                 onClick={() => onChangeMode('neg')}
                 className="acct-seg-btn"
               >
-                Defisit ({minusProducts.length})
+                Kurang ({minusProducts.length})
               </button>
               <button
                 type="button"
@@ -455,7 +455,7 @@ export function BagianDetailPage({
                 onClick={() => onChangeMode('pos')}
                 className="acct-seg-btn"
               >
-                Surplus ({plusProducts.length})
+                Lebih ({plusProducts.length})
               </button>
               <button
                 type="button"
@@ -545,7 +545,7 @@ export function BagianDetailPage({
                         {s.name}
                       </div>
                       <div className="text-[11.5px] acct-muted mt-0.5 break-words leading-snug">
-                        {s.negDays}x defisit · {s.posDays}x surplus ·{' '}
+                        {s.negDays}x kurang · {s.posDays}x lebih ·{' '}
                         <span className={`acct-num font-semibold ${tone}`}>
                           {itemMode === 'neg'
                             ? `−${cleanQtyLabel}`
@@ -668,7 +668,7 @@ export function BagianDetailPage({
                               </>
                             )}
                             <span className="acct-num">
-                              {s.negDays}x defisit · {s.posDays}x surplus
+                              {s.negDays}x kurang · {s.posDays}x lebih
                             </span>
                           </div>
                         </td>
@@ -716,7 +716,7 @@ export function BagianDetailPage({
                     style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
                   >
                     <td colSpan={5} className="py-3 pl-6 pr-2 text-xs font-bold acct-ink">
-                      Grand Total Area {effectiveBagian} ({filteredProducts.length}{' '}
+                      Grand Total Kategori {effectiveBagian} ({filteredProducts.length}{' '}
                       item)
                     </td>
                     <td
@@ -756,7 +756,7 @@ export function BagianDetailPage({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
-                  Area {effectiveBagian}
+                  Kategori {effectiveBagian}
                   {s.code ? ` · ${s.code}` : ''}
                 </div>
                 <h3 className="text-[16px] font-extrabold acct-ink mt-0.5 break-words">
@@ -772,7 +772,7 @@ export function BagianDetailPage({
                   onClick={() => onOpenProductInCekBarang(s.name)}
                   className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold cursor-pointer"
                 >
-                  <span>Buka di All Item</span>
+                  <span>Lihat di Semua Barang</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </button>
                 <button
@@ -980,7 +980,7 @@ export function PrioritasDetailPage({
   return (
     <div className="acct-root space-y-5 pb-6">
       {/* STICKY TOPBAR */}
-      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3">
+      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 lg:-mt-6 -mx-4 sm:-mx-6 lg:-mx-7 px-4 sm:px-6 lg:px-7 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -989,13 +989,13 @@ export function PrioritasDetailPage({
               className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Beranda</span>
+              <span>Kembali</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] acct-muted truncate">
+              <div className="hidden">
                 <span>Beranda</span>
                 <span aria-hidden="true">/</span>
-                <span>Audit Prioritas</span>
+                <span>Barang</span>
                 {selectedProductItem && (
                   <>
                     <span aria-hidden="true">/</span>
@@ -1005,10 +1005,10 @@ export function PrioritasDetailPage({
                   </>
                 )}
               </div>
-              <h1 className="font-display font-bold text-sm sm:text-base acct-ink truncate">
+              <h1 className="font-bold text-[18px] leading-snug acct-ink">
                 {selectedProductItem
-                  ? `Kartu Audit Item — ${selectedProductItem.stat.name}`
-                  : 'Daftar Peringkat Prioritas Audit'}
+                  ? selectedProductItem.stat.name
+                  : 'Barang yang perlu dicek dulu'}
               </h1>
             </div>
           </div>
@@ -1035,7 +1035,7 @@ export function PrioritasDetailPage({
           <div className="px-4 sm:px-6 py-4 border-b acct-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-x-2 text-xs acct-muted">
-                <span>Kartu Audit Item</span>
+                <span>Rincian barang</span>
                 {selectedProductItem.stat.code && (
                   <>
                     <span aria-hidden="true">·</span>
@@ -1045,7 +1045,7 @@ export function PrioritasDetailPage({
                   </>
                 )}
                 <span aria-hidden="true">·</span>
-                <span>Area {selectedProductItem.stat.category}</span>
+                <span>Kategori {selectedProductItem.stat.category}</span>
               </div>
               <h2 className="font-display font-bold text-base sm:text-lg acct-ink">
                 {selectedProductItem.stat.name}
@@ -1059,7 +1059,7 @@ export function PrioritasDetailPage({
               }
               className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap self-start sm:self-center shrink-0"
             >
-              <span>Buka Lengkap di All Item</span>
+              <span>Lihat di Semua Barang</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -1068,7 +1068,7 @@ export function PrioritasDetailPage({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x acct-border border-b acct-border">
             <div className="p-4 border-b lg:border-b-0 acct-border">
               <div className="text-xs acct-muted">
-                Total Defisit ({selectedProductItem.stat.negDays} hr)
+                Total Kurang ({selectedProductItem.stat.negDays} hr)
               </div>
               <div className="mt-1 acct-num text-base font-bold acct-neg">
                 −{formatRupiah(Math.abs(selectedProductItem.stat.negVal))}
@@ -1083,7 +1083,7 @@ export function PrioritasDetailPage({
 
             <div className="p-4 border-b lg:border-b-0 acct-border">
               <div className="text-xs acct-muted">
-                Total Surplus ({selectedProductItem.stat.posDays} hr)
+                Total Lebih ({selectedProductItem.stat.posDays} hr)
               </div>
               <div className="mt-1 acct-num text-base font-bold acct-pos">
                 +{formatRupiah(Math.abs(selectedProductItem.stat.posVal))}
@@ -1097,7 +1097,7 @@ export function PrioritasDetailPage({
             </div>
 
             <div className="p-4 border-b sm:border-b-0 acct-border">
-              <div className="text-xs acct-muted">Selisih Bersih (Net)</div>
+              <div className="text-xs acct-muted">Selisih akhir</div>
               <div
                 className={`mt-1 acct-num text-base font-bold ${
                   selectedProductItem.stat.netVal < -0.5
@@ -1123,7 +1123,7 @@ export function PrioritasDetailPage({
             </div>
 
             <div className="p-4">
-              <div className="text-xs acct-muted">Akumulasi ESB vs Fisik</div>
+              <div className="text-xs acct-muted">Sistem dan fisik</div>
               <div className="mt-1 acct-num text-xs font-semibold acct-sec">
                 ESB:{' '}
                 {formatQtyMap(
@@ -1281,11 +1281,11 @@ export function PrioritasDetailPage({
             <div>
               <h2 className="font-display font-bold text-sm sm:text-[15px] acct-ink">
                 {mode === 'neg'
-                  ? 'Peringkat Item Defisit Terbesar'
-                  : 'Peringkat Item Surplus Terbesar'}
+                  ? 'Paling banyak kurang'
+                  : 'Paling banyak lebih'}
               </h2>
               <p className="text-xs acct-muted mt-0.5">
-                Klik baris item untuk memuat kartu audit lengkapnya di atas
+                Ketuk barang untuk melihat rinciannya di atas
               </p>
             </div>
 
@@ -1296,7 +1296,7 @@ export function PrioritasDetailPage({
                 onClick={() => onChangeMode('neg')}
                 className="acct-seg-btn"
               >
-                Prioritas Defisit
+                Kurang
               </button>
               <button
                 type="button"
@@ -1304,7 +1304,7 @@ export function PrioritasDetailPage({
                 onClick={() => onChangeMode('pos')}
                 className="acct-seg-btn"
               >
-                Prioritas Surplus
+                Lebih
               </button>
             </div>
           </div>
@@ -1435,8 +1435,8 @@ export function PrioritasDetailPage({
                     </td>
                     <td className="py-3 px-2 text-right acct-num text-xs acct-sec whitespace-nowrap">
                       {mode === 'neg'
-                        ? `${s.negDays} hr defisit`
-                        : `${s.posDays} hr surplus`}
+                        ? `${s.negDays} hr kurang`
+                        : `${s.posDays} hr lebih`}
                     </td>
                     <td className="py-3 px-2 text-right acct-num text-xs acct-sec whitespace-nowrap">
                       {formatQtyMap(qtyMap, s.name)}
@@ -1569,7 +1569,7 @@ export function BerandaPnlDetailPage({
   return (
     <div className="acct-root space-y-5 pb-6">
       {/* STICKY TOPBAR */}
-      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 sm:-mt-6 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-3">
+      <div className="acct-sticky-bar sticky top-0 z-30 -mt-4 lg:-mt-6 -mx-4 sm:-mx-6 lg:-mx-7 px-4 sm:px-6 lg:px-7 py-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -1578,10 +1578,10 @@ export function BerandaPnlDetailPage({
               className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-1.5 text-xs cursor-pointer whitespace-nowrap shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Beranda</span>
+              <span>Kembali</span>
             </button>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] acct-muted truncate">
+              <div className="hidden">
                 <span>Beranda</span>
                 <span aria-hidden="true">/</span>
                 <span>Laba Rugi</span>
@@ -1590,7 +1590,7 @@ export function BerandaPnlDetailPage({
                   {currentTab.label}
                 </span>
               </div>
-              <h1 className="font-display font-bold text-sm sm:text-base acct-ink truncate">
+              <h1 className="font-bold text-[18px] leading-snug acct-ink">
                 Rincian Pos Laba Rugi — {formatMonthId(report.monthKey)}
               </h1>
             </div>
@@ -1601,7 +1601,7 @@ export function BerandaPnlDetailPage({
             onClick={() => onOpenFullProfitLoss(report.id)}
             className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs cursor-pointer whitespace-nowrap shrink-0"
           >
-            <span>Buka Laporan Laba Rugi Lengkap</span>
+            <span>Laporan lengkap</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
@@ -1615,7 +1615,7 @@ export function BerandaPnlDetailPage({
             <strong className="acct-ink">{formatPnlPeriodRange(report)}</strong>
             {report.branchName ? ` · ${report.branchName}` : ''}
           </span>
-          <span>Basis persentase: Net Sales (100,0%)</span>
+          <span>Persen dihitung dari penjualan bersih</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x acct-border">
@@ -1653,7 +1653,7 @@ export function BerandaPnlDetailPage({
                     isNetRow
                       ? m.value < 0
                         ? 'acct-neg'
-                        : 'acct-pos'
+                        : 'acct-lime'
                       : 'acct-ink'
                   }`}
                 >
@@ -1676,7 +1676,7 @@ export function BerandaPnlDetailPage({
               {formatSignedRupiah(currentTab.value)}
             </span>
             <span className="acct-num text-xs acct-cobalt font-semibold">
-              ({formatPercentId(currentTab.pctVal)} dari Net Sales)
+              ({formatPercentId(currentTab.pctVal)} dari penjualan)
             </span>
           </div>
           <p className="text-xs acct-muted">{currentTab.description}</p>
@@ -1709,7 +1709,7 @@ export function BerandaPnlDetailPage({
                   </div>
                   <div className="text-[11px] acct-muted acct-num mt-0.5 truncate">
                     {row.account || (isSummaryRow ? 'TOTAL' : '—')} ·{' '}
-                    {formatPercentId(rowPct)} dari Net Sales
+                    {formatPercentId(rowPct)} dari penjualan
                   </div>
                 </div>
                 <div

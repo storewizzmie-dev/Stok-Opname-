@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  Calendar,
-  CalendarRange,
   ChevronDown,
-  ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Search,
 } from 'lucide-react';
 import {
@@ -25,7 +24,7 @@ import {
   type SummaryResult,
   type ViewScope,
 } from '../../lib/stockOpname';
-import { ProgressRingMetric } from '../MindflowVisuals';
+import { StatCell } from '../MindflowVisuals';
 
 /* ---------- helpers ---------- */
 const sign = (v: number) => (v < -1e-4 ? '−' : v > 1e-4 ? '+' : '');
@@ -34,6 +33,13 @@ const rpUnit = (v: number) => formatExactRupiah(v, true);
 const tone = (v: number, q = 0) => classifyStockState(v, q);
 const DOW = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const dow = (d: string) => DOW[new Date(`${d}T00:00:00`).getDay()] ?? '';
+const DOW_FULL = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+const dowFull = (d: string) => DOW_FULL[new Date(`${d}T00:00:00`).getDay()] ?? '';
+const toneCls = (t: ReturnType<typeof tone>) =>
+  t === 'neg' ? 'acct-neg' : t === 'pos' ? 'acct-pos' : 'acct-lime';
+/** "−89 Pcs" menjadi "Kurang 89 Pcs" supaya terbaca tanpa harus paham tanda minus. */
+const diffWords = (t: ReturnType<typeof tone>, qtyText: string) =>
+  t === 'zero' ? 'Pas' : `${t === 'neg' ? 'Kurang' : 'Lebih'} ${qtyText.replace(/^[+\-−]\s*/, '')}`;
 const SHORT_MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
 function formatShortDateTab(d: string): string {
@@ -419,8 +425,8 @@ function buildAggregatedProductItems(
   });
 }
 
-/* =================== INLINE COMPLETE ITEM CARD (ZERO TRUNCATION, ZERO POPUP) =================== */
-function StockDetailedInlineCard({
+/* =================== BARIS BARANG: ringkas, dibuka saat diketuk =================== */
+function StockItemRow({
   item,
   isDay,
   historyRecs,
@@ -431,235 +437,159 @@ function StockDetailedInlineCard({
   historyRecs: Rec[];
   highlighted?: boolean;
 }) {
-  const [historyOpen, setHistoryOpen] = useState(Boolean(highlighted));
-  const rec = item.rec;
+  const [open, setOpen] = useState(Boolean(highlighted));
   const t = tone(item.val, item.qty);
-  const valCls = t === 'neg' ? 'acct-neg' : t === 'pos' ? 'acct-pos' : 'acct-muted';
+  const cls = toneCls(t);
   const valText = t === 'neg' && Math.abs(item.val) <= 1e-4 ? '−Rp 0' : rpFull(item.val);
-  const statusLabel =
-    t === 'neg' ? 'Minus (Kurang)' : t === 'pos' ? 'Plus (Lebih)' : 'Pas (Sesuai)';
-
-  const raw = rec?.raw;
-  const row = rec?.row;
-  const multiDay = rec?.multiDay;
-  const hasMixedUnits = Boolean(!isDay && multiDay?.hasMixedUnits);
-  const formula =
-    rec && !hasMixedUnits ? buildSelisihFormulaBreakdown(rec.meta) : null;
-  const unitPriceText =
-    row && !hasMixedUnits ? `${rpUnit(row[5])} / ${row[1]}` : hasMixedUnits ? 'Multi-satuan' : '—';
+  const mixed = Boolean(!isDay && item.rec?.multiDay?.hasMixedUnits);
+  const diffText = mixed ? item.qtyText : diffWords(t, item.qtyText);
+  const sysText = item.sys !== null ? formatQty(item.sys) : '—';
+  const fisText = item.fis !== null ? formatQty(item.fis) : '—';
+  const meta = [item.cat, item.sub].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
 
   return (
-    <article
-      className={`mf-card space-y-3 transition-colors ${
-        highlighted
-          ? 'ring-2 ring-[var(--acct-lime)] border-[var(--acct-lime-border)]'
-          : ''
-      }`}
-    >
-      {/* Top Row: Full Un-Truncated Name + Exact Rupiah & Status */}
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="text-[15px] sm:text-[15.5px] font-bold acct-ink leading-snug break-words">
-            {item.name}
-          </h3>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] acct-muted leading-snug">
-            <span className={`font-bold ${valCls}`}>{statusLabel}</span>
-            {item.code && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="acct-num">SKU {item.code}</span>
-              </>
-            )}
-            {item.cat && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="acct-sec">{item.cat}</span>
-              </>
-            )}
-            {item.sub && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>{item.sub}</span>
-              </>
-            )}
-            {item.purposes.length > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span>Keperluan: {item.purposes.join(', ')}</span>
-              </>
-            )}
-            {item.daysCount && !isDay && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="acct-num">{item.daysCount} hari tercatat</span>
-              </>
-            )}
-          </div>
-        </div>
-
-        <div className="sm:text-right shrink-0">
-          <div className={`acct-num text-[17px] sm:text-[18px] font-extrabold leading-tight ${valCls}`}>
-            {valText}
-          </div>
-          <div className={`acct-num text-[12.5px] font-bold mt-0.5 ${valCls}`}>
-            {item.qtyText}
-            {item.packText ? (
-              <span className="text-[11.5px] font-medium acct-muted ml-1">({item.packText})</span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      {/* Complete 4-Column Accounting Breakdown (Always Visible Inline) */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <div className="mf-metric-cell">
-          <div className="text-[11px] acct-muted">Stok Sistem (ESB)</div>
-          <div className="acct-num text-[13.5px] font-bold acct-ink mt-0.5 break-words">
-            {item.sys !== null ? `${formatQty(item.sys)} ${item.unit}` : 'Multi-satuan'}
-          </div>
-        </div>
-        <div className="mf-metric-cell">
-          <div className="text-[11px] acct-muted">Stok Fisik (Hitung)</div>
-          <div className="acct-num text-[13.5px] font-bold acct-ink mt-0.5 break-words">
-            {item.fis !== null ? `${formatQty(item.fis)} ${item.unit}` : 'Multi-satuan'}
-          </div>
-        </div>
-        <div className="mf-metric-cell">
-          <div className="text-[11px] acct-muted">Selisih Jumlah</div>
-          <div className={`acct-num text-[13.5px] font-bold mt-0.5 break-words ${valCls}`}>
-            {item.qtyText}
-          </div>
-        </div>
-        <div className="mf-metric-cell">
-          <div className="text-[11px] acct-muted">Harga Satuan Exact</div>
-          <div className="acct-num text-[13.5px] font-bold acct-ink mt-0.5 break-words">
-            {unitPriceText}
-          </div>
-        </div>
-      </div>
-
-      {/* Multi-Unit Breakdown when an item appears in different units across days */}
-      {hasMixedUnits && multiDay && multiDay.unitBreakdown.length > 0 && (
-        <div className="acct-note-box space-y-1.5">
-          <div className="text-[11.5px] font-bold acct-ink">
-            Rincian Multi-Satuan ({multiDay.rowsCount} catatan pada {multiDay.daysCount} hari):
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            {multiDay.unitBreakdown.map((u) => (
-              <div key={u.unit} className="text-[12px] acct-sec acct-num">
-                Satuan <strong>{u.unit}</strong>: Sistem {formatQty(u.sys)} → Fisik {formatQty(u.fis)} (Selisih{' '}
-                <strong className={u.diffQty < 0 ? 'acct-neg' : u.diffQty > 0 ? 'acct-pos' : 'acct-ink'}>
-                  {formatSignedQty(u.diffQty)} {u.unit}
-                </strong>
-                )
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Full Calculation Formula & Excel Metadata Inline (No Popup!) */}
-      {(formula || item.info || item.so || raw?.[11]) && (
-        <div className="acct-note-box space-y-1 text-[12px] leading-relaxed">
-          {formula && (
-            <div className="space-y-1">
-              <div className="acct-sec">
-                <span className="font-bold acct-lime">Rumus Exact: </span>
-                <span className="acct-num font-semibold acct-ink break-words">
-                  {formatSignedQty(formula.diffQty)} {formula.unit} × {rpUnit(formula.valUnit)} ={' '}
-                  {rpFull(formula.diffVal)}
-                </span>
-                {formula.specText && formula.specText !== 'Sesuai satuan dasar' && (
-                  <span className="acct-muted"> · Kemasan: {formula.specText}</span>
-                )}
-              </div>
-              {formula.wasConvertedFromFile && (
-                <div className="text-[11.5px] acct-muted acct-num">
-                  Konversi dari Excel: {formatSignedQty(formula.originalDiffQty)}{' '}
-                  {formula.originalUnit} → {formatSignedQty(formula.diffQty)} {formula.unit}
-                </div>
-              )}
-              {formula.conversionSteps.length > 0 && (
-                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] acct-muted">
-                  {formula.conversionSteps.map((step) => (
-                    <span key={step.targetUnitLabel} className="acct-num">
-                      ≈ <strong className="acct-sec">{step.resultText}</strong> ({step.formulaText})
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11.5px] acct-muted">
-            {item.so && <span>No. Dokumen SO: <strong className="acct-num acct-sec">{item.so}</strong></span>}
-            {raw?.[11] && <span>Lokasi: <strong className="acct-sec">{raw[11]}</strong></span>}
-            {item.info && <span>Catatan: <strong className="acct-sec">{item.info}</strong></span>}
-          </div>
-        </div>
-      )}
-
-      {/* Inline Expandable Daily History (for Multi-Day / Month mode) */}
-      {!isDay && historyRecs.length > 0 && (
-        <div className="pt-1 border-t border-[var(--acct-border-subtle)]">
-          <button
-            type="button"
-            onClick={() => setHistoryOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 text-[12.5px] font-bold acct-lime hover:underline cursor-pointer py-1"
-          >
-            {historyOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-            <span>
-              {historyOpen ? 'Sembunyikan' : 'Lihat'} Riwayat Harian ({historyRecs.length} tanggal)
-            </span>
-          </button>
-
-          {historyOpen && (
-            <div className="mt-2.5 space-y-1.5">
-              {historyRecs
-                .slice()
-                .reverse()
-                .map((hr, idx) => {
-                  const hrTone = tone(hr.row[6], hr.row[4]);
-                  const hrCls =
-                    hrTone === 'neg' ? 'acct-neg' : hrTone === 'pos' ? 'acct-pos' : 'acct-muted';
-                  const hrPack = formatCompactContainerDiff(hr.row[4], hr.row[1], hr.row[0]);
-                  return (
-                    <div
-                      key={`${hr.date}-${idx}`}
-                      className="mf-metric-cell flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[12px]"
-                    >
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="font-bold acct-ink">
-                          {formatDateId(hr.date)} ({dow(hr.date)})
-                        </div>
-                        <div className="acct-num acct-muted break-words">
-                          Sistem {formatQty(hr.row[2])} → Fisik {formatQty(hr.row[3])} {hr.row[1]} · Harga{' '}
-                          {rpUnit(hr.row[5])}/{hr.row[1]}
-                          {hr.raw[10] ? ` · ${hr.raw[10]}` : ''}
-                        </div>
-                      </div>
-                      <div className="sm:text-right shrink-0">
-                        <div className={`acct-num font-bold ${hrCls}`}>
-                          {hrTone === 'neg' && Math.abs(hr.row[6]) <= 1e-4 ? '−Rp 0' : rpFull(hr.row[6])}
-                        </div>
-                        <div className={`acct-num text-[11.5px] font-semibold ${hrCls}`}>
-                          {formatSignedQty(hr.row[4])} {hr.row[1]}
-                          {hrPack ? ` (${hrPack})` : ''}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-            </div>
-          )}
-        </div>
-      )}
-    </article>
+    <div className="stock-item" data-open={open}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((p) => !p)} className="stock-row">
+        <span className="min-w-0">
+          <span className="list-name block">{item.name}</span>
+          <span className="list-meta only-desk">{meta}</span>
+          <span className="list-meta only-phone block">
+            Sistem {sysText} · Fisik {fisText} {item.sys !== null ? item.unit : ''}
+          </span>
+        </span>
+        <span className="stock-num only-desk">{sysText}</span>
+        <span className="stock-num only-desk">{fisText}</span>
+        <span className={`stock-num only-desk font-semibold ${cls}`}>{diffText}</span>
+        <span className="text-right">
+          <span className={`list-amount block ${cls}`}>{valText}</span>
+          <span className={`only-phone block text-[12px] mt-0.5 font-medium ${cls}`}>{diffText}</span>
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`w-[18px] h-[18px] acct-muted transition-transform ${open ? 'rotate-180' : ''}`}
+        />
+      </button>
+      {open && <StockItemDetail item={item} isDay={isDay} historyRecs={historyRecs} />}
+    </div>
   );
 }
 
-/* =================== SHARED MINDFLOW FULL-DETAIL INLINE LEDGER WORKSPACE =================== */
+function StockItemDetail({ item, isDay, historyRecs }: { item: Item; isDay: boolean; historyRecs: Rec[] }) {
+  const [showAllHistory, setShowAllHistory] = useState(false);
+  const { rec } = item;
+  const multiDay = rec?.multiDay;
+  const mixed = Boolean(!isDay && multiDay?.hasMixedUnits);
+  const formula = rec && !mixed ? buildSelisihFormulaBreakdown(rec.meta) : null;
+  const history = historyRecs.slice().reverse();
+  const visibleHistory = showAllHistory ? history : history.slice(0, 7);
+
+  const facts: [string, string][] = [];
+  if (rec) facts.push(['Harga satuan', mixed ? 'Beda satuan' : `${rpUnit(rec.row[5])} / ${rec.row[1]}`]);
+  if (formula?.specText && formula.specText !== 'Sesuai satuan dasar') facts.push(['Isi kemasan', formula.specText]);
+  if (item.packText) facts.push(['Selisih dalam kemasan', item.packText]);
+  if (item.code) facts.push(['Kode barang', item.code]);
+  if (item.cat) facts.push(['Kategori', [item.cat, item.sub].filter(Boolean).join(' · ')]);
+  if (item.purposes.length) facts.push(['Keperluan', item.purposes.join(', ')]);
+  if (item.so) facts.push(['No. dokumen', item.so]);
+  if (rec?.raw[11]) facts.push(['Lokasi', rec.raw[11]]);
+  if (item.info) facts.push(['Catatan', item.info]);
+
+  return (
+    <div className="stock-detail space-y-4">
+      <dl className="fact-grid">
+        {facts.map(([k, v]) => (
+          <div key={k}>
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {formula && (
+        <div className="text-[14px] acct-sec leading-relaxed">
+          <div>
+            Cara hitung:{' '}
+            <strong className="acct-ink tabular-nums">
+              {formatSignedQty(formula.diffQty)} {formula.unit} × {rpUnit(formula.valUnit)} = {rpFull(formula.diffVal)}
+            </strong>
+          </div>
+          {formula.wasConvertedFromFile && (
+            <div className="list-meta">
+              Dari file Excel: {formatSignedQty(formula.originalDiffQty)} {formula.originalUnit} menjadi{' '}
+              {formatSignedQty(formula.diffQty)} {formula.unit}
+            </div>
+          )}
+          {formula.conversionSteps.map((step) => (
+            <div key={step.targetUnitLabel} className="list-meta">
+              Setara {step.resultText} ({step.formulaText})
+            </div>
+          ))}
+        </div>
+      )}
+
+      {mixed && multiDay && (
+        <div className="text-[14px] acct-sec space-y-1">
+          <div>Barang ini dicatat dengan satuan berbeda ({multiDay.rowsCount} catatan, {multiDay.daysCount} hari):</div>
+          {multiDay.unitBreakdown.map((u) => (
+            <div key={u.unit} className="tabular-nums">
+              <strong className="acct-ink">{u.unit}</strong>: sistem {formatQty(u.sys)}, fisik {formatQty(u.fis)}, selisih{' '}
+              <strong className={toneCls(tone(u.diffQty, u.diffQty))}>{formatSignedQty(u.diffQty)}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!isDay && history.length > 0 && (
+        <div>
+          <h4 className="text-[14px] font-bold acct-ink mb-2">Riwayat per tanggal</h4>
+          <div className="panel overflow-hidden">
+            {visibleHistory.map((hr, idx) => {
+              const ht = tone(hr.row[6], hr.row[4]);
+              const pack = formatCompactContainerDiff(hr.row[4], hr.row[1], hr.row[0]);
+              return (
+                <div key={`${hr.date}-${idx}`} className="hist-row">
+                  <span className="acct-ink font-semibold">
+                    {dow(hr.date)}, {formatShortDateTab(hr.date)}
+                  </span>
+                  <span className="acct-muted">
+                    Sistem {formatQty(hr.row[2])}, fisik {formatQty(hr.row[3])} {hr.row[1]}
+                  </span>
+                  <span className={`text-right font-semibold ${toneCls(ht)}`}>
+                    <span className="block">
+                      {ht === 'zero'
+                        ? 'Pas'
+                        : ht === 'neg' && Math.abs(hr.row[6]) <= 1e-4
+                        ? '−Rp 0'
+                        : rpFull(hr.row[6])}
+                    </span>
+                    {ht !== 'zero' && (
+                      <span className="block text-[12px] font-medium">
+                        {diffWords(ht, `${formatSignedQty(hr.row[4])} ${hr.row[1]}`)}
+                        {pack ? ` (${pack})` : ''}
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          {history.length > 7 && (
+            <button
+              type="button"
+              onClick={() => setShowAllHistory((p) => !p)}
+              className="mt-1 min-h-[44px] text-[14px] font-semibold acct-lime cursor-pointer"
+            >
+              {showAllHistory ? 'Tampilkan 7 hari terakhir' : `Tampilkan semua ${history.length} tanggal`}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* =================== TATA LETAK BERSAMA: LAPORAN HARIAN & SEMUA BARANG =================== */
 function StockLedgerWorkspace({
-  title,
   subtitle,
   props,
   summary,
@@ -671,9 +601,7 @@ function StockLedgerWorkspace({
   externalSelectedName,
   onExternalSelect,
 }: {
-  title: string;
   subtitle: string;
-  infoKey: 'harian' | 'cekBarang';
   props: StockViewProps;
   summary: SummaryResult;
   items: Item[];
@@ -686,6 +614,10 @@ function StockLedgerWorkspace({
 }) {
   const isDay = props.viewScope === 'day';
   const isRange = props.viewScope === 'range';
+  // Rentang yang mencakup semua tanggal di bulan itu sama saja dengan "Sebulan".
+  const isFullMonth =
+    props.viewScope === 'month' ||
+    (isRange && summary.activeDates.length === summary.allMonthDates.length);
 
   const [filter, setFilter] = useState<Filt>(defaultFilter);
   const [q, setQ] = useState('');
@@ -770,201 +702,131 @@ function StockLedgerWorkspace({
     return map;
   }, [isDay, allRecs, recs, summary.activeDates]);
 
-  const accuracyPct = summary.totalRowsCount
-    ? (summary.totalPasRowsCount / summary.totalRowsCount) * 100
-    : 0;
-  const negRatioPct = counts.all > 0 ? (counts.neg / counts.all) * 100 : 0;
-  const posRatioPct = counts.all > 0 ? (counts.pos / counts.all) * 100 : 0;
-  const netTone = tone(summary.netTotal);
+  const dayIdx = summary.allMonthDates.indexOf(summary.resolvedDate || props.activeDay);
+  const stepDay = (delta: number) => {
+    const next = summary.allMonthDates[dayIdx + delta];
+    if (next) props.onSelectDay(next);
+  };
+  const pasPct = counts.all > 0 ? Math.round((counts.pas / counts.all) * 100) : 0;
 
   return (
     <div data-no-countup className="acct-root space-y-4">
-      {/* ================= 1. HERO SUMMARY + 3 CIRCULAR PROGRESS RINGS ================= */}
-      <section className="mf-hero-card space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="text-[12px] font-semibold acct-lime">
-              Periode Aktif: {activePeriodText} ({summary.activeDates.length} hari)
-            </div>
-            <h1 className="acct-h1 text-[20px] sm:text-[23px] acct-ink leading-tight">{title}</h1>
-            <p className="text-[12.5px] acct-muted leading-snug">{subtitle}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+      {/* 1. Pilih waktu */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          {isDay && (
             <button
               type="button"
-              onClick={() => setDatePanelOpen((prev) => !prev)}
-              className="acct-btn-primary inline-flex items-center gap-2 px-3.5 py-2.5 text-[12.5px] cursor-pointer"
+              className="icon-btn"
+              aria-label="Tanggal sebelumnya"
+              disabled={dayIdx <= 0}
+              onClick={() => stepDay(-1)}
             >
-              <Calendar className="w-4 h-4" />
-              <span>{datePanelOpen ? 'Tutup Pilih Tanggal' : 'Pilih Tanggal / Bulan'}</span>
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              onClick={props.onOpenRangePicker}
-              className="acct-btn-outline inline-flex items-center gap-1.5 px-3 py-2.5 text-[12.5px] cursor-pointer"
-            >
-              <CalendarRange className="w-4 h-4 acct-lime" />
-              <span>Rentang</span>
-            </button>
-          </div>
-        </div>
-
-        {/* 3 Circular Progress Rings */}
-        <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
-          <ProgressRingMetric
-            percent={accuracyPct}
-            centerText={`${accuracyPct.toFixed(1).replace('.', ',')}%`}
-            centerSub="Pas"
-            label="Akurasi Opname"
-            detail={`${counts.pas} dari ${counts.all} item pas`}
-            tone={accuracyPct >= 80 ? 'lime' : accuracyPct >= 50 ? 'warn' : 'neg'}
-            onClick={() => setFilter('pas')}
-          />
-          <ProgressRingMetric
-            percent={negRatioPct}
-            centerText={`${counts.neg}`}
-            centerSub="Minus"
-            label="Barang Kurang"
-            detail={`−${formatExactRupiah(Math.abs(summary.totalNeg))}`}
-            tone="neg"
-            onClick={() => setFilter('neg')}
-          />
-          <ProgressRingMetric
-            percent={posRatioPct}
-            centerText={`${counts.pos}`}
-            centerSub="Plus"
-            label="Barang Lebih"
-            detail={`+${formatExactRupiah(Math.abs(summary.totalPos))}`}
-            tone="lime"
-            onClick={() => setFilter('pos')}
-          />
-        </div>
-
-        {/* Complete 3-Column Rupiah Totals */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div className="mf-metric-cell">
-            <div className="text-[11.5px] acct-muted">Total Selisih Minus (Kurang)</div>
-            <div className="acct-num text-[17px] font-extrabold acct-neg mt-0.5 break-words">
-              −{formatExactRupiah(Math.abs(summary.totalNeg))}
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[11.5px] acct-muted">Total Selisih Plus (Lebih)</div>
-            <div className="acct-num text-[17px] font-extrabold acct-pos mt-0.5 break-words">
-              +{formatExactRupiah(Math.abs(summary.totalPos))}
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[11.5px] acct-muted">Selisih Bersih (Net)</div>
-            <div
-              className={`acct-num text-[17px] font-extrabold mt-0.5 break-words ${
-                netTone === 'neg' ? 'acct-neg' : netTone === 'pos' ? 'acct-pos' : 'acct-ink'
-              }`}
-            >
-              {rpFull(summary.netTotal)}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= 2. INLINE DATE & MONTH PICKER (NO POPUP, ZERO HORIZONTAL SCROLL) ================= */}
-      {datePanelOpen && (
-        <section className="mf-card space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="acct-h2 text-[14.5px] acct-ink">Pilih Tanggal atau Cakupan Periode</h2>
-              <p className="text-[12px] acct-muted">
-                Ketuk tanggal untuk audit per hari, atau pilih 1 Bulan Penuh untuk akumulasi.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  props.onSetScope('month');
-                  setDatePanelOpen(false);
-                }}
-                className={`px-3.5 py-2 rounded-xl text-[12px] font-bold cursor-pointer ${
-                  props.viewScope === 'month' ? 'acct-btn-primary' : 'acct-btn-outline'
-                }`}
-              >
-                1 Bulan Penuh ({summary.allMonthDates.length} hr)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDatePanelOpen(false);
-                  props.onOpenRangePicker();
-                }}
-                className={`px-3.5 py-2 rounded-xl text-[12px] font-bold cursor-pointer ${
-                  props.viewScope === 'range' ? 'acct-btn-primary' : 'acct-btn-outline'
-                }`}
-              >
-                Pilih Rentang Tanggal
-              </button>
-            </div>
-          </div>
-
-          {props.allMonths.length > 1 && (
-            <div className="space-y-1.5">
-              <div className="text-[11.5px] font-semibold acct-muted">Bulan Tersedia</div>
-              <div className="flex flex-wrap gap-2">
-                {props.allMonths.map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => props.onSelectMonth(m)}
-                    className={`px-3 py-1.5 rounded-xl text-[12px] font-bold cursor-pointer ${
-                      m === props.activeMonth ? 'acct-btn-primary' : 'acct-btn-outline'
-                    }`}
-                  >
-                    {formatMonthId(m)}
-                  </button>
-                ))}
-              </div>
-            </div>
           )}
+          <div className="min-w-0 flex-1 md:flex-initial">
+            <div className="text-[16px] font-bold acct-ink leading-snug">{activePeriodText}</div>
+            <div className="text-[13px] acct-muted">
+              {isDay ? `${dowFull(summary.resolvedDate || props.activeDay)}, ` : `${summary.activeDates.length} hari dicek, `}
+              {subtitle}
+            </div>
+          </div>
+          {isDay && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Tanggal berikutnya"
+              disabled={dayIdx < 0 || dayIdx >= summary.allMonthDates.length - 1}
+              onClick={() => stepDay(1)}
+            >
+              <ChevronRight className="w-5 h-5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2">
+        <div className="acct-seg w-full md:w-auto !grid grid-cols-3" role="group" aria-label="Pilih waktu">
+          <button
+            type="button"
+            data-active={isFullMonth}
+            aria-pressed={isFullMonth}
+            onClick={() => {
+              props.onSetScope('month');
+              setDatePanelOpen(false);
+            }}
+            className="acct-seg-btn"
+          >
+            Sebulan
+          </button>
+          <button
+            type="button"
+            data-active={isDay}
+            aria-expanded={datePanelOpen}
+            onClick={() => setDatePanelOpen((prev) => !prev)}
+            className="acct-seg-btn"
+          >
+            Per tanggal
+          </button>
+          <button
+            type="button"
+            data-active={isRange && !isFullMonth}
+            aria-pressed={isRange && !isFullMonth}
+            onClick={() => {
+              setDatePanelOpen(false);
+              props.onOpenRangePicker();
+            }}
+            className="acct-seg-btn"
+          >
+            Rentang
+          </button>
+        </div>
+      </div>
+
+      {datePanelOpen && (
+        <section className="panel p-4 space-y-3">
+          {props.allMonths.length > 1 && (
+            <label className="flex items-center gap-3 text-[14px] font-semibold acct-ink">
+              Bulan
+              <select
+                value={props.activeMonth}
+                onChange={(e) => props.onSelectMonth(e.target.value)}
+                className="acct-select flex-1 sm:flex-initial"
+              >
+                {props.allMonths.map((m) => (
+                  <option key={m} value={m}>
+                    {formatMonthId(m)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <div className="grid grid-cols-4 sm:grid-cols-7 gap-2">
             {summary.allMonthDates.map((d) => {
-              const active = props.viewScope === 'day' && d === (summary.resolvedDate || props.activeDay);
+              const active = isDay && d === (summary.resolvedDate || props.activeDay);
               const st = statMap.get(d);
-              const dayNet = st ? st.negVal + st.posVal : 0;
-              const dTone = tone(dayNet);
+              const net = st ? st.negVal + st.posVal : 0;
+              const t = tone(net);
               return (
                 <button
                   key={d}
                   type="button"
+                  aria-pressed={active}
+                  aria-label={`${dowFull(d)} ${formatDateId(d)}${st ? `, selisih ${rpFull(net)}` : ''}`}
                   onClick={() => {
                     props.onSelectDay(d);
                     props.onSetScope('day');
                     setDatePanelOpen(false);
                   }}
-                  className={`p-2.5 rounded-xl text-left border cursor-pointer transition-colors ${
-                    active ? 'acct-btn-primary border-transparent' : 'acct-btn-outline'
-                  }`}
+                  className={`min-h-[56px] px-1 py-1.5 text-center ${
+                    active ? 'acct-btn-primary' : 'acct-btn-outline'
+                  } cursor-pointer`}
                 >
-                  <div className="flex items-center justify-between gap-1 text-[12.5px] font-bold">
-                    <span>{formatShortDateTab(d)}</span>
-                    <span className={`text-[10.5px] ${active ? 'opacity-80' : 'acct-muted'}`}>
-                      {dow(d)}
-                    </span>
-                  </div>
+                  <span className="block text-[12px] font-medium opacity-80">{dow(d)}</span>
+                  <span className="block text-[16px] font-bold leading-tight tabular-nums">{Number(d.slice(8))}</span>
                   {st && (
-                    <div
-                      className={`text-[11px] acct-num font-semibold mt-0.5 break-words ${
-                        active
-                          ? 'opacity-90'
-                          : dTone === 'neg'
-                          ? 'acct-neg'
-                          : dTone === 'pos'
-                          ? 'acct-pos'
-                          : 'acct-muted'
-                      }`}
-                    >
-                      {rpFull(dayNet)}
-                    </div>
+                    <span className={`block text-[12px] font-medium ${active ? '' : toneCls(t)}`}>
+                      {t === 'neg' ? 'Kurang' : t === 'pos' ? 'Lebih' : 'Pas'}
+                    </span>
                   )}
                 </button>
               );
@@ -973,54 +835,70 @@ function StockLedgerWorkspace({
         </section>
       )}
 
-      {/* ================= 3. SEARCH + LIME FILTER TABS + SORT ================= */}
-      <section className="mf-card space-y-3">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-          {/* MindFlow Lime Filter Tabs */}
-          <div className="acct-seg w-full md:w-auto">
-            {(
-              [
-                ['all', `Semua (${counts.all})`],
-                ['neg', `Minus (${counts.neg})`],
-                ['pos', `Plus (${counts.pos})`],
-                ['pas', `Pas (${counts.pas})`],
-              ] as const
-            ).map(([k, lbl]) => (
-              <button
-                key={k}
-                type="button"
-                data-active={effectiveFilter === k}
-                onClick={() => setFilter(k)}
-                className="acct-seg-btn flex-1 md:flex-initial"
-              >
-                {lbl}
-              </button>
-            ))}
+      {/* 2. Ringkasan, sekaligus penyaring daftar */}
+      <section aria-label="Saring daftar barang" className="stat-strip grid-cols-2 lg:grid-cols-4">
+        <StatCell
+          label="Semua barang"
+          value={`${counts.all}`}
+          note={`Selisih akhir ${rpFull(summary.netTotal)}`}
+          active={effectiveFilter === 'all'}
+          onClick={() => setFilter('all')}
+        />
+        <StatCell
+          label="Kurang"
+          value={`${counts.neg} barang`}
+          note={`Total −${formatExactRupiah(Math.abs(summary.totalNeg))}`}
+          tone="neg"
+          active={effectiveFilter === 'neg'}
+          onClick={() => setFilter('neg')}
+        />
+        <StatCell
+          label="Lebih"
+          value={`${counts.pos} barang`}
+          note={`Total +${formatExactRupiah(Math.abs(summary.totalPos))}`}
+          tone="pos"
+          active={effectiveFilter === 'pos'}
+          onClick={() => setFilter('pos')}
+        />
+        <StatCell
+          label="Pas"
+          value={`${counts.pas} barang`}
+          note={`${pasPct}% dari semua barang`}
+          tone="lime"
+          active={effectiveFilter === 'pas'}
+          onClick={() => setFilter('pas')}
+        />
+      </section>
+
+      {/* 3. Daftar barang */}
+      <section className="panel">
+        <div className="p-3 sm:px-5 sm:py-4 flex flex-col md:flex-row gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Search
+              className="w-[18px] h-[18px] acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                if (!e.target.value && externalSelectedName) onExternalSelect?.('');
+              }}
+              aria-label="Cari barang"
+              placeholder="Cari nama atau kode barang"
+              className="acct-input w-full pl-10 pr-3 text-[14px]"
+            />
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            <div className="relative flex-1 min-w-[180px]">
-              <Search className="w-4 h-4 acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="search"
-                value={q}
-                onChange={(e) => {
-                  setQ(e.target.value);
-                  if (!e.target.value && externalSelectedName) onExternalSelect?.('');
-                }}
-                placeholder="Cari nama barang, SKU, atau kategori..."
-                className="acct-input w-full h-10 pl-9 pr-3 text-[13px]"
-              />
-            </div>
-
+          <div className="flex gap-2">
             {enableCategoryFilter && cats.length > 1 && (
               <select
                 value={cat}
                 onChange={(e) => setCat(e.target.value)}
-                aria-label="Filter kategori"
-                className="acct-select flex-1 sm:flex-initial"
+                aria-label="Saring kategori"
+                className="acct-select flex-1 min-w-0"
               >
-                <option value="">Semua Kategori</option>
+                <option value="">Semua kategori</option>
                 {cats.map((c) => (
                   <option key={c} value={c}>
                     {c}
@@ -1028,55 +906,71 @@ function StockLedgerWorkspace({
                 ))}
               </select>
             )}
-
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as Sort)}
-              aria-label="Urutkan barang"
-              className="acct-select flex-1 sm:flex-initial"
+              aria-label="Urutkan"
+              className="acct-select flex-1 min-w-0"
             >
-              <option value="minus">Minus Terbesar</option>
-              <option value="abs">Selisih Terbesar</option>
-              <option value="plus">Plus Terbesar</option>
+              <option value="minus">Kurang terbesar</option>
+              <option value="plus">Lebih terbesar</option>
+              <option value="abs">Selisih terbesar</option>
               <option value="name">Nama A–Z</option>
             </select>
           </div>
         </div>
 
-        <div className="text-[12px] acct-muted">
-          Menampilkan <strong className="acct-ink acct-num">{Math.min(limit, shown.length)}</strong> dari{' '}
-          <strong className="acct-ink acct-num">{shown.length}</strong> barang — seluruh informasi sistem, fisik, harga satuan exact, dan rumus perhitungan ditampilkan lengkap langsung di halaman.
-        </div>
-      </section>
-
-      {/* ================= 4. COMPLETE UN-TRUNCATED INLINE ITEM CARDS ================= */}
-      {shown.length === 0 ? (
-        <section className="mf-card py-12 text-center text-[13px] acct-muted">
-          Tidak ada barang yang cocok dengan pencarian atau filter ini.
-        </section>
-      ) : (
-        <div className="space-y-3">
-          {shown.slice(0, limit).map((it) => (
-            <StockDetailedInlineCard
-              key={it.key}
-              item={it}
-              isDay={isDay}
-              historyRecs={historyByProduct.get(it.name) ?? []}
-              highlighted={Boolean(externalSelectedName && it.name === externalSelectedName)}
-            />
-          ))}
-
-          {shown.length > limit && (
+        {shown.length === 0 ? (
+          <div className="border-t acct-border-subtle px-4 py-12 text-center space-y-3">
+            <p className="text-[14px] acct-sec">
+              {q ? `Tidak ada barang yang cocok dengan "${q}".` : 'Tidak ada barang pada pilihan ini.'}
+            </p>
             <button
               type="button"
-              onClick={() => setLimit((prev) => prev + 40)}
-              className="acct-btn-outline w-full py-3 text-[13px] font-bold cursor-pointer"
+              onClick={() => {
+                setQ('');
+                setCat('');
+                setFilter('all');
+                if (externalSelectedName) onExternalSelect?.('');
+              }}
+              className="acct-btn-outline px-4 text-[14px] cursor-pointer"
             >
-              Tampilkan {Math.min(40, shown.length - limit)} barang lagi (sisa {shown.length - limit} barang)
+              Tampilkan semua barang
             </button>
-          )}
-        </div>
-      )}
+          </div>
+        ) : (
+          <>
+            <div className="stock-head" aria-hidden="true">
+              <span>Barang</span>
+              <span>Di sistem</span>
+              <span>Hitungan fisik</span>
+              <span>Selisih</span>
+              <span>Nilai</span>
+              <span />
+            </div>
+            {shown.slice(0, limit).map((it) => (
+              <StockItemRow
+                key={it.key}
+                item={it}
+                isDay={isDay}
+                historyRecs={historyByProduct.get(it.name) ?? []}
+                highlighted={Boolean(externalSelectedName && it.name === externalSelectedName)}
+              />
+            ))}
+            {shown.length > limit && (
+              <div className="p-3 border-t acct-border-subtle">
+                <button
+                  type="button"
+                  onClick={() => setLimit((prev) => prev + 40)}
+                  className="acct-btn-outline w-full text-[14px] cursor-pointer"
+                >
+                  Tampilkan {Math.min(40, shown.length - limit)} barang lagi ({shown.length - limit} tersisa)
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
     </div>
   );
 }
@@ -1147,9 +1041,7 @@ export function HarianV2(p: StockViewProps) {
 
   return (
     <StockLedgerWorkspace
-      title="Audit Harian"
-      subtitle="Daftar lengkap bahan utama opname harian — angka exact, harga satuan, dan rumus tampil utuh"
-      infoKey="harian"
+      subtitle={usingFallbackAll ? 'semua barang' : 'khusus bahan utama'}
       props={p}
       summary={s}
       items={items}
@@ -1202,9 +1094,7 @@ export function BarangV2(
 
   return (
     <StockLedgerWorkspace
-      title="Semua Barang (All Item)"
-      subtitle="Seluruh barang stock opname lengkap dengan harga satuan exact, rumus, dan riwayat harian"
-      infoKey="cekBarang"
+      subtitle="semua barang"
       props={p}
       summary={s}
       items={items}

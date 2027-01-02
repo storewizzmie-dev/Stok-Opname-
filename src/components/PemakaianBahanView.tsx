@@ -28,7 +28,7 @@ import {
 } from '../lib/poEngine';
 import {
   LimeVerticalBarChart,
-  ProgressRingMetric,
+  PageBar,
   type LimeBarDatum,
 } from './MindflowVisuals';
 
@@ -133,97 +133,59 @@ const MaterialDetailInlineCard: React.FC<{
       : matchedMenus.slice(0, 8);
 
   return (
-    <article className="mf-card overflow-hidden">
-      <div className="p-4 space-y-3">
-        {/* Header — Full Un-truncated Name, Code, Category & Unit */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 flex-1">
-            <h3 className="text-[14.5px] font-extrabold acct-ink leading-snug break-words">
-              {item.name}
-            </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] acct-muted">
-              <span className="font-semibold acct-sec break-words">{item.category}</span>
-              <span>·</span>
-              <span className="acct-num font-semibold acct-lime">Satuan: {item.unit}</span>
-              {item.code && (
-                <>
-                  <span>·</span>
-                  <span className="acct-num">Kode: {item.code}</span>
-                </>
-              )}
-            </div>
-          </div>
-
-          <div className="text-right shrink-0">
-            <div className="text-[10.5px] font-semibold acct-muted">Rata-rata / hari (7h)</div>
-            <div className="acct-num text-[16px] font-extrabold acct-lime leading-tight mt-0.5">
-              {formatNativeUnitQty(item.avg7Qty, item.unit)}{' '}
-              <span className="text-[11.5px] font-semibold">{item.unit}</span>
-            </div>
-          </div>
-        </div>
-
-        {/* 4 Complete Metric Cells Visible Directly */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          <div className="mf-metric-cell">
-            <div className="text-[10.5px] font-semibold acct-muted">Rata-rata 7 Hari</div>
-            <div className="mt-0.5 acct-num text-[13.5px] font-extrabold acct-lime">
-              {formatNativeUnitQty(item.avg7Qty, item.unit)} {item.unit}
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[10.5px] font-semibold acct-muted">
-              Total ({rangeDaysCount} Hari)
-            </div>
-            <div className="mt-0.5 acct-num text-[13.5px] font-extrabold acct-ink">
-              {formatNativeUnitQty(item.totalQty, item.unit)} {item.unit}
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[10.5px] font-semibold acct-muted">Pemakaian Terakhir</div>
-            <div className="mt-0.5 acct-num text-[13.5px] font-bold acct-ink">
-              {formatNativeUnitQty(item.lastQty, item.unit)} {item.unit}
-            </div>
-            <div className="text-[10.5px] acct-muted mt-0.5">
-              {formatShortDayDateId(item.lastDate)}
-            </div>
-          </div>
-          <div className="mf-metric-cell">
-            <div className="text-[10.5px] font-semibold acct-muted">Tertinggi / Hari</div>
-            <div className="mt-0.5 acct-num text-[13.5px] font-bold acct-warn">
-              {item.maxDay
-                ? `${formatNativeUnitQty(item.maxDay.qty, item.unit)} ${item.unit}`
-                : '-'}
-            </div>
-            {item.maxDay && (
-              <div className="text-[10.5px] acct-muted mt-0.5">
-                {formatShortDayDateId(item.maxDay.date)}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Inline Expand Toggle for Daily Chart, History & Menu Contributors */}
-        <button
-          type="button"
-          onClick={onToggleExpand}
-          aria-expanded={expanded}
-          className="w-full flex items-center justify-between gap-2 rounded-xl border border-[var(--acct-border)] bg-[var(--acct-surface-subtle)] hover:border-[var(--acct-lime-border)] px-3.5 py-2.5 text-[12px] font-bold acct-ink cursor-pointer transition-colors"
-        >
-          <span className="text-left break-words">
-            {expanded ? 'Sembunyikan' : 'Lihat'} Grafik Harian ({item.dailyEntries.length} hari) &amp; Menu Pemakai ({item.topMenus.length} menu)
+    <article className="stock-item" data-open={expanded}>
+      <button
+        type="button"
+        onClick={onToggleExpand}
+        aria-expanded={expanded}
+        className="list-row !border-t-0 cursor-pointer"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="list-name block">{item.name}</span>
+          <span className="list-meta block">{item.category}</span>
+        </span>
+        <span className="hidden md:block w-40 text-right text-[14px] acct-sec tabular-nums">
+          {formatNativeUnitQty(item.totalQty, item.unit)} {item.unit}
+        </span>
+        <span className="text-right md:w-40 shrink-0">
+          <span className="list-amount block acct-ink">
+            {formatNativeUnitQty(item.avg7Qty, item.unit)} {item.unit}
           </span>
-          <ChevronDown
-            className={`w-4 h-4 acct-lime shrink-0 transition-transform duration-200 ${
-              expanded ? 'rotate-180' : ''
-            }`}
-          />
-        </button>
-      </div>
+          <span className="list-meta block md:hidden">per hari</span>
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={`w-[18px] h-[18px] acct-muted shrink-0 transition-transform ${
+            expanded ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
 
-      {/* FULL INLINE EXPANDED BREAKDOWN (Zero Popups) */}
+      
       {expanded && (
-        <div className="px-4 pb-4 pt-3 border-t border-[var(--acct-hairline)] bg-[var(--acct-bg-subtle)]/50 space-y-4">
+        <div className="stock-detail space-y-4">
+          <dl className="fact-grid">
+            {(
+              [
+                ['Rata-rata per hari (7 hari)', `${formatNativeUnitQty(item.avg7Qty, item.unit)} ${item.unit}`, ''],
+                [`Total ${rangeDaysCount} hari`, `${formatNativeUnitQty(item.totalQty, item.unit)} ${item.unit}`, ''],
+                ['Terakhir dipakai', `${formatNativeUnitQty(item.lastQty, item.unit)} ${item.unit}`, formatShortDayDateId(item.lastDate)],
+                [
+                  'Paling banyak',
+                  item.maxDay ? `${formatNativeUnitQty(item.maxDay.qty, item.unit)} ${item.unit}` : '-',
+                  item.maxDay ? formatShortDayDateId(item.maxDay.date) : '',
+                ],
+              ] as const
+            ).map(([k, v, note]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{v}</dd>
+                {note && <dd className="!text-[12px] !font-normal !acct-muted">{note}</dd>}
+              </div>
+            ))}
+          </dl>
+          {item.code && <div className="list-meta">Kode barang {item.code}</div>}
+
           {/* Daily Trend Bar Chart */}
           {dailyBars.length > 0 && (
             <div className="rounded-xl border border-[var(--acct-border)] bg-[var(--acct-surface)] p-3.5 space-y-2">
@@ -427,17 +389,6 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
     return sorted;
   }, [analytics.items, categoryFilter, searchQuery, sortBy]);
 
-  const categoryChartData = useMemo<LimeBarDatum[]>(() => {
-    return GROUP_ORDER.filter((g) => groupCounts[g] > 0).map((g) => ({
-      key: g,
-      label: OTHER_MATERIAL_GROUP_LABELS[g].split(' ')[0],
-      value: groupCounts[g],
-      displayValue: `${groupCounts[g]} bahan`,
-      tone: 'lime',
-      active: categoryFilter === g,
-    }));
-  }, [groupCounts, categoryFilter]);
-
   const handleQuickUpload = useCallback(
     async (fileList: FileList | File[]) => {
       const files = Array.from(fileList).filter((f) =>
@@ -537,14 +488,8 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
   const isEmptyNoRecap = !analytics.hasRecap;
   const needsFullRecipeUpload = analytics.hasRecap && !analytics.hasAllRecipe;
 
-  const filteredPct =
-    analytics.items.length > 0
-      ? Math.round((filteredItems.length / analytics.items.length) * 100)
-      : 0;
-  const rangePct =
-    analytics.allDates.length > 0
-      ? Math.round((analytics.rangeDates.length / analytics.allDates.length) * 100)
-      : 0;
+  const [limit, setLimit] = useState(40);
+  useEffect(() => setLimit(40), [categoryFilter, searchQuery, sortBy]);
 
   return (
     <div data-no-countup className="acct-root space-y-4">
@@ -679,237 +624,135 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
       {/* POPULATED VIEW */}
       {!isEmptyNoRecap && !needsFullRecipeUpload && (
         <>
-          {/* MindFlow Hero Card + 3 Circular Progress Rings */}
-          <section className="mf-hero-card p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-              <div className="min-w-0">
-                <div className="text-[11px] font-bold uppercase tracking-wider acct-lime">
-                  Analitik Pemakaian POS
-                </div>
-                <h1 className="acct-h1 text-[20px] sm:text-[23px] acct-ink mt-0.5 break-words">
-                  Pemakaian Bahan Harian
-                </h1>
-                <p className="text-[12.5px] acct-muted mt-1 leading-relaxed">
-                  Menampilkan pemakaian lengkap {analytics.items.length} bahan aktif dari resep POS, termasuk rata-rata 7 hari, total periode, riwayat per tanggal, dan menu pemakai langsung di bawah.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+          <PageBar
+            actions={
+              <>
                 <button
                   type="button"
                   disabled={isUploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer disabled:opacity-60"
+                  className="acct-btn-outline inline-flex items-center justify-center gap-2 px-4 text-[14px] cursor-pointer disabled:opacity-60"
                 >
-                  <Upload className="w-3.5 h-3.5 acct-lime" />
-                  <span>{isUploading ? 'Memproses...' : 'Upload POS'}</span>
+                  <Upload className="w-4 h-4" aria-hidden="true" />
+                  <span>{isUploading ? 'Membaca file…' : 'Upload data POS'}</span>
                 </button>
-
                 <button
                   type="button"
                   disabled={!filteredItems.length}
                   onClick={() => void handleCopySummary()}
-                  className="acct-btn-primary flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[12.5px] font-bold min-h-[40px] cursor-pointer disabled:opacity-50"
+                  className="acct-btn-outline inline-flex items-center justify-center gap-2 px-4 text-[14px] cursor-pointer disabled:opacity-50"
                 >
-                  {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copied ? 'Tersalin' : 'Salin Ringkasan'}</span>
+                  {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                  <span>{copied ? 'Tersalin' : 'Salin daftar'}</span>
                 </button>
-              </div>
-            </div>
+              </>
+            }
+          >
+            Pemakaian <strong className="acct-ink">{rangeDateLabel}</strong>, dihitung dari penjualan POS dan resep menu.
+          </PageBar>
 
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
-              <ProgressRingMetric
-                percent={filteredPct}
-                centerText={`${filteredItems.length}`}
-                centerSub={`/${analytics.items.length}`}
-                label="Bahan Ditampilkan"
-                detail="Sesuai filter aktif"
-                tone="lime"
-                size={84}
-              />
-              <ProgressRingMetric
-                percent={rangePct}
-                centerText={`${analytics.rangeDates.length}`}
-                centerSub="hari"
-                label="Rentang Aktif"
-                detail={rangeDateLabel}
-                tone="lime"
-                size={84}
-              />
-              <ProgressRingMetric
-                percent={100}
-                centerText={`${analytics.allDates.length}`}
-                centerSub="hari"
-                label="Total Data POS"
-                detail={allDateLabel}
-                tone="lime"
-                size={84}
-              />
-            </div>
-          </section>
-
-          {/* MindFlow Analytics Bar Chart by Category */}
-          {categoryChartData.length > 0 && (
-            <section className="mf-card p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-[14.5px] font-bold acct-ink">
-                    Sebaran Bahan per Kelompok Kategori
-                  </h2>
-                  <p className="text-[11.5px] acct-muted mt-0.5">
-                    Ketuk batang kategori untuk menyaring daftar bahan di bawah
-                  </p>
+          <section className="panel">
+            <div className="p-3 sm:px-5 sm:py-4 space-y-2">
+              <div className="flex flex-col md:flex-row gap-2">
+                <div className="relative flex-1 min-w-0">
+                  <Search
+                    className="w-[18px] h-[18px] acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    aria-label="Cari bahan"
+                    placeholder="Cari nama atau kode bahan"
+                    className="acct-input w-full pl-10 pr-3 text-[14px]"
+                  />
                 </div>
-                {categoryFilter !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setCategoryFilter('all')}
-                    className="acct-btn-outline px-2.5 py-1 text-[11.5px] font-semibold acct-lime cursor-pointer"
-                  >
-                    Tampilkan Semua Kategori
-                  </button>
-                )}
-              </div>
-              <LimeVerticalBarChart
-                data={categoryChartData}
-                height={120}
-                onSelect={(key) =>
-                  setCategoryFilter((prev) =>
-                    prev === key ? 'all' : (key as CategoryFilter)
-                  )
-                }
-              />
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1">
-                {GROUP_ORDER.filter((g) => groupCounts[g] > 0).map((g) => {
-                  const active = categoryFilter === g;
-                  return (
+                <div className="acct-seg !grid grid-cols-3" role="group" aria-label="Rentang waktu">
+                  {(
+                    [
+                      [7, '7 hari'],
+                      [14, '14 hari'],
+                      ['all', `Semua (${analytics.allDates.length})`],
+                    ] as const
+                  ).map(([opt, label]) => (
                     <button
-                      key={g}
+                      key={String(opt)}
                       type="button"
-                      onClick={() =>
-                        setCategoryFilter((prev) => (prev === g ? 'all' : g))
-                      }
-                      className={`rounded-xl border px-3 py-2 text-left transition-all cursor-pointer ${
-                        active
-                          ? 'bg-[#7EE844] border-[#7EE844] text-[#081209]'
-                          : 'border-[var(--acct-border)] bg-[var(--acct-surface-subtle)] hover:border-[var(--acct-lime-border)]'
-                      }`}
+                      data-active={rangeOption === opt}
+                      aria-pressed={rangeOption === opt}
+                      onClick={() => setRangeOption(opt)}
+                      className="acct-seg-btn"
                     >
-                      <div className="text-[11.5px] font-bold leading-snug break-words">
-                        {OTHER_MATERIAL_GROUP_LABELS[g]}
-                      </div>
-                      <div
-                        className={`acct-num text-[11px] mt-0.5 ${
-                          active ? 'text-[#081209]/80 font-bold' : 'acct-muted'
-                        }`}
-                      >
-                        {groupCounts[g]} bahan
-                      </div>
+                      {label}
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
-            </section>
-          )}
-
-          {/* Filters Toolbar */}
-          <section className="mf-card p-3.5 sm:p-4 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="acct-seg grid grid-cols-3 w-full sm:w-auto sm:inline-grid">
-                {(
-                  [
-                    [7, '7 Hari'],
-                    [14, '14 Hari'],
-                    ['all', `Semua (${analytics.allDates.length})`],
-                  ] as const
-                ).map(([opt, label]) => (
-                  <button
-                    key={String(opt)}
-                    type="button"
-                    data-active={rangeOption === opt}
-                    onClick={() => setRangeOption(opt)}
-                    className="acct-seg-btn justify-center"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
-                aria-label="Filter kategori bahan"
-                className="acct-select w-full sm:w-auto px-3 py-2 text-[12.5px] font-medium min-h-[40px]"
-              >
-                <option value="all">Semua Kategori ({groupCounts.all})</option>
-                {GROUP_ORDER.filter((g) => groupCounts[g] > 0).map((g) => (
-                  <option key={g} value={g}>
-                    {OTHER_MATERIAL_GROUP_LABELS[g]} ({groupCounts[g]})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-              <div className="relative sm:col-span-8">
-                <Search className="w-3.5 h-3.5 acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama bahan, kemasan, tisu, cup, kode, atau kategori..."
-                  className="acct-input w-full pl-8 pr-8 py-2 text-[12.5px] min-h-[40px]"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Hapus pencarian"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 acct-muted hover:text-[var(--acct-ink)] cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-
-              <div className="sm:col-span-4">
+              <div className="flex gap-2">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+                  aria-label="Saring kelompok bahan"
+                  className="acct-select flex-1 md:flex-initial min-w-0"
+                >
+                  <option value="all">Semua bahan ({groupCounts.all})</option>
+                  {GROUP_ORDER.filter((g) => groupCounts[g] > 0).map((g) => (
+                    <option key={g} value={g}>
+                      {OTHER_MATERIAL_GROUP_LABELS[g]} ({groupCounts[g]})
+                    </option>
+                  ))}
+                </select>
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as SortOption)}
                   aria-label="Urutkan bahan"
-                  className="acct-select w-full px-3 py-2 text-[12.5px] font-medium min-h-[40px]"
+                  className="acct-select flex-1 md:flex-initial min-w-0"
                 >
-                  <option value="usage_desc">Pemakaian Terbesar</option>
+                  <option value="usage_desc">Paling banyak</option>
                   <option value="name_asc">Nama A–Z</option>
-                  <option value="category">Per Kategori</option>
+                  <option value="category">Per kelompok</option>
                 </select>
               </div>
             </div>
-          </section>
 
-          {/* FULL INLINE MATERIAL CARDS (Zero Popups, Zero Truncation) */}
-          {filteredItems.length === 0 ? (
-            <section className="mf-card py-10 px-4 text-center text-[13px] acct-muted">
-              Tidak ada bahan yang cocok dengan pencarian Anda.
-            </section>
-          ) : (
-            <div className="space-y-3">
-              {filteredItems.map((item) => (
-                <MaterialDetailInlineCard
-                  key={item.name}
-                  item={item}
-                  rangeDaysCount={analytics.rangeDates.length}
-                  expanded={Boolean(expandedNames[item.name])}
-                  onToggleExpand={() =>
-                    setExpandedNames((prev) => ({
-                      ...prev,
-                      [item.name]: !prev[item.name],
-                    }))
-                  }
-                />
-              ))}
-            </div>
-          )}
+            {filteredItems.length === 0 ? (
+              <p className="border-t acct-border-subtle py-12 px-4 text-center text-[14px] acct-sec">
+                Tidak ada bahan yang cocok. Coba kata lain atau pilih semua kelompok.
+              </p>
+            ) : (
+              <>
+                <div className="hidden md:flex gap-3 px-4 py-2.5 border-t acct-border bg-[var(--acct-surface-subtle)] text-[12px] font-semibold acct-muted" aria-hidden="true">
+                  <span className="flex-1">Bahan</span>
+                  <span className="w-40 text-right">Total {analytics.rangeDates.length} hari</span>
+                  <span className="w-40 text-right">Rata-rata per hari</span>
+                  <span className="w-[18px]" />
+                </div>
+                {filteredItems.slice(0, limit).map((item) => (
+                  <MaterialDetailInlineCard
+                    key={item.name}
+                    item={item}
+                    rangeDaysCount={analytics.rangeDates.length}
+                    expanded={Boolean(expandedNames[item.name])}
+                    onToggleExpand={() =>
+                      setExpandedNames((prev) => ({ ...prev, [item.name]: !prev[item.name] }))
+                    }
+                  />
+                ))}
+                {filteredItems.length > limit && (
+                  <div className="p-3 border-t acct-border-subtle">
+                    <button
+                      type="button"
+                      onClick={() => setLimit((n) => n + 40)}
+                      className="acct-btn-outline w-full text-[14px] cursor-pointer"
+                    >
+                      Tampilkan {Math.min(40, filteredItems.length - limit)} bahan lagi ({filteredItems.length - limit} tersisa)
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
         </>
       )}
     </div>
