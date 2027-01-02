@@ -113,8 +113,11 @@ export const AreaChart: React.FC<{
   tone?: ChartTone;
   height?: number;
   format: (v: number) => string;
+  formatAxis?: (v: number) => string;
+  /** Garis mendatar, mis. rata-rata. */
+  reference?: { value: number; label: string };
   ariaLabel: string;
-}> = ({ data, selectedKey, onSelect, tone = 'accent', height = 232, format, ariaLabel }) => {
+}> = ({ data, selectedKey, onSelect, tone = 'accent', height = 232, format, formatAxis = shortRp, reference, ariaLabel }) => {
   const id = useId().replace(/:/g, '');
   const [ref, width] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
@@ -176,7 +179,7 @@ export const AreaChart: React.FC<{
             <g key={f}>
               <line x1={L} x2={width - R} y1={y(max * f)} y2={y(max * f)} stroke="var(--chart-grid)" />
               <text x={L - 8} y={y(max * f) + 4} textAnchor="end" className="chart-tick">
-                {shortRp(max * f)}
+                {formatAxis(max * f)}
               </text>
             </g>
           ))}
@@ -191,6 +194,23 @@ export const AreaChart: React.FC<{
             <>
               <path d={`${line}L${x(data.length - 1)},${T + ih}L${L},${T + ih}Z`} fill={`url(#${id})`} />
               <path d={line} fill="none" stroke={toneVar(tone)} strokeWidth="2.25" strokeLinecap="round" />
+            </>
+          )}
+          {reference && reference.value > 0 && (
+            <>
+              <line
+                x1={L}
+                x2={width - R}
+                y1={y(reference.value)}
+                y2={y(reference.value)}
+                stroke="var(--acct-ink-secondary)"
+                strokeWidth="1.25"
+                strokeDasharray="6 5"
+                opacity="0.75"
+              />
+              <text x={L + 6} y={y(reference.value) - 7} className="chart-ref">
+                {reference.label}
+              </text>
             </>
           )}
           {act >= 0 && data[act] && (
