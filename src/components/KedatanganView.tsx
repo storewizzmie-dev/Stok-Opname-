@@ -20,7 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { Sheet } from './v2/Sheet';
+import { AcctPopup, AcctPopupStatGrid } from './AcctPopup';
 
 export interface KedatanganItem {
   id: string;
@@ -2460,8 +2460,6 @@ export function KedatanganView({
   resetKey?: number;
 }) {
   const inlineImgInputRef = useRef<HTMLInputElement | null>(null);
-  const dateStripRef = useRef<HTMLDivElement | null>(null);
-  const inspectorListRef = useRef<HTMLDivElement | null>(null);
 
   const [statusFilter, setStatusFilter] =
     useState<ArrivalQuickStatus>('PENDING');
@@ -2471,20 +2469,6 @@ export function KedatanganView({
   const [selectedGroupKey, setSelectedGroupKey] = useState<string>('');
   const [sheetOpen, setSheetOpen] = useState<boolean>(false);
   const [visibleLimit, setVisibleLimit] = useState<number>(40);
-
-  const [desktop, setDesktop] = useState<boolean>(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(min-width: 1024px)').matches
-      : false
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia('(min-width: 1024px)');
-    const on = () => setDesktop(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
 
   const [isDateModalOpen, setIsDateModalOpen] = useState<boolean>(false);
   const [isQuickAddDateModalOpen, setIsQuickAddDateModalOpen] =
@@ -2946,12 +2930,7 @@ export function KedatanganView({
     setSelectedGroupKey(g.groupKey);
     setEditingItemId(null);
     setEditError('');
-    if (inspectorListRef.current) {
-      inspectorListRef.current.scrollTop = 0;
-    }
-    if (!desktop) {
-      setSheetOpen(true);
-    }
+    setSheetOpen(true);
   };
 
   const [editingItemId, setEditingItemId] = useState<string | null>(null);
@@ -3080,11 +3059,11 @@ export function KedatanganView({
       return (
         <div
           key={x.id}
-          className="px-4 py-3.5 bg-[#FAF7F2] dark:bg-[#24201C] border-y border-[#EAE4DB] dark:border-[#322D28] space-y-2.5"
+          className="px-3.5 py-3.5 acct-sheet-soft space-y-2.5"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="sm:col-span-2">
-              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+              <label className="block text-[11px] font-semibold acct-muted mb-1">
                 Nama Barang
               </label>
               <input
@@ -3094,12 +3073,12 @@ export function KedatanganView({
                   setEditDraft((d) => ({ ...d, name: e.target.value }))
                 }
                 placeholder="Nama barang..."
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-semibold text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+                className="acct-input w-full px-3 py-2 text-[12.5px] font-semibold"
               />
             </div>
 
             <div>
-              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+              <label className="block text-[11px] font-semibold acct-muted mb-1">
                 Supplier
               </label>
               <input
@@ -3109,12 +3088,12 @@ export function KedatanganView({
                   setEditDraft((d) => ({ ...d, sup: e.target.value }))
                 }
                 placeholder="Supplier..."
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-medium text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+                className="acct-input w-full px-3 py-2 text-[12.5px]"
               />
             </div>
 
             <div>
-              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+              <label className="block text-[11px] font-semibold acct-muted mb-1">
                 Qty & Satuan
               </label>
               <input
@@ -3124,43 +3103,41 @@ export function KedatanganView({
                   setEditDraft((d) => ({ ...d, qtyText: e.target.value }))
                 }
                 placeholder="1.800 Pcs"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-bold font-mono tabular-nums text-[#28794F] dark:text-[#4ADE80] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+                className="acct-input w-full px-3 py-2 text-[12.5px] acct-num font-bold acct-pos"
               />
             </div>
 
             <div className="sm:col-span-2">
-              <label className="block text-[10.5px] font-bold text-[#7A746B] dark:text-[#A8A29E] mb-1">
+              <label className="block text-[11px] font-semibold acct-muted mb-1">
                 Tanggal Kedatangan
               </label>
               <button
                 type="button"
                 onClick={() => setIsEditDateModalOpen(true)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#161412] text-xs font-semibold font-mono tabular-nums text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] cursor-pointer inline-flex items-center justify-between gap-2"
+                className="acct-btn-outline w-full px-3 py-2 text-[12.5px] acct-num font-semibold flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span>{editDraft.dtDisplay || 'Pilih Tanggal'}</span>
-                <CalendarDays className="w-3.5 h-3.5 text-[#C93622] dark:text-[#F87171] shrink-0" />
+                <CalendarDays className="w-3.5 h-3.5 acct-cobalt shrink-0" />
               </button>
             </div>
           </div>
 
           {editError && (
-            <div className="text-[11px] font-semibold text-[#B4301E] dark:text-[#FCA5A5]">
-              {editError}
-            </div>
+            <div className="text-[11.5px] font-semibold acct-neg">{editError}</div>
           )}
 
-          <div className="flex items-center justify-end gap-1.5 pt-1">
+          <div className="flex items-center justify-end gap-2 pt-1">
             <button
               type="button"
               onClick={handleCancelEditItem}
-              className="px-3 py-1.5 rounded-lg border border-[#DDD5C9] dark:border-[#3A342F] text-[11.5px] font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:bg-[#F0ECE4] dark:hover:bg-[#2B2622] cursor-pointer"
+              className="acct-btn-outline px-3 py-1.5 text-[12px] font-semibold cursor-pointer"
             >
               Batal
             </button>
             <button
               type="button"
               onClick={() => handleSaveEditItem(x.id)}
-              className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-lg bg-[#C93622] hover:bg-[#B02E1C] text-white text-[11.5px] font-bold cursor-pointer"
+              className="acct-btn-primary inline-flex items-center gap-1 px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" />
               <span>Simpan</span>
@@ -3176,20 +3153,18 @@ export function KedatanganView({
     return (
       <div
         key={x.id}
-        className={`group flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
-          x.done
-            ? 'bg-[#FAF8F4]/70 dark:bg-[#191614]'
-            : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
+        className={`flex items-center justify-between gap-2.5 px-3.5 py-3 min-h-[56px] transition-colors ${
+          x.done ? 'bg-[var(--acct-bg-subtle)]' : 'acct-row-hover'
         }`}
       >
-        <div className="flex items-start gap-3 min-w-0 flex-1">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <button
             type="button"
             onClick={() => handleToggleDone(x.id)}
             className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
               x.done
-                ? 'bg-[#28794F] border-[#28794F] text-white'
-                : 'border-[#CFC7BB] dark:border-[#49423B] bg-[#FFFEFA] dark:bg-[#161412] hover:border-[#28794F]'
+                ? 'bg-[#059669] border-[#059669] text-white'
+                : 'border-[var(--acct-border-strong)] bg-[var(--acct-surface)] hover:border-[#059669]'
             }`}
             title={x.done ? 'Tandai belum diterima' : 'Tandai sudah diterima'}
           >
@@ -3201,27 +3176,22 @@ export function KedatanganView({
             className="min-w-0 flex-1 cursor-pointer select-none"
           >
             <div
-              className={`text-[13px] font-bold leading-snug break-words ${
-                x.done
-                  ? 'line-through text-[#9A938A] dark:text-[#6E6760]'
-                  : 'text-[#211F1C] dark:text-[#F8F5EF]'
+              className={`text-[13px] font-semibold leading-snug break-words ${
+                x.done ? 'line-through acct-muted' : 'acct-ink'
               }`}
             >
               {displayName}
             </div>
             {showMetaSubtitle && (
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-[#7A746B] dark:text-[#9E9890]">
-                <span className="font-semibold truncate max-w-[190px]">
-                  {displaySup}
-                </span>
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[11px] acct-muted">
+                <span className="font-medium truncate max-w-[160px]">{displaySup}</span>
                 <span>·</span>
                 <span
                   className={
                     !x.done && dtRel.tone === 'overdue'
-                      ? 'font-bold text-[#B4301E] dark:text-[#F87171]'
-                      : !x.done &&
-                        (dtRel.tone === 'today' || dtRel.tone === 'tomorrow')
-                      ? 'font-bold text-[#B45309] dark:text-[#FBBF24]'
+                      ? 'font-bold acct-neg'
+                      : !x.done && (dtRel.tone === 'today' || dtRel.tone === 'tomorrow')
+                      ? 'font-bold acct-warn'
                       : ''
                   }
                 >
@@ -3234,23 +3204,20 @@ export function KedatanganView({
 
         <div className="flex items-center gap-1 shrink-0">
           <span
-            className={`font-mono tabular-nums text-[12.5px] font-extrabold whitespace-nowrap mr-1 ${
-              x.done
-                ? 'line-through text-[#9A938A] dark:text-[#6E6760]'
-                : 'text-[#211F1C] dark:text-[#F8F5EF]'
+            className={`acct-num text-[12.5px] font-bold whitespace-nowrap mr-1 ${
+              x.done ? 'line-through acct-muted' : 'acct-ink'
             }`}
           >
             {formatQtyNum(x.qty)}{' '}
-            <span className="font-semibold text-[11.5px] text-[#6D675F] dark:text-[#A8A29E]">
-              {displayUnit}
-            </span>
+            <span className="font-medium text-[11px] acct-muted">{displayUnit}</span>
           </span>
 
           <button
             type="button"
             onClick={() => handleStartEditItem(x)}
-            className="p-1.5 rounded-lg text-[#8A837A] hover:text-[#211F1C] dark:hover:text-[#F8F5EF] hover:bg-[#EFEAE1] dark:hover:bg-[#2E2925] cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center acct-muted hover:text-[var(--acct-ink)] hover:bg-[var(--acct-bg-subtle)] cursor-pointer transition-colors"
             title="Edit barang"
+            aria-label="Edit barang"
           >
             <Pencil className="w-3.5 h-3.5" />
           </button>
@@ -3258,8 +3225,9 @@ export function KedatanganView({
           <button
             type="button"
             onClick={() => handleDeleteItem(x.id)}
-            className="p-1.5 rounded-lg text-[#8A837A] hover:text-[#B4301E] dark:hover:text-[#F87171] hover:bg-[#FDF2F0] dark:hover:bg-[#2A1816] cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-lg flex items-center justify-center acct-muted hover:text-[var(--acct-neg)] hover:bg-[var(--acct-neg-soft)] cursor-pointer transition-colors"
             title="Hapus barang"
+            aria-label="Hapus barang"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -3268,175 +3236,8 @@ export function KedatanganView({
     );
   };
 
-  const renderShipmentInspector = (group: ShipmentGroup | null) => {
-    if (!group) {
-      return (
-        <section className="stokku-panel p-8 text-center space-y-2">
-          <Package className="w-7 h-7 mx-auto text-[#A8A096] dark:text-[#6E6760]" />
-          <p className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-            Pilih pengiriman di sebelah kiri
-          </p>
-          <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890]">
-            Daftar barang datang dan tombol terima akan tampil rapi di sini.
-          </p>
-        </section>
-      );
-    }
-
-    const total = group.allItems.length;
-    const allDone = group.pendingCount === 0 && total > 0;
-    const pct = total > 0 ? Math.round((group.doneCount / total) * 100) : 0;
-    const isOverdue = !allDone && group.rel.tone === 'overdue';
-    const isSoon =
-      !allDone && (group.rel.tone === 'today' || group.rel.tone === 'tomorrow');
-
-    const avatarToneCls = allDone
-      ? 'bg-[#EEF8F2] dark:bg-[#14261D] text-[#28794F] dark:text-[#4ADE80]'
-      : isOverdue
-      ? 'bg-[#FDF2F0] dark:bg-[#2A1816] text-[#B4301E] dark:text-[#F87171]'
-      : isSoon
-      ? 'bg-[#FEF8EC] dark:bg-[#2B2114] text-[#B45309] dark:text-[#FBBF24]'
-      : 'bg-[#F3EFE7] dark:bg-[#28231F] text-[#3C3833] dark:text-[#E7E2DA]';
-
-    const statusBadgeCls = allDone
-      ? 'bg-[#E6F6EC] dark:bg-[#163324] text-[#1F7A4C] dark:text-[#4ADE80]'
-      : isOverdue
-      ? 'bg-[#FDECE9] dark:bg-[#351A17] text-[#B4301E] dark:text-[#FCA5A5]'
-      : isSoon
-      ? 'bg-[#FEF3DB] dark:bg-[#332412] text-[#B45309] dark:text-[#FBBF24]'
-      : 'bg-[#F2EDE4] dark:bg-[#2A2520] text-[#5C564E] dark:text-[#C5BFB6]';
-
-    const statusBadgeLabel = allDone ? 'Selesai' : group.rel.label;
-
-    const heroBoxCls = allDone
-      ? 'bg-[#EEF8F2]/80 dark:bg-[#14261D]/60 border-[#CBEAD7] dark:border-[#1E4431]'
-      : isOverdue
-      ? 'bg-[#FDF2F0]/80 dark:bg-[#2A1816]/60 border-[#F4CFC9] dark:border-[#5C2620]'
-      : 'bg-[#FAF7F2] dark:bg-[#231F1C] border-[#EAE4DB] dark:border-[#322D28]';
-
-    return (
-      <div className="space-y-4">
-        {/* CARD 1: RINGKASAN PENGIRIMAN */}
-        <section className="stokku-panel p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div
-                className={`w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0 ${avatarToneCls}`}
-              >
-                {getSupplierInitials(group.supplier)}
-              </div>
-              <div className="min-w-0">
-                <h2 className="font-display font-extrabold text-[15.5px] leading-snug text-[#211F1C] dark:text-[#F8F5EF] break-words">
-                  {group.supplier}
-                </h2>
-                <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890] mt-0.5 truncate">
-                  {group.compact.fullText}
-                </p>
-              </div>
-            </div>
-
-            <span
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 ${statusBadgeCls}`}
-            >
-              {statusBadgeLabel}
-            </span>
-          </div>
-
-          <div className={`mt-4 rounded-xl border p-4 ${heroBoxCls}`}>
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-[11.5px] font-semibold text-[#7A746B] dark:text-[#B5AFA6]">
-                Progres penerimaan
-              </span>
-              <span className="font-mono tabular-nums text-[12px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
-                {pct}%
-              </span>
-            </div>
-
-            <div className="mt-1 flex items-baseline gap-1.5">
-              <span className="font-mono tabular-nums text-[22px] font-extrabold tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
-                {group.doneCount}/{total}
-              </span>
-              <span className="text-[12.5px] font-medium text-[#6D675F] dark:text-[#A8A29E]">
-                barang sudah diterima
-              </span>
-            </div>
-
-            <div className="mt-2.5 w-full h-1.5 rounded-full bg-[#E6DFD4] dark:bg-[#322D28] overflow-hidden">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  allDone
-                    ? 'bg-[#28794F] dark:bg-[#4ADE80]'
-                    : isOverdue
-                    ? 'bg-[#C93622]'
-                    : 'bg-[#211E1B] dark:bg-[#F8F5EF]'
-                }`}
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-3.5 flex items-center gap-2">
-            {allDone ? (
-              <button
-                type="button"
-                onClick={() => handleToggleDateGroupDone(group.allItems, false)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FAF7F2] dark:bg-[#24201C] text-[12px] font-bold text-[#5C564E] dark:text-[#D0C9C0] hover:bg-[#EFEAE1] dark:hover:bg-[#2F2A25] transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Tandai Belum Diterima</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => handleToggleDateGroupDone(group.allItems, true)}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[10px] bg-[#28794F] hover:bg-[#216642] text-white text-[12px] font-bold shadow-xs transition-colors cursor-pointer"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Terima Semua ({group.pendingCount})</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={() =>
-                handleOpenQuickAddForShipment(group.supplier, group.dt)
-              }
-              className="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#3A342F] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] transition-colors cursor-pointer shrink-0"
-              title="Tambah barang untuk pengiriman ini"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah</span>
-            </button>
-          </div>
-        </section>
-
-        {/* CARD 2: CHECKLIST BARANG DATANG */}
-        <section className="stokku-panel overflow-hidden">
-          <div className="px-4 py-3.5 border-b border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-2">
-            <h3 className="font-display font-extrabold text-[14px] text-[#211F1C] dark:text-[#F8F5EF]">
-              Checklist barang datang
-            </h3>
-            <span className="font-mono tabular-nums text-[11.5px] font-semibold text-[#7A746B] dark:text-[#9E9890]">
-              {group.pendingCount > 0
-                ? `${group.pendingCount} tersisa`
-                : 'Lengkap'}
-            </span>
-          </div>
-
-          <div
-            ref={inspectorListRef}
-            data-lenis-prevent
-            className="divide-y divide-[#F0EBE2] dark:divide-[#292420] lg:max-h-[calc(100vh-370px)] lg:overflow-y-auto"
-          >
-            {group.allItems.map((x) => renderItemRow(x, false))}
-          </div>
-        </section>
-      </div>
-    );
-  };
-
   return (
-    <div data-no-countup className="space-y-4">
+    <div data-no-countup className="acct-root space-y-4">
       <input
         ref={inlineImgInputRef}
         type="file"
@@ -3446,113 +3247,29 @@ export function KedatanganView({
         onChange={handleInlineImageChange}
       />
 
-      {/* Mobile-only compact header (PC uses sticky Stokku topbar) */}
-      <div className="flex lg:hidden items-center justify-between gap-2.5 pt-0.5">
+      {/* Compact Executive Header + Actions (Zero Horizontal Scroll) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0">
-          <h1 className="font-display font-extrabold text-xl tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
-            Kedatangan
+          <h1 className="acct-h1 text-[19px] sm:text-[21px] acct-ink truncate">
+            Kedatangan Barang
           </h1>
-          <p className="text-xs text-[#77736D] dark:text-[#A8A29E] truncate">
-            {stats.pendingCount} menunggu · {stats.doneCount} diterima
+          <p className="text-[12px] acct-muted truncate mt-0.5">
+            Ketuk pengiriman untuk membuka checklist penerimaan barang
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => handleOpenQuickAddForShipment()}
-            className="inline-flex items-center gap-1 px-2.5 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Manual</span>
-          </button>
-          <button
-            type="button"
-            disabled={isScanning}
-            onClick={() => inlineImgInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-[12px] font-bold shadow-xs cursor-pointer disabled:opacity-60"
-          >
-            <ImagePlus className="w-3.5 h-3.5" />
-            <span>{isScanning ? 'Scan...' : 'Scan PO'}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ================= ROW 1: HORIZONTAL DATE TABS + ACTIONS ================= */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div
-          ref={dateStripRef}
-          className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full scrollbar-none"
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedDate('ALL');
-              setVisibleLimit(40);
-            }}
-            className={`px-3.5 py-1.5 rounded-[10px] text-[12.5px] font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-              selectedDate === 'ALL'
-                ? 'bg-[#FFFEFA] dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] border border-[#DDD5C9] dark:border-[#3A342F] shadow-[0_1px_3px_rgba(33,30,27,0.06)]'
-                : 'text-[#6D675F] dark:text-[#A8A29E] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
-            }`}
-          >
-            Semua tanggal
-          </button>
-
-          {stats.sortedDates.map((d) => {
-            const active = selectedDate === d.dt;
-            const hasPending = d.pending > 0;
-            const shortTag =
-              d.rel.tone === 'today'
-                ? ' · Hari ini'
-                : d.rel.tone === 'tomorrow'
-                ? ' · Besok'
-                : '';
-            return (
-              <button
-                key={d.dt}
-                type="button"
-                onClick={() => handlePickDateFromModal(d.dt)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'bg-[#FFFEFA] dark:bg-[#24201C] text-[#211F1C] dark:text-[#F8F5EF] font-bold border border-[#DDD5C9] dark:border-[#3A342F] shadow-[0_1px_3px_rgba(33,30,27,0.06)]'
-                    : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#ECE7DF]/70 dark:hover:bg-[#24201C]/60 border border-transparent'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    hasPending
-                      ? d.rel.tone === 'overdue'
-                        ? 'bg-[#C93622]'
-                        : d.rel.tone === 'today' || d.rel.tone === 'tomorrow'
-                        ? 'bg-[#D97706]'
-                        : 'bg-[#211E1B] dark:bg-[#E7E2DA]'
-                      : 'bg-[#28794F] dark:bg-[#4ADE80]'
-                  }`}
-                />
-                <span>
-                  {d.compact.dayNum} {d.compact.monthShort}
-                  {shortTag}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setIsDateModalOpen(true)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border text-[12px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
-              selectedDate !== 'ALL'
-                ? 'border-[#C93622]/40 bg-[#FDF2F0] dark:bg-[#2A1816] text-[#B4301E] dark:text-[#FCA5A5]'
-                : 'border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622]'
+            className={`acct-btn-outline inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer shrink-0 ${
+              selectedDate !== 'ALL' ? 'acct-cobalt font-bold' : ''
             }`}
           >
-            <CalendarDays className="w-3.5 h-3.5 shrink-0" />
+            <CalendarDays className="w-3.5 h-3.5 acct-cobalt shrink-0" />
             <span>
               {selectedDate === 'ALL'
-                ? 'Kalender'
+                ? 'Tanggal'
                 : `${formatArrivalDateCompact(selectedDate).dayNum} ${
                     formatArrivalDateCompact(selectedDate).monthShort
                   }`}
@@ -3561,25 +3278,21 @@ export function KedatanganView({
 
           <button
             type="button"
-            onClick={() =>
-              showQuickAdd
-                ? setShowQuickAdd(false)
-                : handleOpenQuickAddForShipment()
-            }
-            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#211E1B] dark:hover:border-[#EAE4DB] transition-colors cursor-pointer whitespace-nowrap"
+            onClick={() => handleOpenQuickAddForShipment()}
+            className="acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>Input Manual</span>
+            <span>Manual</span>
           </button>
 
           <button
             type="button"
             disabled={isScanning}
             onClick={() => inlineImgInputRef.current?.click()}
-            className="hidden lg:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-[12px] font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+            className="acct-btn-primary flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer disabled:opacity-60"
           >
             <ImagePlus className="w-3.5 h-3.5" />
-            <span>{isScanning ? 'Membaca PO...' : 'Scan Foto PO'}</span>
+            <span>{isScanning ? 'Membaca...' : 'Scan PO'}</span>
           </button>
         </div>
       </div>
@@ -3587,30 +3300,20 @@ export function KedatanganView({
       {/* OCR Scanning Progress / Status Banner */}
       {(isScanning || ocrStatus) && (
         <section
-          className={`stokku-panel px-4 py-3 space-y-2 ${
-            isError
-              ? 'border-[#F4CFC9] dark:border-[#5C2620] bg-[#FDF2F0] dark:bg-[#2A1816]'
-              : ''
+          className={`rounded-xl px-4 py-3 space-y-2 ${
+            isError ? 'acct-note-neg' : 'acct-note-info'
           }`}
         >
           {isScanning && (
-            <div className="w-full h-1.5 rounded-full bg-[#EAE4DB] dark:bg-[#2D2824] overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-[var(--acct-hairline)] overflow-hidden">
               <div
-                className="h-full bg-[#C93622] transition-all duration-200"
+                className="h-full bg-[var(--acct-cobalt)] transition-all duration-200"
                 style={{ width: `${ocrProgress}%` }}
               />
             </div>
           )}
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold">
-            <span
-              className={
-                isError
-                  ? 'text-[#B4301E] dark:text-[#FCA5A5]'
-                  : 'text-[#3C3833] dark:text-[#E7E2DA]'
-              }
-            >
-              {ocrStatus}
-            </span>
+          <div className="flex items-center justify-between gap-2 text-[12.5px] font-semibold">
+            <span className={isError ? 'acct-neg' : 'acct-ink'}>{ocrStatus}</span>
             {!isScanning && (
               <button
                 type="button"
@@ -3618,7 +3321,7 @@ export function KedatanganView({
                   setOcrStatus('');
                   setIsError(false);
                 }}
-                className="p-1 rounded-lg text-[#7A746B] hover:text-[#211F1C] dark:hover:text-white cursor-pointer"
+                className="p-1 rounded-lg acct-muted hover:text-[var(--acct-ink)] cursor-pointer"
                 aria-label="Tutup pemberitahuan"
               >
                 <X className="w-3.5 h-3.5" />
@@ -3641,45 +3344,544 @@ export function KedatanganView({
         />
       )}
 
-      {/* Quick Manual Add Panel */}
-      {showQuickAdd && (
-        <section className="stokku-panel p-4 sm:p-5 space-y-3 border-[#211E1B]/20 dark:border-[#4A433C]">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-[14px] font-extrabold text-[#211F1C] dark:text-[#F8F5EF]">
-                Tambah Barang Kedatangan
-              </h3>
-              <p className="text-[11.5px] text-[#7A746B] dark:text-[#9E9890]">
-                Masukkan rincian barang yang dijadwalkan datang dari supplier.
+      {/* Executive 4-Metric Strip (2x2 mobile, 4-col desktop) */}
+      <section className="acct-sheet overflow-hidden">
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-[var(--acct-hairline)]">
+          <div className="p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+              Belum Diterima
+            </div>
+            <div className="mt-1 acct-num text-[18px] sm:text-[20px] font-bold acct-ink">
+              {stats.pendingCount}
+            </div>
+            <div className="mt-0.5 text-[11px] acct-muted truncate">
+              {activePendingShipmentsCount} kiriman menunggu
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+              Hari Ini & Besok
+            </div>
+            <div
+              className={`mt-1 acct-num text-[18px] sm:text-[20px] font-bold ${
+                stats.todayTomorrowPending > 0 ? 'acct-warn' : 'acct-ink'
+              }`}
+            >
+              {stats.todayTomorrowPending}
+            </div>
+            <div className="mt-0.5 text-[11px] acct-muted truncate">
+              {stats.upcomingPendingDate
+                ? `Terdekat ${stats.upcomingPendingDate.compact.dayNum} ${stats.upcomingPendingDate.compact.monthShort}`
+                : 'Tidak ada jadwal dekat'}
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+              Lewat Jadwal
+            </div>
+            <div
+              className={`mt-1 acct-num text-[18px] sm:text-[20px] font-bold ${
+                stats.overduePending > 0 ? 'acct-neg' : 'acct-ink'
+              }`}
+            >
+              {stats.overduePending}
+            </div>
+            <div className="mt-0.5 text-[11px] acct-muted truncate">
+              {stats.overduePending > 0 ? 'Perlu cek supplier' : 'Semua terkendali'}
+            </div>
+          </div>
+
+          <div className="p-3.5 sm:p-4 min-w-0">
+            <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+              Sudah Diterima
+            </div>
+            <div className="mt-1 acct-num text-[18px] sm:text-[20px] font-bold acct-pos">
+              {stats.doneCount}
+            </div>
+            <div className="mt-0.5 text-[11px] acct-muted truncate">
+              {completionPct}% dari {stats.total} barang
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Main Receiving Ledger */}
+      {items.length === 0 ? (
+        <section className="acct-sheet p-8 sm:p-10 text-center space-y-4">
+          <div className="w-11 h-11 rounded-xl acct-sheet-soft flex items-center justify-center mx-auto acct-cobalt">
+            <Package className="w-5 h-5" />
+          </div>
+          <div className="max-w-sm mx-auto space-y-1">
+            <h2 className="acct-h2 text-[16px] acct-ink">
+              Belum Ada Jadwal Kedatangan
+            </h2>
+            <p className="text-[12.5px] acct-muted leading-relaxed">
+              Scan foto tabel Purchase Order atau tambahkan manual agar setiap kiriman supplier terpantau rapi.
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => inlineImgInputRef.current?.click()}
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
+            >
+              <ImagePlus className="w-4 h-4" />
+              <span>Scan Foto PO</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleOpenQuickAddForShipment()}
+              className="acct-btn-outline inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Input Manual</span>
+            </button>
+          </div>
+        </section>
+      ) : (
+        <section className="acct-sheet overflow-hidden">
+          {/* Filters Toolbar — Zero Horizontal Scroll */}
+          <div className="p-3.5 sm:p-4 border-b border-[var(--acct-hairline)] space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="acct-seg grid grid-cols-3 w-full sm:w-auto sm:inline-grid">
+                {(
+                  [
+                    ['PENDING', 'Belum', tabCounts.pendingItems],
+                    ['DONE', 'Diterima', tabCounts.doneItems],
+                    ['ALL', 'Semua', tabCounts.totalItems],
+                  ] as const
+                ).map(([key, label, count]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter(key);
+                      setVisibleLimit(40);
+                    }}
+                    className={`acct-seg-btn justify-center ${
+                      statusFilter === key ? 'is-active' : ''
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span className="acct-num text-[11px] opacity-75">{count}</span>
+                  </button>
+                ))}
+              </div>
+
+              <div className="acct-seg grid grid-cols-2 w-full sm:w-auto sm:inline-grid">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('GROUPS');
+                    setVisibleLimit(40);
+                  }}
+                  className={`acct-seg-btn justify-center ${
+                    viewMode === 'GROUPS' ? 'is-active' : ''
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Per Kiriman</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMode('ITEMS');
+                    setVisibleLimit(50);
+                  }}
+                  className={`acct-seg-btn justify-center ${
+                    viewMode === 'ITEMS' ? 'is-active' : ''
+                  }`}
+                >
+                  <LayoutList className="w-3.5 h-3.5" />
+                  <span>Per Barang</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <div
+                className={`relative ${
+                  stats.sortedSuppliers.length > 1 ? 'sm:col-span-7' : 'sm:col-span-10'
+                }`}
+              >
+                <Search className="w-3.5 h-3.5 acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setVisibleLimit(40);
+                  }}
+                  placeholder="Cari nama barang, supplier, atau tanggal..."
+                  className="acct-input w-full pl-8 pr-8 py-2 text-[12.5px] min-h-[38px]"
+                />
+                {search && (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 acct-muted hover:text-[var(--acct-ink)] cursor-pointer"
+                    aria-label="Hapus pencarian"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+
+              {stats.sortedSuppliers.length > 1 && (
+                <div className="sm:col-span-4">
+                  <select
+                    value={selectedSupplier}
+                    onChange={(e) => {
+                      setSelectedSupplier(e.target.value);
+                      setVisibleLimit(40);
+                    }}
+                    aria-label="Filter supplier"
+                    className="acct-select w-full px-3 py-2 text-[12.5px] font-medium min-h-[38px]"
+                  >
+                    <option value="ALL">
+                      Semua Supplier ({stats.sortedSuppliers.length})
+                    </option>
+                    {stats.sortedSuppliers.map((sup) => (
+                      <option key={sup.name} value={sup.name}>
+                        {sup.name} ({sup.pending > 0 ? `${sup.pending} sisa` : 'selesai'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {hasActiveFilter && (
+                <button
+                  type="button"
+                  onClick={handleResetFilters}
+                  className="acct-btn-outline sm:col-span-1 px-2.5 py-2 text-[12px] font-semibold acct-neg cursor-pointer min-h-[38px]"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* LIST CONTENT */}
+          {viewMode === 'GROUPS' ? (
+            visibleGroups.length === 0 ? (
+              <div className="px-6 py-10 text-center space-y-2.5">
+                <Clock className="w-6 h-6 mx-auto acct-muted" />
+                <p className="text-[13px] font-bold acct-ink">
+                  Tidak ada pengiriman yang cocok
+                </p>
+                <p className="text-[12px] acct-muted">
+                  {statusFilter === 'PENDING' && tabCounts.doneItems > 0
+                    ? 'Semua barang pada filter ini sudah diterima.'
+                    : 'Coba ubah filter tanggal, supplier, atau pencarian.'}
+                </p>
+                <div className="flex items-center justify-center gap-2 pt-1">
+                  {statusFilter === 'PENDING' && tabCounts.doneItems > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStatusFilter('DONE')}
+                      className="acct-btn-primary px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer"
+                    >
+                      Lihat Sudah Diterima ({tabCounts.doneItems})
+                    </button>
+                  )}
+                  {hasActiveFilter && (
+                    <button
+                      type="button"
+                      onClick={handleResetFilters}
+                      className="acct-btn-outline px-3.5 py-1.5 text-[12px] font-semibold cursor-pointer"
+                    >
+                      Tampilkan Semua
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div>
+                {paginatedGroups.map((g, idx) => {
+                  const prevDt = idx > 0 ? paginatedGroups[idx - 1].dt : null;
+                  const showDateDivider = selectedDate === 'ALL' && g.dt !== prevDt;
+
+                  const totalInGroup = g.allItems.length;
+                  const allDone = g.pendingCount === 0 && totalInGroup > 0;
+                  const pct =
+                    totalInGroup > 0
+                      ? Math.round((g.doneCount / totalInGroup) * 100)
+                      : 0;
+                  const isOverdue = !allDone && g.rel.tone === 'overdue';
+                  const isSoon =
+                    !allDone && (g.rel.tone === 'today' || g.rel.tone === 'tomorrow');
+
+                  const previewNames = g.matchedItems
+                    .slice(0, 2)
+                    .map((it) => cleanProductDisplayName(it.name))
+                    .join(', ');
+                  const remainingPreview = Math.max(0, g.matchedItems.length - 2);
+
+                  return (
+                    <React.Fragment key={g.groupKey}>
+                      {showDateDivider && (
+                        <div className="px-4 py-2 bg-[var(--acct-bg-subtle)] border-y border-[var(--acct-hairline)] flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold uppercase tracking-wider acct-muted">
+                            {g.compact.fullText}
+                          </span>
+                          <span
+                            className={`text-[11px] font-bold ${
+                              isOverdue
+                                ? 'acct-neg'
+                                : isSoon
+                                ? 'acct-warn'
+                                : 'acct-muted'
+                            }`}
+                          >
+                            {g.rel.label}
+                          </span>
+                        </div>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleSelectShipment(g)}
+                        className="acct-tap-row border-b border-[var(--acct-hairline)]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[13.5px] font-bold acct-ink truncate">
+                              {g.supplier}
+                            </span>
+                            {selectedDate !== 'ALL' && (
+                              <span
+                                className={`text-[11px] font-semibold shrink-0 ${
+                                  isOverdue
+                                    ? 'acct-neg'
+                                    : isSoon
+                                    ? 'acct-warn'
+                                    : 'acct-muted'
+                                }`}
+                              >
+                                · {g.rel.label}
+                              </span>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-[11.5px] acct-muted truncate">
+                            {previewNames}
+                            {remainingPreview > 0 ? ` +${remainingPreview} lainnya` : ''}
+                          </p>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <div
+                            className={`acct-num text-[12.5px] font-bold ${
+                              allDone
+                                ? 'acct-pos'
+                                : isOverdue
+                                ? 'acct-neg'
+                                : 'acct-ink'
+                            }`}
+                          >
+                            {g.doneCount}/{totalInGroup}
+                          </div>
+                          <div className="mt-1 w-14 h-1.5 rounded-full bg-[var(--acct-hairline)] overflow-hidden ml-auto">
+                            <div
+                              className={`h-full rounded-full ${
+                                allDone
+                                  ? 'bg-[#059669]'
+                                  : isOverdue
+                                  ? 'bg-[#DC2626]'
+                                  : 'bg-[var(--acct-cobalt)]'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        <ChevronRight className="w-4 h-4 acct-muted shrink-0" />
+                      </button>
+                    </React.Fragment>
+                  );
+                })}
+
+                {visibleGroups.length > visibleLimit && (
+                  <div className="p-3 border-t border-[var(--acct-hairline)]">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((n) => n + 40)}
+                      className="acct-btn-outline w-full py-2.5 text-[12.5px] font-semibold cursor-pointer"
+                    >
+                      Tampilkan {Math.min(40, visibleGroups.length - visibleLimit)} pengiriman lagi
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          ) : filteredItems.length === 0 ? (
+            <div className="px-6 py-10 text-center space-y-2">
+              <Package className="w-6 h-6 mx-auto acct-muted" />
+              <p className="text-[13px] font-bold acct-ink">
+                Tidak ada barang yang cocok
+              </p>
+              <p className="text-[12px] acct-muted">
+                Coba ubah filter atau kata kunci pencarian.
               </p>
             </div>
+          ) : (
+            <div>
+              <div className="acct-divide">
+                {paginatedFlatItems.map((x) => renderItemRow(x, true))}
+              </div>
+              {filteredItems.length > visibleLimit && (
+                <div className="p-3 border-t border-[var(--acct-hairline)]">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((n) => n + 50)}
+                    className="acct-btn-outline w-full py-2.5 text-[12.5px] font-semibold cursor-pointer"
+                  >
+                    Tampilkan {Math.min(50, filteredItems.length - visibleLimit)} barang lagi
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Shipment Checklist Popup (Mobile Bottom Sheet + Desktop Crisp Modal) */}
+      <AcctPopup
+        open={sheetOpen && Boolean(selectedGroup)}
+        onClose={() => {
+          setSheetOpen(false);
+          setEditingItemId(null);
+        }}
+        eyebrow={selectedGroup ? selectedGroup.compact.fullText : 'Pengiriman'}
+        title={selectedGroup ? selectedGroup.supplier : ''}
+        subtitle={
+          selectedGroup
+            ? `${selectedGroup.doneCount} dari ${selectedGroup.allItems.length} barang diterima · ${selectedGroup.rel.label}`
+            : undefined
+        }
+        size="lg"
+        footer={
+          selectedGroup ? (
+            <div className="flex items-center gap-2">
+              {selectedGroup.pendingCount === 0 && selectedGroup.allItems.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleToggleDateGroupDone(selectedGroup.allItems, false)
+                  }
+                  className="acct-btn-outline flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-[12.5px] font-semibold cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Tandai Belum Diterima</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleToggleDateGroupDone(selectedGroup.allItems, true)
+                  }
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg bg-[#059669] hover:bg-[#047857] text-white text-[12.5px] font-semibold cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Terima Semua ({selectedGroup.pendingCount})</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() =>
+                  handleOpenQuickAddForShipment(
+                    selectedGroup.supplier,
+                    selectedGroup.dt
+                  )
+                }
+                className="acct-btn-outline inline-flex items-center justify-center gap-1 px-3 py-2.5 text-[12.5px] font-semibold cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah</span>
+              </button>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedGroup && (
+          <div className="space-y-4">
+            <AcctPopupStatGrid
+              items={[
+                {
+                  label: 'Progres Diterima',
+                  value: `${selectedGroup.doneCount}/${selectedGroup.allItems.length}`,
+                  tone:
+                    selectedGroup.pendingCount === 0 && selectedGroup.allItems.length > 0
+                      ? 'pos'
+                      : selectedGroup.rel.tone === 'overdue'
+                      ? 'neg'
+                      : 'default',
+                },
+                {
+                  label: 'Sisa Menunggu',
+                  value: `${selectedGroup.pendingCount} item`,
+                  tone: selectedGroup.pendingCount > 0 ? 'warn' : 'pos',
+                },
+              ]}
+            />
+
+            <div className="acct-sheet overflow-hidden acct-divide">
+              {selectedGroup.allItems.map((x) => renderItemRow(x, false))}
+            </div>
+          </div>
+        )}
+      </AcctPopup>
+
+      {/* Manual Add Popup */}
+      <AcctPopup
+        open={showQuickAdd}
+        onClose={() => setShowQuickAdd(false)}
+        eyebrow="Input Jadwal"
+        title="Tambah Barang Kedatangan"
+        subtitle="Masukkan rincian barang yang dijadwalkan datang dari supplier."
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowQuickAdd(false)}
-              className="p-1.5 rounded-lg text-[#7A746B] hover:text-[#211F1C] dark:hover:text-white hover:bg-[#F5F2EB] dark:hover:bg-[#24201C] cursor-pointer"
+              className="acct-btn-outline px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
             >
-              <X className="w-4 h-4" />
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveQuickAdd}
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-[12.5px] font-semibold cursor-pointer"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Simpan Barang</span>
             </button>
           </div>
+        }
+      >
+        <div className="space-y-3">
+          <div>
+            <label className="block text-[11.5px] font-semibold acct-sec mb-1">
+              Nama Barang
+            </label>
+            <input
+              type="text"
+              value={quickAddDraft.name}
+              onChange={(e) =>
+                setQuickAddDraft((d) => ({ ...d, name: e.target.value }))
+              }
+              placeholder="Contoh: Bowl 650ml"
+              className="acct-input w-full px-3 py-2.5 text-[13px] font-medium"
+            />
+          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
-                Nama Barang
-              </label>
-              <input
-                type="text"
-                value={quickAddDraft.name}
-                onChange={(e) =>
-                  setQuickAddDraft((d) => ({ ...d, name: e.target.value }))
-                }
-                placeholder="Contoh: Bowl 650ml"
-                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-semibold text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
+              <label className="block text-[11.5px] font-semibold acct-sec mb-1">
                 Supplier
               </label>
               <input
@@ -3689,12 +3891,12 @@ export function KedatanganView({
                   setQuickAddDraft((d) => ({ ...d, sup: e.target.value }))
                 }
                 placeholder="Contoh: PT Sukses Jaya"
-                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-medium text-[#211F1C] dark:text-[#F8F5EF] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+                className="acct-input w-full px-3 py-2.5 text-[13px]"
               />
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
+              <label className="block text-[11.5px] font-semibold acct-sec mb-1">
                 Qty & Satuan
               </label>
               <input
@@ -3704,520 +3906,32 @@ export function KedatanganView({
                   setQuickAddDraft((d) => ({ ...d, qtyText: e.target.value }))
                 }
                 placeholder="Contoh: 1.800 Pcs"
-                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-bold font-mono tabular-nums text-[#28794F] dark:text-[#4ADE80] focus:outline-none focus:ring-1 focus:ring-[#C93622]"
+                className="acct-input w-full px-3 py-2.5 text-[13px] acct-num font-bold acct-pos"
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-[#6D675F] dark:text-[#A8A29E] mb-1">
-                Tanggal Datang
-              </label>
-              <button
-                type="button"
-                onClick={() => setIsQuickAddDateModalOpen(true)}
-                className="w-full px-3 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FAF7F2] dark:bg-[#161412] text-xs font-semibold font-mono tabular-nums text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#C93622] cursor-pointer inline-flex items-center justify-between gap-2"
-              >
-                <span>{quickAddDraft.dtDisplay || 'Pilih Tanggal'}</span>
-                <CalendarDays className="w-3.5 h-3.5 text-[#C93622] dark:text-[#F87171] shrink-0" />
-              </button>
-            </div>
+          <div>
+            <label className="block text-[11.5px] font-semibold acct-sec mb-1">
+              Tanggal Datang
+            </label>
+            <button
+              type="button"
+              onClick={() => setIsQuickAddDateModalOpen(true)}
+              className="acct-btn-outline w-full px-3 py-2.5 text-[13px] acct-num font-semibold flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span>{quickAddDraft.dtDisplay || 'Pilih Tanggal'}</span>
+              <CalendarDays className="w-4 h-4 acct-cobalt shrink-0" />
+            </button>
           </div>
 
           {quickAddError && (
-            <div className="text-xs font-semibold text-[#B4301E] dark:text-[#FCA5A5]">
+            <div className="acct-note-neg rounded-lg px-3 py-2 text-[12px] font-semibold acct-neg">
               {quickAddError}
             </div>
           )}
-
-          <div className="flex items-center justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => setShowQuickAdd(false)}
-              className="px-3.5 py-2 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] text-xs font-bold text-[#6D675F] dark:text-[#B5AFA6] hover:bg-[#FAF7F2] dark:hover:bg-[#24201C] cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={handleSaveQuickAdd}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-xs font-bold shadow-xs cursor-pointer"
-            >
-              <Check className="w-3.5 h-3.5" />
-              <span>Simpan Barang</span>
-            </button>
-          </div>
-        </section>
-      )}
-
-      {/* ================= ROW 2: 4-COLUMN UNIFIED KPI STRIP CARD ================= */}
-      <section className="stokku-panel overflow-hidden">
-        <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#EAE4DB] dark:divide-[#2C2723]">
-          {/* KPI 1: Belum diterima */}
-          <div className="p-4 sm:p-5 min-w-0">
-            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
-              Belum diterima
-            </div>
-            <div className="mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight text-[#211F1C] dark:text-[#F8F5EF]">
-              {stats.pendingCount}
-            </div>
-            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
-              {activePendingShipmentsCount} pengiriman menunggu
-            </div>
-          </div>
-
-          {/* KPI 2: Hari ini & besok */}
-          <div className="p-4 sm:p-5 min-w-0">
-            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
-              Hari ini & besok
-            </div>
-            <div
-              className={`mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight ${
-                stats.todayTomorrowPending > 0
-                  ? 'text-[#B45309] dark:text-[#FBBF24]'
-                  : 'text-[#211F1C] dark:text-[#F8F5EF]'
-              }`}
-            >
-              {stats.todayTomorrowPending}
-            </div>
-            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
-              {stats.upcomingPendingDate
-                ? `Terdekat: ${stats.upcomingPendingDate.compact.dayNum} ${stats.upcomingPendingDate.compact.monthShort} (${stats.upcomingPendingDate.rel.label})`
-                : 'Tidak ada jadwal terdekat'}
-            </div>
-          </div>
-
-          {/* KPI 3: Lewat jadwal */}
-          <div className="p-4 sm:p-5 min-w-0">
-            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
-              Lewat jadwal
-            </div>
-            <div
-              className={`mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight ${
-                stats.overduePending > 0
-                  ? 'text-[#B4301E] dark:text-[#F87171]'
-                  : 'text-[#211F1C] dark:text-[#F8F5EF]'
-              }`}
-            >
-              {stats.overduePending}
-            </div>
-            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
-              {stats.overduePending > 0
-                ? 'Perlu konfirmasi supplier'
-                : 'Semua jadwal terkendali'}
-            </div>
-          </div>
-
-          {/* KPI 4: Sudah diterima */}
-          <div className="p-4 sm:p-5 min-w-0">
-            <div className="text-[12px] font-semibold text-[#6D675F] dark:text-[#A8A29E]">
-              Sudah diterima
-            </div>
-            <div className="mt-2 font-mono tabular-nums text-[20px] xl:text-[22px] font-extrabold leading-snug tracking-tight text-[#28794F] dark:text-[#4ADE80]">
-              {stats.doneCount}
-            </div>
-            <div className="mt-1.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
-              {completionPct}% selesai dari {stats.total} barang
-            </div>
-          </div>
         </div>
-      </section>
-
-      {/* ================= ROW 3: MASTER-DETAIL WORKSPACE ================= */}
-      {items.length === 0 ? (
-        <section className="stokku-panel p-10 sm:p-14 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#F5F2EB] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28] flex items-center justify-center mx-auto text-[#7A746B] dark:text-[#A8A29E]">
-            <Package className="w-6 h-6" />
-          </div>
-          <div className="max-w-sm mx-auto space-y-1.5">
-            <h2 className="font-display font-extrabold text-[16px] text-[#211F1C] dark:text-[#F8F5EF]">
-              Belum ada jadwal kedatangan barang
-            </h2>
-            <p className="text-[12.5px] text-[#7A746B] dark:text-[#9E9890] leading-relaxed">
-              Scan foto tabel Purchase Order atau tambahkan manual agar setiap kiriman supplier terpantau rapi.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => inlineImgInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] bg-[#C93622] hover:bg-[#B02E1C] text-white text-xs font-bold shadow-xs cursor-pointer"
-            >
-              <ImagePlus className="w-4 h-4" />
-              <span>Scan Foto PO</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleOpenQuickAddForShipment()}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:border-[#211E1B] cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Input Manual</span>
-            </button>
-          </div>
-        </section>
-      ) : (
-        <div className="flex flex-col lg:flex-row items-start gap-4 xl:gap-5">
-          {/* LEFT COLUMN (MASTER LIST) */}
-          <section className="stokku-panel overflow-hidden w-full min-w-0 lg:flex-1">
-            {/* Status Filter Tabs & View Switcher */}
-            <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-[#EAE4DB] dark:border-[#2C2723] space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1">
-                  {(
-                    [
-                      ['PENDING', 'Belum diterima', tabCounts.pendingItems],
-                      ['DONE', 'Sudah diterima', tabCounts.doneItems],
-                      ['ALL', 'Semua', tabCounts.totalItems],
-                    ] as const
-                  ).map(([key, label, count]) => {
-                    const isActive = statusFilter === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => {
-                          setStatusFilter(key);
-                          setVisibleLimit(40);
-                        }}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] text-[12.5px] transition-all cursor-pointer whitespace-nowrap ${
-                          isActive
-                            ? 'bg-[#F0ECE4] dark:bg-[#2B2622] text-[#211F1C] dark:text-[#F8F5EF] font-extrabold'
-                            : 'text-[#6D675F] dark:text-[#A8A29E] font-semibold hover:text-[#211F1C] dark:hover:text-white hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C]'
-                        }`}
-                      >
-                        <span>{label}</span>
-                        <span className="font-mono tabular-nums text-[11.5px] opacity-75">
-                          {count}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Calm View Switcher: Per Pengiriman (Default) vs Daftar Barang */}
-                <div className="inline-flex items-center p-0.5 rounded-[9px] bg-[#F3EFE7] dark:bg-[#24201C] border border-[#EAE4DB] dark:border-[#322D28]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('GROUPS');
-                      setVisibleLimit(40);
-                    }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11.5px] font-bold transition-colors cursor-pointer ${
-                      viewMode === 'GROUPS'
-                        ? 'bg-[#FFFEFA] dark:bg-[#1C1917] text-[#211F1C] dark:text-[#F8F5EF] shadow-2xs'
-                        : 'text-[#7A746B] dark:text-[#9E9890] hover:text-[#211F1C] dark:hover:text-white'
-                    }`}
-                  >
-                    <Layers className="w-3.5 h-3.5" />
-                    <span>Pengiriman</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setViewMode('ITEMS');
-                      setVisibleLimit(50);
-                    }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] text-[11.5px] font-bold transition-colors cursor-pointer ${
-                      viewMode === 'ITEMS'
-                        ? 'bg-[#FFFEFA] dark:bg-[#1C1917] text-[#211F1C] dark:text-[#F8F5EF] shadow-2xs'
-                        : 'text-[#7A746B] dark:text-[#9E9890] hover:text-[#211F1C] dark:hover:text-white'
-                    }`}
-                  >
-                    <LayoutList className="w-3.5 h-3.5" />
-                    <span>Barang</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Search + Supplier Dropdown Filter */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 text-[#8A837A] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={search}
-                    onChange={(e) => {
-                      setSearch(e.target.value);
-                      setVisibleLimit(40);
-                    }}
-                    placeholder="Cari nama barang, supplier, atau tanggal..."
-                    className="w-full pl-9 pr-8 py-2 rounded-[10px] border border-[#E5DED4] dark:border-[#322D28] bg-[#FAF8F4] dark:bg-[#161412] text-[12.5px] font-medium text-[#211F1C] dark:text-[#F8F5EF] placeholder:text-[#9A938A] focus:outline-none focus:border-[#C93622]"
-                  />
-                  {search && (
-                    <button
-                      type="button"
-                      onClick={() => setSearch('')}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#8A837A] hover:text-[#211F1C] dark:hover:text-white cursor-pointer"
-                      aria-label="Hapus pencarian"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-
-                {stats.sortedSuppliers.length > 1 && (
-                  <select
-                    value={selectedSupplier}
-                    onChange={(e) => {
-                      setSelectedSupplier(e.target.value);
-                      setVisibleLimit(40);
-                    }}
-                    aria-label="Filter supplier"
-                    className="sm:max-w-[220px] px-3 py-2 rounded-[10px] border border-[#E5DED4] dark:border-[#322D28] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-bold text-[#211F1C] dark:text-[#F8F5EF] outline-none cursor-pointer truncate"
-                  >
-                    <option value="ALL">
-                      Semua supplier ({stats.sortedSuppliers.length})
-                    </option>
-                    {stats.sortedSuppliers.map((sup) => (
-                      <option key={sup.name} value={sup.name}>
-                        {sup.name} ({sup.pending > 0 ? `${sup.pending} sisa` : 'selesai'})
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                {hasActiveFilter && (
-                  <button
-                    type="button"
-                    onClick={handleResetFilters}
-                    className="inline-flex items-center justify-center gap-1 px-3 py-2 rounded-[10px] bg-[#F5F2EB] dark:bg-[#26211D] text-[11.5px] font-bold text-[#C93622] dark:text-[#FCA5A5] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] transition-colors cursor-pointer shrink-0"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                    <span>Reset</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* LIST CONTENT */}
-            {viewMode === 'GROUPS' ? (
-              visibleGroups.length === 0 ? (
-                <div className="px-6 py-12 text-center space-y-2.5">
-                  <Clock className="w-6 h-6 mx-auto text-[#A8A096] dark:text-[#6E6760]" />
-                  <p className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-                    Tidak ada pengiriman yang cocok
-                  </p>
-                  <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890]">
-                    {statusFilter === 'PENDING' && tabCounts.doneItems > 0
-                      ? 'Semua barang di filter ini sudah diterima.'
-                      : 'Coba ubah filter tanggal, supplier, atau kata pencarian.'}
-                  </p>
-                  <div className="flex items-center justify-center gap-2 pt-1">
-                    {statusFilter === 'PENDING' && tabCounts.doneItems > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setStatusFilter('DONE')}
-                        className="px-3.5 py-1.5 rounded-[10px] bg-[#28794F] text-white text-xs font-bold cursor-pointer"
-                      >
-                        Lihat Sudah Diterima ({tabCounts.doneItems})
-                      </button>
-                    )}
-                    {hasActiveFilter && (
-                      <button
-                        type="button"
-                        onClick={handleResetFilters}
-                        className="px-3.5 py-1.5 rounded-[10px] border border-[#DDD5C9] dark:border-[#342F2A] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] cursor-pointer"
-                      >
-                        Tampilkan Semua
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  {paginatedGroups.map((g, idx) => {
-                    const prevDt = idx > 0 ? paginatedGroups[idx - 1].dt : null;
-                    const showDateDivider =
-                      selectedDate === 'ALL' && g.dt !== prevDt;
-
-                    const totalInGroup = g.allItems.length;
-                    const allDone = g.pendingCount === 0 && totalInGroup > 0;
-                    const pct =
-                      totalInGroup > 0
-                        ? Math.round((g.doneCount / totalInGroup) * 100)
-                        : 0;
-                    const isOverdue = !allDone && g.rel.tone === 'overdue';
-                    const isSoon =
-                      !allDone &&
-                      (g.rel.tone === 'today' || g.rel.tone === 'tomorrow');
-                    const isSelected =
-                      desktop && selectedGroup?.groupKey === g.groupKey;
-
-                    const avatarCls = allDone
-                      ? 'bg-[#EEF8F2] dark:bg-[#14261D] text-[#28794F] dark:text-[#4ADE80]'
-                      : isOverdue
-                      ? 'bg-[#FDF2F0] dark:bg-[#2A1816] text-[#B4301E] dark:text-[#F87171]'
-                      : isSoon
-                      ? 'bg-[#FEF8EC] dark:bg-[#2B2114] text-[#B45309] dark:text-[#FBBF24]'
-                      : 'bg-[#F3EFE7] dark:bg-[#28231F] text-[#3C3833] dark:text-[#E7E2DA]';
-
-                    const previewNames = g.matchedItems
-                      .slice(0, 2)
-                      .map((it) => cleanProductDisplayName(it.name))
-                      .join(', ');
-                    const remainingPreview = Math.max(
-                      0,
-                      g.matchedItems.length - 2
-                    );
-
-                    return (
-                      <React.Fragment key={g.groupKey}>
-                        {showDateDivider && (
-                          <div className="px-4 sm:px-5 py-2 bg-[#FAF7F2] dark:bg-[#221E1B] border-y border-[#EAE4DB] dark:border-[#2C2723] flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-extrabold tracking-wide uppercase text-[#6D675F] dark:text-[#A8A29E]">
-                              {g.compact.fullText}
-                            </span>
-                            <span
-                              className={`text-[11px] font-bold ${
-                                g.rel.tone === 'overdue' && !allDone
-                                  ? 'text-[#B4301E] dark:text-[#F87171]'
-                                  : g.rel.tone === 'today' ||
-                                    g.rel.tone === 'tomorrow'
-                                  ? 'text-[#B45309] dark:text-[#FBBF24]'
-                                  : 'text-[#8A837A] dark:text-[#9E9890]'
-                              }`}
-                            >
-                              {g.rel.label}
-                            </span>
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleSelectShipment(g)}
-                          className={`w-full text-left px-4 sm:px-5 py-3.5 border-b border-[#F0EBE2] dark:border-[#292420] flex items-center justify-between gap-3 transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-[#F6F2EA] dark:bg-[#25211D] border-l-[3px] border-l-[#C93622]'
-                              : 'hover:bg-[#FAF7F2] dark:hover:bg-[#231F1C] border-l-[3px] border-l-transparent'
-                          }`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <div
-                              className={`w-9 h-9 rounded-xl flex items-center justify-center font-extrabold text-[11.5px] shrink-0 ${avatarCls}`}
-                            >
-                              {getSupplierInitials(g.supplier)}
-                            </div>
-
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <span className="font-display font-extrabold text-[13.5px] text-[#211F1C] dark:text-[#F8F5EF] truncate">
-                                  {g.supplier}
-                                </span>
-                                {selectedDate !== 'ALL' && (
-                                  <span className="text-[11px] font-semibold text-[#8A837A] shrink-0">
-                                    · {g.rel.label}
-                                  </span>
-                                )}
-                              </div>
-                              <p className="mt-0.5 text-[11.5px] text-[#7A746B] dark:text-[#9E9890] truncate">
-                                {previewNames}
-                                {remainingPreview > 0
-                                  ? ` +${remainingPreview} lainnya`
-                                  : ''}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-3 shrink-0">
-                            <div className="text-right">
-                              <div className="flex items-center justify-end gap-1.5">
-                                <span
-                                  className={`font-mono tabular-nums text-[12px] font-extrabold ${
-                                    allDone
-                                      ? 'text-[#28794F] dark:text-[#4ADE80]'
-                                      : isOverdue
-                                      ? 'text-[#B4301E] dark:text-[#F87171]'
-                                      : 'text-[#211F1C] dark:text-[#F8F5EF]'
-                                  }`}
-                                >
-                                  {g.doneCount}/{totalInGroup}
-                                </span>
-                                <span className="text-[11px] font-medium text-[#8A837A] hidden sm:inline">
-                                  diterima
-                                </span>
-                              </div>
-                              <div className="mt-1 w-16 h-1.5 rounded-full bg-[#EAE4DB] dark:bg-[#322D28] overflow-hidden ml-auto">
-                                <div
-                                  className={`h-full rounded-full ${
-                                    allDone
-                                      ? 'bg-[#28794F] dark:bg-[#4ADE80]'
-                                      : isOverdue
-                                      ? 'bg-[#C93622]'
-                                      : 'bg-[#211E1B] dark:bg-[#E7E2DA]'
-                                  }`}
-                                  style={{ width: `${pct}%` }}
-                                />
-                              </div>
-                            </div>
-
-                            <ChevronRight className="w-4 h-4 text-[#A8A096] dark:text-[#6E6760] shrink-0" />
-                          </div>
-                        </button>
-                      </React.Fragment>
-                    );
-                  })}
-
-                  {visibleGroups.length > visibleLimit && (
-                    <div className="p-3.5 text-center border-t border-[#EAE4DB] dark:border-[#2C2723]">
-                      <button
-                        type="button"
-                        onClick={() => setVisibleLimit((n) => n + 40)}
-                        className="px-4 py-2 rounded-[10px] bg-[#F5F2EB] dark:bg-[#26211D] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] transition-colors cursor-pointer"
-                      >
-                        Tampilkan {Math.min(40, visibleGroups.length - visibleLimit)} pengiriman lagi
-                      </button>
-                    </div>
-                  )}
-                </div>
-              )
-            ) : filteredItems.length === 0 ? (
-              <div className="px-6 py-12 text-center space-y-2">
-                <Package className="w-6 h-6 mx-auto text-[#A8A096] dark:text-[#6E6760]" />
-                <p className="text-[13px] font-bold text-[#211F1C] dark:text-[#F8F5EF]">
-                  Tidak ada barang yang cocok
-                </p>
-                <p className="text-[12px] text-[#7A746B] dark:text-[#9E9890]">
-                  Coba ubah filter atau kata kunci pencarian.
-                </p>
-              </div>
-            ) : (
-              <div>
-                <div className="divide-y divide-[#F0EBE2] dark:divide-[#292420]">
-                  {paginatedFlatItems.map((x) => renderItemRow(x, true))}
-                </div>
-                {filteredItems.length > visibleLimit && (
-                  <div className="p-3.5 text-center border-t border-[#EAE4DB] dark:border-[#2C2723]">
-                    <button
-                      type="button"
-                      onClick={() => setVisibleLimit((n) => n + 50)}
-                      className="px-4 py-2 rounded-[10px] bg-[#F5F2EB] dark:bg-[#26211D] text-xs font-bold text-[#211F1C] dark:text-[#F8F5EF] hover:bg-[#EAE4DB] dark:hover:bg-[#322D28] transition-colors cursor-pointer"
-                    >
-                      Tampilkan {Math.min(50, filteredItems.length - visibleLimit)} barang lagi
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-          </section>
-
-          {/* RIGHT COLUMN (STICKY SHIPMENT INSPECTOR ON PC) */}
-          {viewMode === 'GROUPS' && (
-            <aside className="hidden lg:block lg:w-[400px] xl:w-[450px] 2xl:w-[480px] shrink-0 lg:sticky lg:top-[84px]">
-              {renderShipmentInspector(selectedGroup)}
-            </aside>
-          )}
-        </div>
-      )}
-
-      {/* Mobile & Tablet Detail Bottom Sheet */}
-      <Sheet
-        open={sheetOpen && !desktop && Boolean(selectedGroup)}
-        onClose={() => setSheetOpen(false)}
-        eyebrow={selectedGroup ? selectedGroup.compact.fullText : ''}
-        title={selectedGroup ? selectedGroup.supplier : ''}
-      >
-        {renderShipmentInspector(selectedGroup)}
-      </Sheet>
+      </AcctPopup>
 
       {/* Date Picker Modal for Filter */}
       <ArrivalDatePickerModal

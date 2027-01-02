@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   Check,
+  ChevronRight,
   ClipboardCheck,
   Copy,
   FileSpreadsheet,
@@ -9,8 +10,6 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { MotionSection } from './AnimationPrimitives';
-import { Sheet } from './v2/Sheet';
 import {
   OTHER_MATERIAL_GROUP_LABELS,
   formatCompactDayDateId,
@@ -27,6 +26,11 @@ import {
   type PoOtherMaterialSummary,
   type PoStoreData,
 } from '../lib/poEngine';
+import {
+  AcctPopup,
+  AcctPopupSection,
+  AcctPopupStatGrid,
+} from './AcctPopup';
 
 interface PemakaianBahanViewProps {
   externalSyncTick?: number;
@@ -125,12 +129,6 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
     [store, rangeOption]
   );
 
-  // Dates displayed newest-first for easy scanning
-  const rangeDatesDesc = useMemo(
-    () => [...analytics.rangeDates].reverse(),
-    [analytics.rangeDates]
-  );
-
   const groupCounts = useMemo(() => {
     const counts: Record<CategoryFilter, number> = {
       all: analytics.items.length,
@@ -179,7 +177,6 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
     return sorted;
   }, [analytics.items, categoryFilter, searchQuery, sortBy]);
 
-  // Keep selected item synced if range changes while sheet is open
   const activeDetailItem = useMemo(() => {
     if (!selectedItem) return null;
     return analytics.items.find((i) => i.name === selectedItem.name) ?? selectedItem;
@@ -218,10 +215,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
         setStore(working);
         onPoDataUpdated?.();
         if (!saved.ok && saved.error) {
-          setUploadNotice({
-            tone: 'err',
-            text: saved.error,
-          });
+          setUploadNotice({ tone: 'err', text: saved.error });
         } else {
           setUploadNotice({
             tone: 'ok',
@@ -293,7 +287,7 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
   const needsFullRecipeUpload = analytics.hasRecap && !analytics.hasAllRecipe;
 
   return (
-    <div className="space-y-4">
+    <div data-no-countup className="acct-root space-y-4">
       <input
         ref={fileInputRef}
         type="file"
@@ -309,42 +303,40 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
       {uploadNotice && (
         <div
           role="status"
-          className={`px-4 py-3 rounded-xl text-xs sm:text-sm font-medium border flex items-center justify-between gap-3 ${
-            uploadNotice.tone === 'err'
-              ? 'bg-red-50 border-red-200 text-red-800 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300'
-              : 'bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300'
+          className={`rounded-xl px-4 py-3 text-[12.5px] font-semibold flex items-center justify-between gap-3 ${
+            uploadNotice.tone === 'err' ? 'acct-note-neg' : 'acct-note-pos'
           }`}
         >
           <span>{uploadNotice.text}</span>
           <button
             type="button"
             onClick={() => setUploadNotice(null)}
-            className="text-xs font-bold opacity-70 hover:opacity-100 cursor-pointer shrink-0"
+            className="text-[12px] font-bold opacity-80 hover:opacity-100 cursor-pointer shrink-0"
           >
             Tutup
           </button>
         </div>
       )}
 
-      {/* EMPTY STATE: No POS data uploaded yet */}
+      {/* EMPTY STATE */}
       {isEmptyNoRecap && (
-        <MotionSection className="s3-card py-10 px-6 text-center space-y-4">
-          <div className="mx-auto w-12 h-12 rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] flex items-center justify-center text-[#1D4ED8] dark:text-[#FF3D8B]">
-            <FileSpreadsheet className="w-6 h-6" />
+        <section className="acct-sheet p-7 sm:p-10 text-center space-y-4">
+          <div className="mx-auto w-11 h-11 rounded-xl acct-sheet-soft flex items-center justify-center acct-cobalt">
+            <FileSpreadsheet className="w-5 h-5" />
           </div>
           <div className="max-w-lg mx-auto space-y-1.5">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-              Belum ada data penjualan POS
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Menu ini otomatis membaca data yang diunggah di <b>PO Bahan</b> untuk menampilkan pemakaian harian seluruh bahan seperti Selada, Kubis, Buah Apel, Bungkus Dimsum, Cup, Dry Store, dan WIP.
+            <h1 className="acct-h1 text-[18px] sm:text-[20px] acct-ink">
+              Belum Ada Data Penjualan POS
+            </h1>
+            <p className="text-[13px] acct-muted leading-relaxed">
+              Menu ini otomatis membaca data POS yang diunggah di <strong>PO Bahan</strong> untuk menghitung pemakaian harian seluruh bahan (sayur, buah, kemasan, dry store, WIP, dan daging).
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
             <button
               type="button"
               onClick={onGoToPo}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#2563EB] dark:bg-[#FF3D8B] hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap"
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] font-semibold cursor-pointer"
             >
               <span>Buka Menu PO Bahan</span>
               <ArrowRight className="w-4 h-4" />
@@ -353,424 +345,299 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="acct-btn-outline inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-60"
             >
               <Upload className="w-4 h-4" />
-              <span>{isUploading ? 'Membaca file...' : 'Upload File POS di Sini'}</span>
+              <span>{isUploading ? 'Membaca file...' : 'Upload File POS'}</span>
             </button>
           </div>
-        </MotionSection>
+        </section>
       )}
 
-      {/* LEGACY UPGRADE STATE: Recap exists, but full recipe hasn't been indexed yet */}
+      {/* LEGACY UPGRADE STATE */}
       {needsFullRecipeUpload && (
-        <MotionSection className="s3-card py-8 px-6 text-center space-y-4">
-          <div className="mx-auto w-12 h-12 rounded-2xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-[#EFF6FF] dark:bg-[#1C3066] flex items-center justify-center text-[#1D4ED8] dark:text-[#FF3D8B]">
-            <Upload className="w-6 h-6" />
+        <section className="acct-sheet p-7 sm:p-9 text-center space-y-4">
+          <div className="mx-auto w-11 h-11 rounded-xl acct-sheet-soft flex items-center justify-center acct-cobalt">
+            <Upload className="w-5 h-5" />
           </div>
           <div className="max-w-xl mx-auto space-y-1.5">
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-              Unggah ulang Sales Menu Material Usage Report sekali lagi
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-              Data penjualan harian sudah tersimpan ({analytics.allDates.length} hari: {allDateLabel}), tetapi resep yang tersimpan sebelumnya hanya memuat bahan PO utama. Unggah file <b>Sales Menu Material Usage Report</b> (Excel atau CSV) sekali saja agar seluruh bahan seperti Bungkus Dimsum, Bungkus Mie, Cup, dan Dry Store langsung muncul di sini.
+            <h1 className="acct-h1 text-[18px] acct-ink">
+              Unggah File Resep Menu Material Usage Sekali Lagi
+            </h1>
+            <p className="text-[13px] acct-muted leading-relaxed">
+              Data penjualan harian sudah tersimpan ({analytics.allDates.length} hari: {allDateLabel}), tetapi resep yang tersimpan sebelumnya hanya memuat bahan PO utama. Unggah file <strong>Sales Menu Material Usage Report</strong> sekali saja agar seluruh bahan (kemasan, dry store, sayur, buah, WIP) muncul lengkap di sini.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
             <button
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-[#2563EB] dark:bg-[#FF3D8B] hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-60"
             >
               <Upload className="w-4 h-4" />
-              <span>
-                {isUploading
-                  ? 'Memproses resep...'
-                  : 'Upload Menu Material Usage'}
-              </span>
+              <span>{isUploading ? 'Memproses resep...' : 'Upload Menu Material Usage'}</span>
             </button>
             <button
               type="button"
               onClick={onGoToPo}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-[#1D4ED8] dark:text-white hover:border-[#2563EB] dark:hover:border-[#FF3D8B] transition-colors cursor-pointer whitespace-nowrap"
+              className="acct-btn-outline inline-flex items-center gap-1.5 px-4 py-2.5 text-[12.5px] font-semibold cursor-pointer"
             >
               <span>Ke Menu PO Bahan</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
-        </MotionSection>
+        </section>
       )}
 
       {/* POPULATED VIEW */}
       {!isEmptyNoRecap && !needsFullRecipeUpload && (
         <>
-          {/* Summary Header + Primary Action */}
-          <MotionSection className="s3-card space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="space-y-0.5">
-                <div className="s3-eyebrow">Data dari Menu PO Bahan</div>
-                <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                  Riwayat Pemakaian Bahan per Hari
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {analytics.items.length} bahan aktif (termasuk sayur, buah, kemasan, dry store, & WIP)
-                  {' · '}
-                  Data tersimpan {analytics.allDates.length} hari ({allDateLabel})
-                </p>
-              </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={handleCopySummary}
-                  disabled={!filteredItems.length}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-[#2563EB] dark:bg-[#FF3D8B] hover:opacity-95 transition-opacity cursor-pointer whitespace-nowrap disabled:opacity-50"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Tersalin</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Salin Ringkasan</span>
-                    </>
-                  )}
-                </button>
-              </div>
+          {/* Compact Executive Header */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="min-w-0">
+              <h1 className="acct-h1 text-[19px] sm:text-[21px] acct-ink truncate">
+                Pemakaian Bahan Harian
+              </h1>
+              <p className="text-[12px] acct-muted truncate mt-0.5">
+                {analytics.items.length} bahan aktif · ketuk bahan untuk riwayat harian & menu pemakai
+              </p>
             </div>
 
-            {/* Compact KPI strip */}
-            <dl className="grid grid-cols-1 sm:grid-cols-3 border border-[#DBEAFE] dark:border-[#243B7A] rounded-xl overflow-hidden bg-[#F8FAFC] dark:bg-[#13224A] divide-y sm:divide-y-0 sm:divide-x divide-[#DBEAFE] dark:divide-[#243B7A]">
-              <div className="px-4 py-3">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Bahan Ditampilkan
-                </dt>
-                <dd className="mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">
-                  {filteredItems.length}
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 ml-1.5">
-                    dari {analytics.items.length} bahan
-                  </span>
-                </dd>
-              </div>
-              <div className="px-4 py-3">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Periode Tampilan
-                </dt>
-                <dd className="mt-0.5 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
-                  {rangeDateLabel}
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400 ml-1.5">
-                    ({analytics.rangeDates.length} hari)
-                  </span>
-                </dd>
-              </div>
-              <div className="px-4 py-3">
-                <dt className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                  Pemakaian Data Terakhir
-                </dt>
-                <dd className="mt-0.5 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  {analytics.allDates.length > 0
-                    ? formatShortDayDateId(
-                        analytics.allDates[analytics.allDates.length - 1]
-                      )
-                    : '-'}
-                </dd>
-              </div>
-            </dl>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                type="button"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
+                className="acct-btn-outline flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer disabled:opacity-60"
+              >
+                <Upload className="w-3.5 h-3.5 acct-cobalt" />
+                <span>{isUploading ? 'Memproses...' : 'Upload POS'}</span>
+              </button>
 
-            {/* Filter & Search Toolbar */}
-            <div className="space-y-3 pt-1">
-              <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
-                {/* Search input */}
-                <div className="relative flex-1 min-w-0">
-                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <button
+                type="button"
+                disabled={!filteredItems.length}
+                onClick={() => void handleCopySummary()}
+                className="acct-btn-primary flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-[12.5px] font-semibold min-h-[40px] cursor-pointer disabled:opacity-50"
+              >
+                {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copied ? 'Tersalin' : 'Salin Ringkasan'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Executive Summary Strip */}
+          <section className="acct-sheet overflow-hidden">
+            <div className="grid grid-cols-3 divide-x divide-[var(--acct-hairline)]">
+              <div className="p-3.5 sm:p-4 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+                  Total Bahan
+                </div>
+                <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-ink">
+                  {analytics.items.length}
+                </div>
+                <div className="mt-0.5 text-[11px] acct-muted truncate">
+                  {filteredItems.length} ditampilkan
+                </div>
+              </div>
+
+              <div className="p-3.5 sm:p-4 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+                  Rentang Aktif
+                </div>
+                <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-cobalt">
+                  {analytics.rangeDates.length} hr
+                </div>
+                <div className="mt-0.5 text-[11px] acct-muted truncate">
+                  {rangeDateLabel}
+                </div>
+              </div>
+
+              <div className="p-3.5 sm:p-4 min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+                  Data POS
+                </div>
+                <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-ink">
+                  {analytics.allDates.length} hr
+                </div>
+                <div className="mt-0.5 text-[11px] acct-muted truncate">
+                  {allDateLabel}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Main Ledger Sheet */}
+          <section className="acct-sheet overflow-hidden">
+            {/* Filters Toolbar — Zero Horizontal Scroll */}
+            <div className="p-3.5 sm:p-4 border-b border-[var(--acct-hairline)] space-y-2.5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="acct-seg grid grid-cols-3 w-full sm:w-auto sm:inline-grid">
+                  {(
+                    [
+                      [7, '7 Hari'],
+                      [14, '14 Hari'],
+                      ['all', `Semua (${analytics.allDates.length})`],
+                    ] as const
+                  ).map(([opt, label]) => (
+                    <button
+                      key={String(opt)}
+                      type="button"
+                      onClick={() => setRangeOption(opt)}
+                      className={`acct-seg-btn justify-center ${
+                        rangeOption === opt ? 'is-active' : ''
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value as CategoryFilter)}
+                  aria-label="Filter kategori bahan"
+                  className="acct-select w-full sm:w-auto px-3 py-2 text-[12.5px] font-medium min-h-[38px]"
+                >
+                  <option value="all">Semua Kategori ({groupCounts.all})</option>
+                  {GROUP_ORDER.filter((g) => groupCounts[g] > 0).map((g) => (
+                    <option key={g} value={g}>
+                      {OTHER_MATERIAL_GROUP_LABELS[g]} ({groupCounts[g]})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <div className="relative sm:col-span-8">
+                  <Search className="w-3.5 h-3.5 acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari bahan, mis. selada, kubis, buah apel, bungkus dimsum, cup..."
-                    className="w-full pl-10 pr-9 py-2.5 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
+                    placeholder="Cari bahan, kemasan, tisu, cup, kategori..."
+                    className="acct-input w-full pl-8 pr-8 py-2 text-[12.5px] min-h-[38px]"
                   />
                   {searchQuery && (
                     <button
                       type="button"
                       onClick={() => setSearchQuery('')}
                       aria-label="Hapus pencarian"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 acct-muted hover:text-[var(--acct-ink)] cursor-pointer"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
 
-                {/* Range segmented control + Sort select */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <div
-                    role="group"
-                    aria-label="Rentang hari"
-                    className="inline-flex items-center p-1 rounded-xl border border-[#DBEAFE] dark:border-[#243B7A] bg-[#F1F5F9] dark:bg-[#101D42]"
-                  >
-                    {(
-                      [
-                        { value: 7, label: '7 Hari' },
-                        { value: 14, label: '14 Hari' },
-                        { value: 'all', label: `Semua (${analytics.allDates.length}h)` },
-                      ] as const
-                    ).map((opt) => {
-                      const active = rangeOption === opt.value;
-                      return (
-                        <button
-                          key={String(opt.value)}
-                          type="button"
-                          onClick={() => setRangeOption(opt.value)}
-                          className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                            active
-                              ? 'bg-white dark:bg-[#253D80] text-[#1D4ED8] dark:text-white shadow-xs'
-                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-                          }`}
-                        >
-                          {opt.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-
+                <div className="sm:col-span-4">
                   <select
-                    aria-label="Urutkan bahan"
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value as SortOption)}
-                    className="px-3 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-xs font-bold text-slate-800 dark:text-white focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B] cursor-pointer"
+                    aria-label="Urutkan bahan"
+                    className="acct-select w-full px-3 py-2 text-[12.5px] font-medium min-h-[38px]"
                   >
-                    <option value="usage_desc">Urut: Pemakaian Tertinggi</option>
-                    <option value="name_asc">Urut: Nama A–Z</option>
-                    <option value="category">Urut: Kategori</option>
+                    <option value="usage_desc">Pemakaian Terbesar</option>
+                    <option value="name_asc">Nama A–Z</option>
+                    <option value="category">Per Kategori</option>
                   </select>
                 </div>
               </div>
-
-              {/* Category segmented filter bar */}
-              <div
-                role="tablist"
-                aria-label="Filter kategori bahan"
-                className="flex items-center gap-1.5 overflow-x-auto pb-1"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={categoryFilter === 'all'}
-                  onClick={() => setCategoryFilter('all')}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                    categoryFilter === 'all'
-                      ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white border-transparent'
-                      : 'bg-white dark:bg-[#162755] text-slate-700 dark:text-slate-200 border-[#DBEAFE] dark:border-[#243B7A] hover:border-[#2563EB] dark:hover:border-[#FF3D8B]'
-                  }`}
-                >
-                  Semua ({groupCounts.all})
-                </button>
-                {GROUP_ORDER.filter((g) => groupCounts[g] > 0).map((g) => {
-                  const active = categoryFilter === g;
-                  return (
-                    <button
-                      key={g}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() => setCategoryFilter(g)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                        active
-                          ? 'bg-[#2563EB] dark:bg-[#FF3D8B] text-white border-transparent'
-                          : 'bg-white dark:bg-[#162755] text-slate-700 dark:text-slate-200 border-[#DBEAFE] dark:border-[#243B7A] hover:border-[#2563EB] dark:hover:border-[#FF3D8B]'
-                      }`}
-                    >
-                      {OTHER_MATERIAL_GROUP_LABELS[g]} ({groupCounts[g]})
-                    </button>
-                  );
-                })}
-              </div>
             </div>
-          </MotionSection>
 
-          {/* DATA SECTION: Desktop Table + Mobile List */}
-          <MotionSection className="s3-card p-0 overflow-hidden" delay={0.04}>
             {filteredItems.length === 0 ? (
-              <div className="py-12 px-6 text-center space-y-2">
-                <div className="text-sm font-bold text-slate-900 dark:text-white">
-                  Tidak ada bahan yang cocok
-                </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Coba kata kunci lain atau pilih kategori <b>Semua</b>.
-                </p>
-                {(searchQuery || categoryFilter !== 'all') && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('');
-                      setCategoryFilter('all');
-                    }}
-                    className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-[#1D4ED8] dark:text-[#FF3D8B] border border-[#BFDBFE] dark:border-[#2E4A8F] cursor-pointer"
-                  >
-                    Reset Filter
-                  </button>
-                )}
+              <div className="py-10 px-4 text-center text-[13px] acct-muted">
+                Tidak ada bahan yang cocok dengan pencarian Anda.
               </div>
             ) : (
               <>
-                {/* DESKTOP HIGH-DENSITY TABLE */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-xs border-collapse">
-                    <thead>
-                      <tr className="border-b border-[#DBEAFE] dark:border-[#243B7A] bg-[#F8FAFC] dark:bg-[#101D42] text-slate-600 dark:text-slate-300">
-                        <th className="sticky left-0 z-20 bg-[#F8FAFC] dark:bg-[#101D42] text-left px-4 py-3 font-extrabold whitespace-nowrap min-w-[230px] border-r border-[#DBEAFE] dark:border-[#243B7A]">
-                          Nama Bahan
-                        </th>
-                        <th className="text-right px-3 py-3 font-extrabold whitespace-nowrap">
-                          Rata-rata / Hari (7h)
-                        </th>
-                        <th className="text-right px-3 py-3 font-extrabold whitespace-nowrap">
-                          Rata-rata ({analytics.rangeDates.length}h)
-                        </th>
-                        <th className="text-right px-3 py-3 font-extrabold whitespace-nowrap border-r border-[#DBEAFE] dark:border-[#243B7A]">
-                          Total ({analytics.rangeDates.length}h)
-                        </th>
-                        {rangeDatesDesc.map((d) => (
-                          <th
-                            key={d}
-                            className="text-right px-3 py-3 font-bold whitespace-nowrap tabular-nums"
-                          >
-                            {formatCompactDayDateId(d)}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] dark:divide-[#20346B] bg-white dark:bg-[#13224A]">
-                      {filteredItems.map((item) => (
-                        <tr
-                          key={item.name}
-                          onClick={() => setSelectedItem(item)}
-                          className="group hover:bg-[#F1F5FF] dark:hover:bg-[#1A2E63] transition-colors cursor-pointer"
-                        >
-                          <td className="sticky left-0 z-10 bg-white dark:bg-[#13224A] group-hover:bg-[#F1F5FF] dark:group-hover:bg-[#1A2E63] px-4 py-2.5 border-r border-[#E2E8F0] dark:border-[#20346B] transition-colors">
-                            <div className="font-bold text-slate-900 dark:text-white leading-snug">
-                              {item.name}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {item.category}
-                              <span aria-hidden="true"> · </span>
-                              {item.unit}
-                              {item.code ? (
-                                <>
-                                  <span aria-hidden="true"> · </span>
-                                  {item.code}
-                                </>
-                              ) : null}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-extrabold text-[#1D4ED8] dark:text-[#FF3D8B] whitespace-nowrap tabular-nums">
-                            {formatNativeUnitQty(item.avg7Qty, item.unit)}{' '}
-                            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                              {item.unit}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums">
-                            {formatNativeUnitQty(item.avgPeriodQty, item.unit)}{' '}
-                            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                              {item.unit}
-                            </span>
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-bold text-slate-900 dark:text-white whitespace-nowrap tabular-nums border-r border-[#E2E8F0] dark:border-[#20346B]">
-                            {formatNativeUnitQty(item.totalQty, item.unit)}{' '}
-                            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                              {item.unit}
-                            </span>
-                          </td>
-                          {rangeDatesDesc.map((d) => {
-                            const q = item.usageByDate[d] || 0;
-                            return (
-                              <td
-                                key={d}
-                                className={`px-3 py-2.5 text-right whitespace-nowrap tabular-nums ${
-                                  q > 0
-                                    ? 'text-slate-800 dark:text-slate-200 font-medium'
-                                    : 'text-slate-400 dark:text-slate-500'
-                                }`}
-                              >
-                                {q > 0 ? formatNativeUnitQty(q, item.unit) : '-'}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* MOBILE CLEAN LIST (Single-Elevation, Zero-Pill Metadata) */}
-                <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-[#20346B]">
+                {/* MOBILE VIEW (< md): Compact Tap List, ZERO Horizontal Scroll */}
+                <div className="md:hidden acct-divide">
                   {filteredItems.map((item) => (
                     <button
                       key={item.name}
                       type="button"
                       onClick={() => setSelectedItem(item)}
-                      className="w-full text-left px-4 py-3.5 hover:bg-[#F8FAFC] dark:hover:bg-[#1A2E63] active:bg-[#EFF6FF] dark:active:bg-[#203670] transition-colors cursor-pointer"
+                      className="acct-tap-row"
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-sm font-extrabold text-slate-900 dark:text-white leading-snug">
-                            {item.name}
-                          </div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            {item.category}
-                            <span aria-hidden="true"> · </span>
-                            {item.unit}
-                          </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13.5px] font-bold acct-ink truncate">
+                          {item.name}
                         </div>
-                        <div className="text-right shrink-0 tabular-nums">
-                          <div className="text-sm font-black text-[#1D4ED8] dark:text-[#FF3D8B]">
-                            {formatNativeUnitQty(item.avg7Qty, item.unit)}{' '}
-                            <span className="text-[11px] font-semibold">
-                              {item.unit}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                            rata-rata / hari (7h)
-                          </div>
+                        <div className="text-[11.5px] acct-muted truncate mt-0.5">
+                          {item.category} · Total {formatNativeUnitQty(item.totalQty, item.unit)} {item.unit}
                         </div>
                       </div>
-                      <div className="mt-2 pt-2 border-t border-slate-100 dark:border-[#1E3369] flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                        <span className="truncate">
-                          Terakhir ({formatCompactDayDateId(item.lastDate)}):{' '}
-                          <b className="text-slate-900 dark:text-white">
-                            {formatNativeUnitQty(item.lastQty, item.unit)}{' '}
-                            {item.unit}
-                          </b>
-                        </span>
-                        <span className="shrink-0">
-                          Total ({analytics.rangeDates.length}h):{' '}
-                          <b className="text-slate-900 dark:text-white">
-                            {formatNativeUnitQty(item.totalQty, item.unit)}{' '}
-                            {item.unit}
-                          </b>
-                        </span>
+                      <div className="text-right shrink-0">
+                        <div className="text-[13px] acct-num font-bold acct-cobalt">
+                          {formatNativeUnitQty(item.avg7Qty, item.unit)}{' '}
+                          <span className="text-[11px] font-semibold">{item.unit}</span>
+                        </div>
+                        <div className="text-[10.5px] acct-muted">rata-rata / hari</div>
                       </div>
+                      <ChevronRight className="w-4 h-4 acct-muted shrink-0" />
                     </button>
                   ))}
                 </div>
+
+                {/* DESKTOP VIEW (>= md): Crisp Executive Usage Ledger Table (No Horizontal Scroll Needed) */}
+                <div className="hidden md:block">
+                  <table className="w-full border-collapse">
+                    <thead>
+                      <tr className="border-b border-[var(--acct-hairline)]">
+                        <th className="acct-th px-4 py-2.5 text-left">Nama Bahan</th>
+                        <th className="acct-th px-3 py-2.5 text-left">Kategori</th>
+                        <th className="acct-th px-3 py-2.5 text-right">Terakhir ({analytics.allDates.length ? formatCompactDayDateId(analytics.allDates[analytics.allDates.length - 1]) : '-'})</th>
+                        <th className="acct-th px-3 py-2.5 text-right">Rata-rata / Hari (7h)</th>
+                        <th className="acct-th px-4 py-2.5 text-right">Total ({analytics.rangeDates.length}h)</th>
+                        <th className="acct-th w-8 pr-3 py-2.5" aria-label="Detail" />
+                      </tr>
+                    </thead>
+                    <tbody className="acct-divide text-[13px]">
+                      {filteredItems.map((item) => (
+                        <tr
+                          key={item.name}
+                          onClick={() => setSelectedItem(item)}
+                          className="acct-row-hover cursor-pointer"
+                        >
+                          <td className="px-4 py-3 max-w-[260px]">
+                            <div className="font-bold acct-ink truncate">{item.name}</div>
+                            {item.code && (
+                              <div className="text-[11px] acct-num acct-muted">{item.code}</div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-[12px] acct-sec max-w-[160px] truncate">
+                            {item.category}
+                          </td>
+                          <td className="px-3 py-3 text-right acct-num text-[12.5px] acct-sec whitespace-nowrap">
+                            {formatNativeUnitQty(item.lastQty, item.unit)}{' '}
+                            <span className="text-[11px] acct-muted">{item.unit}</span>
+                          </td>
+                          <td className="px-3 py-3 text-right acct-num font-bold acct-cobalt whitespace-nowrap">
+                            {formatNativeUnitQty(item.avg7Qty, item.unit)}{' '}
+                            <span className="text-[11px] font-medium">{item.unit}</span>
+                          </td>
+                          <td className="px-4 py-3 text-right acct-num font-bold acct-ink whitespace-nowrap">
+                            {formatNativeUnitQty(item.totalQty, item.unit)}{' '}
+                            <span className="text-[11px] font-normal acct-muted">{item.unit}</span>
+                          </td>
+                          <td className="pr-3 py-3 text-right">
+                            <ChevronRight className="w-4 h-4 acct-muted inline-block" />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </>
             )}
-
-            {filteredItems.length > 0 && (
-              <div className="px-4 py-2.5 border-t border-[#DBEAFE] dark:border-[#243B7A] bg-[#F8FAFC] dark:bg-[#101D42] text-[11px] text-slate-500 dark:text-slate-400">
-                Ketuk atau klik nama bahan untuk melihat rincian pemakaian per tanggal dan menu penyumbang terbesarnya. Satuan mengikuti laporan asli POS.
-              </div>
-            )}
-          </MotionSection>
+          </section>
         </>
       )}
 
-      {/* DETAIL SHEET (Desktop & Mobile): Full daily breakdown + Top contributing menus */}
-      <Sheet
+      {/* DETAIL POPUP: Full daily breakdown + Top contributing menus */}
+      <AcctPopup
         open={Boolean(activeDetailItem)}
         onClose={() => setSelectedItem(null)}
         eyebrow={
@@ -780,111 +647,66 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               }`
             : 'Rincian Pemakaian'
         }
-        title={activeDetailItem?.name}
+        title={activeDetailItem?.name ?? ''}
+        subtitle={`Periode aktif: ${rangeDateLabel} (${analytics.rangeDates.length} hari)`}
+        size="lg"
       >
         {activeDetailItem && (
-          <div data-no-countup className="space-y-4">
-            <dl className="s3-fields">
-              <div className="s3-field">
-                <dt>Rata-rata / Hari (7h)</dt>
-                <dd className="text-[#1D4ED8] dark:text-[#FF3D8B] font-extrabold">
-                  {formatNativeUnitQty(activeDetailItem.avg7Qty, activeDetailItem.unit)}{' '}
-                  {activeDetailItem.unit}
-                </dd>
-              </div>
-              <div className="s3-field">
-                <dt>Rata-rata ({analytics.rangeDates.length} Hari)</dt>
-                <dd>
-                  {formatNativeUnitQty(
-                    activeDetailItem.avgPeriodQty,
-                    activeDetailItem.unit
-                  )}{' '}
-                  {activeDetailItem.unit}
-                </dd>
-              </div>
-              <div className="s3-field">
-                <dt>Total Periode</dt>
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                  {rangeDateLabel}
-                </div>
-                <dd>
-                  {formatNativeUnitQty(activeDetailItem.totalQty, activeDetailItem.unit)}{' '}
-                  {activeDetailItem.unit}
-                </dd>
-              </div>
-              <div className="s3-field">
-                <dt>Pemakaian Terakhir</dt>
-                <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                  {formatShortDayDateId(activeDetailItem.lastDate)}
-                </div>
-                <dd>
-                  {formatNativeUnitQty(activeDetailItem.lastQty, activeDetailItem.unit)}{' '}
-                  {activeDetailItem.unit}
-                </dd>
-              </div>
-              {activeDetailItem.maxDay && (
-                <div className="s3-field">
-                  <dt>Pemakaian Tertinggi</dt>
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                    {formatShortDayDateId(activeDetailItem.maxDay.date)}
-                  </div>
-                  <dd>
-                    {formatNativeUnitQty(
-                      activeDetailItem.maxDay.qty,
-                      activeDetailItem.unit
-                    )}{' '}
-                    {activeDetailItem.unit}
-                  </dd>
-                </div>
-              )}
-              {activeDetailItem.minDay && (
-                <div className="s3-field">
-                  <dt>Pemakaian Terendah</dt>
-                  <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 mt-0.5 leading-tight">
-                    {formatShortDayDateId(activeDetailItem.minDay.date)}
-                  </div>
-                  <dd>
-                    {formatNativeUnitQty(
-                      activeDetailItem.minDay.qty,
-                      activeDetailItem.unit
-                    )}{' '}
-                    {activeDetailItem.unit}
-                  </dd>
-                </div>
-              )}
-            </dl>
+          <div className="space-y-4">
+            <AcctPopupStatGrid
+              items={[
+                {
+                  label: 'Rata-rata / Hari (7h)',
+                  value: `${formatNativeUnitQty(activeDetailItem.avg7Qty, activeDetailItem.unit)} ${activeDetailItem.unit}`,
+                  tone: 'cobalt',
+                },
+                {
+                  label: `Total (${analytics.rangeDates.length} Hari)`,
+                  value: `${formatNativeUnitQty(activeDetailItem.totalQty, activeDetailItem.unit)} ${activeDetailItem.unit}`,
+                },
+                {
+                  label: 'Pemakaian Terakhir',
+                  value: `${formatNativeUnitQty(activeDetailItem.lastQty, activeDetailItem.unit)} ${activeDetailItem.unit}`,
+                  hint: formatShortDayDateId(activeDetailItem.lastDate),
+                },
+                ...(activeDetailItem.maxDay
+                  ? [
+                      {
+                        label: 'Tertinggi / Hari',
+                        value: `${formatNativeUnitQty(activeDetailItem.maxDay.qty, activeDetailItem.unit)} ${activeDetailItem.unit}`,
+                        hint: formatShortDayDateId(activeDetailItem.maxDay.date),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
 
             {/* Daily breakdown list */}
-            <div className="space-y-2">
-              <div className="px-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Riwayat Harian ({activeDetailItem.dailyEntries.length} Hari)
-              </div>
-              <div className="rounded-2xl border border-[#DBEAFE] dark:border-[#243B7A] bg-white dark:bg-[#13224A] divide-y divide-slate-100 dark:divide-[#1E3369] max-h-64 overflow-y-auto">
+            <AcctPopupSection title={`Riwayat Harian (${activeDetailItem.dailyEntries.length} Hari)`}>
+              <div className="acct-sheet overflow-hidden acct-divide max-h-64 overflow-y-auto">
                 {[...activeDetailItem.dailyEntries].reverse().map((entry) => (
                   <div
                     key={entry.date}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2.5 text-[12.5px]"
                   >
                     <div>
-                      <span className="font-bold text-slate-900 dark:text-white">
-                        {entry.dayName}
-                      </span>
-                      <span className="text-slate-500 dark:text-slate-400 ml-1.5 tabular-nums">
+                      <span className="font-bold acct-ink">{entry.dayName}</span>
+                      <span className="acct-muted acct-num ml-1.5 text-[11.5px]">
                         {entry.date}
                       </span>
                     </div>
-                    <div className="font-extrabold text-slate-900 dark:text-white tabular-nums">
+                    <div className="acct-num font-bold acct-ink">
                       {formatNativeUnitQty(entry.qty, activeDetailItem.unit)}{' '}
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      <span className="text-[11px] font-normal acct-muted">
                         {activeDetailItem.unit}
                       </span>
                     </div>
                   </div>
                 ))}
               </div>
-            </div>
+            </AcctPopupSection>
 
-            {/* All contributing menus with exact unrounded POS per-portion ratio */}
+            {/* Menu Contributors */}
             {activeDetailItem.topMenus.length > 0 && (() => {
               const allMenus = activeDetailItem.topMenus;
               const qMenu = menuSearchQuery.trim().toLowerCase();
@@ -900,12 +722,10 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               const hasMoreMenus = allMenus.length > 6;
 
               return (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 px-1">
-                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Menu Pemakai ({allMenus.length} menu · {analytics.rangeDates.length}h)
-                    </div>
-                    {hasMoreMenus && (
+                <AcctPopupSection
+                  title={`Menu Pemakai (${allMenus.length} menu · ${analytics.rangeDates.length}h)`}
+                  right={
+                    hasMoreMenus ? (
                       <button
                         type="button"
                         onClick={() => {
@@ -914,95 +734,104 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
                             return !prev;
                           });
                         }}
-                        className="text-[11px] font-bold text-[#1D4ED8] dark:text-[#FF3D8B] hover:underline cursor-pointer whitespace-nowrap"
+                        className="text-[11.5px] font-bold acct-cobalt hover:underline cursor-pointer"
                       >
-                        {showAllMenus
-                          ? 'Tampilkan ringkas'
-                          : `Lihat semua (${allMenus.length})`}
+                        {showAllMenus ? 'Ringkas' : `Lihat semua (${allMenus.length})`}
                       </button>
+                    ) : undefined
+                  }
+                >
+                  <div className="space-y-2">
+                    {showAllMenus && allMenus.length > 8 && (
+                      <div className="relative">
+                        <Search className="w-3.5 h-3.5 acct-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={menuSearchQuery}
+                          onChange={(e) => setMenuSearchQuery(e.target.value)}
+                          placeholder="Cari menu pemakai..."
+                          className="acct-input w-full pl-8 pr-8 py-2 text-[12px]"
+                        />
+                        {menuSearchQuery && (
+                          <button
+                            type="button"
+                            onClick={() => setMenuSearchQuery('')}
+                            aria-label="Hapus pencarian menu"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 acct-muted hover:text-[var(--acct-ink)] cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
                     )}
-                  </div>
 
-                  {showAllMenus && allMenus.length > 8 && (
-                    <div className="relative">
-                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={menuSearchQuery}
-                        onChange={(e) => setMenuSearchQuery(e.target.value)}
-                        placeholder="Cari menu pemakai..."
-                        className="w-full pl-8 pr-8 py-2 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#162755] text-xs font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] dark:focus:border-[#FF3D8B]"
-                      />
-                      {menuSearchQuery && (
-                        <button
-                          type="button"
-                          onClick={() => setMenuSearchQuery('')}
-                          aria-label="Hapus pencarian menu"
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
+                    <div
+                      className={`acct-sheet overflow-hidden acct-divide ${
+                        showAllMenus ? 'max-h-72 overflow-y-auto' : ''
+                      }`}
+                    >
+                      {visibleMenus.length === 0 ? (
+                        <div className="px-3.5 py-4 text-center text-[12px] acct-muted">
+                          Menu tidak ditemukan.
+                        </div>
+                      ) : (
+                        visibleMenus.map((m) => (
+                          <div
+                            key={m.menuKey}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-[12.5px]"
+                          >
+                            <div className="min-w-0">
+                              <div className="font-bold acct-ink truncate">
+                                {m.menuName}
+                              </div>
+                              <div className="text-[11px] acct-muted truncate acct-num">
+                                {m.menuCategory} ·{' '}
+                                <span className="font-semibold acct-sec">
+                                  {formatExactPosQty(m.qtyPerPortion)}{' '}
+                                  {activeDetailItem.unit}/porsi
+                                </span>{' '}
+                                · {m.totalMenuQty.toLocaleString('id-ID')} porsi
+                              </div>
+                            </div>
+                            <div className="acct-num font-bold acct-ink shrink-0">
+                              {formatExactPosQty(m.totalMaterialQty)}{' '}
+                              <span className="text-[11px] font-normal acct-muted">
+                                {activeDetailItem.unit}
+                              </span>
+                            </div>
+                          </div>
+                        ))
                       )}
                     </div>
-                  )}
-
-                  <div
-                    className={`rounded-2xl border border-[#DBEAFE] dark:border-[#243B7A] bg-white dark:bg-[#13224A] divide-y divide-slate-100 dark:divide-[#1E3369] ${
-                      showAllMenus ? 'max-h-80 overflow-y-auto' : ''
-                    }`}
-                  >
-                    {visibleMenus.length === 0 ? (
-                      <div className="px-3.5 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                        Menu tidak ditemukan.
-                      </div>
-                    ) : (
-                      visibleMenus.map((m) => (
-                        <div
-                          key={m.menuKey}
-                          className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <div className="font-bold text-slate-900 dark:text-white truncate">
-                              {m.menuName}
-                            </div>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
-                              {m.menuCategory}
-                              <span aria-hidden="true"> · </span>
-                              <span className="font-semibold text-slate-700 dark:text-slate-200">
-                                {formatExactPosQty(m.qtyPerPortion)}{' '}
-                                {activeDetailItem.unit}/porsi
-                              </span>
-                              <span aria-hidden="true"> · </span>
-                              {m.totalMenuQty.toLocaleString('id-ID')} porsi
-                            </div>
-                          </div>
-                          <div className="font-extrabold text-slate-900 dark:text-white shrink-0 tabular-nums">
-                            {formatExactPosQty(m.totalMaterialQty)}{' '}
-                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                              {activeDetailItem.unit}
-                            </span>
-                          </div>
-                        </div>
-                      ))
-                    )}
                   </div>
-                </div>
+                </AcctPopupSection>
               );
             })()}
           </div>
         )}
-      </Sheet>
+      </AcctPopup>
 
-      {/* Fallback copy modal for iframe environments */}
-      <Sheet
+      {/* Fallback copy popup */}
+      <AcctPopup
         open={Boolean(copyFallbackText)}
         onClose={() => setCopyFallbackText(null)}
         eyebrow="Salin Manual"
         title="Ringkasan Pemakaian Bahan"
+        size="md"
+        footer={
+          <button
+            type="button"
+            onClick={() => setCopyFallbackText(null)}
+            className="acct-btn-primary w-full py-2.5 text-[13px] font-semibold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <ClipboardCheck className="w-4 h-4" />
+            <span>Selesai</span>
+          </button>
+        }
       >
         {copyFallbackText && (
-          <div data-no-countup className="space-y-3">
-            <p className="text-xs text-slate-600 dark:text-slate-300">
+          <div className="space-y-2.5">
+            <p className="text-[12.5px] acct-sec">
               Pilih dan salin ringkasan pemakaian bahan di bawah ini:
             </p>
             <textarea
@@ -1010,21 +839,11 @@ export const PemakaianBahanView: React.FC<PemakaianBahanViewProps> = ({
               rows={9}
               value={copyFallbackText}
               onFocus={(e) => e.currentTarget.select()}
-              className="w-full p-3 rounded-xl border border-[#BFDBFE] dark:border-[#2E4A8F] bg-white dark:bg-[#0F1B3D] text-xs font-mono text-slate-900 dark:text-white"
+              className="acct-input w-full p-3 text-[12px] acct-num"
             />
-            <button
-              type="button"
-              onClick={() => setCopyFallbackText(null)}
-              className="w-full py-2.5 rounded-xl font-bold text-sm text-white bg-[#2563EB] dark:bg-[#FF3D8B] cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-1.5">
-                <ClipboardCheck className="w-4 h-4" />
-                <span>Selesai</span>
-              </span>
-            </button>
           </div>
         )}
-      </Sheet>
+      </AcctPopup>
     </div>
   );
 };

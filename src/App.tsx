@@ -1148,7 +1148,7 @@ export default function App() {
       <LenisGsapProvider
       activeKey={`${activeTab}-${activeMonth}-${viewScope}-${selectedPnlMonth}-${activeKeperluanPageId ?? 'main'}-${activeBerandaKpiPage ?? 'main'}-${activeBagianPageCategory ?? 'main'}-${activePrioritasPageProduct ?? 'main'}-${activeBerandaPnlMetric ?? 'main'}`}
     >
-      <div className="min-h-screen app-canvas-bg text-slate-900 dark:text-slate-100 pb-6 lg:pb-0 transition-colors">
+      <div className="min-h-screen app-canvas-bg acct-root pb-0 transition-colors">
       {/* Unified Hidden File Input: Stock Opname & Profit Loss Consolidation */}
       <input
         ref={fileInputRef}
@@ -1163,7 +1163,7 @@ export default function App() {
       />
 
       <div className="stokku-app-shell min-h-screen">
-      {/* PC / Desktop Charcoal Left Sidebar Navigation (>= 1024px) */}
+      {/* PC / Desktop Executive Accounting Sidebar Navigation (>= 1024px) */}
       <DesktopSidebar
         items={navItems}
         activeId={activeTab}
@@ -1172,14 +1172,14 @@ export default function App() {
       />
 
       <div className="min-w-0 flex flex-col min-h-screen">
-      {/* ===== Mobile & Tablet Sticky Topbar + Right-to-Left Slide Drawer (< 1024px) ===== */}
+      {/* ===== Native Mobile App Top Bar + Fixed Bottom Tab Bar (< 1024px) ===== */}
       <MobileRightNav
         items={navItems}
         activeId={activeTab}
         pageTitle={
           ({
             beranda: 'Beranda',
-            harian: 'Harian',
+            harian: 'Laporan Harian',
             barang: 'All Item',
             labarugi: 'Laba & Rugi',
             kedatangan: 'Kedatangan',
@@ -1192,16 +1192,18 @@ export default function App() {
         branchName={berandaPnlReport?.branchName}
         isDark={isDark}
         onToggleDark={() => setIsDark((prev) => !prev)}
+        periodLabel={currentPeriodChipLabel || undefined}
+        onOpenDatePicker={activeMonth ? () => setIsRangePickerOpen(true) : undefined}
       />
 
-      {/* ===== PC Desktop Editorial Topbar (>= 1024px) ===== */}
+      {/* ===== PC Desktop Executive Accounting Topbar (>= 1024px) ===== */}
       {!(activeTab === 'beranda' && hasActiveBerandaSubPage) && (
       <header className="hidden lg:flex stokku-topbar items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <h1 className="font-display font-extrabold text-[19px] tracking-tight text-[#211F1C] dark:text-[#F8F5EF] truncate">
+        <div className="flex items-center gap-3 min-w-0">
+          <h1 className="font-display font-bold text-[18px] tracking-tight acct-ink truncate">
             {({
               beranda: 'Beranda',
-              harian: 'Harian',
+              harian: 'Laporan Harian',
               barang: 'All Item',
               labarugi: 'Laba & Rugi',
               kedatangan: 'Kedatangan',
@@ -1215,60 +1217,52 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsRangePickerOpen(true)}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[9px] border border-[#DFD8CC] dark:border-[#342F2A] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-semibold text-[#3C3833] dark:text-[#E7E2DA] hover:border-[#C93622]/50 transition-colors cursor-pointer shrink-0 shadow-[0_1px_2px_rgba(33,30,27,0.04)]"
+              className="acct-btn-outline inline-flex items-center gap-2 px-3 py-1.5 text-[12px] cursor-pointer shrink-0"
             >
-              <CalendarDays className="w-3.5 h-3.5 text-[#77736D] dark:text-[#A8A29E]" />
+              <CalendarDays className="w-3.5 h-3.5 acct-cobalt" />
               <span>{currentPeriodChipLabel}</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#948E85]" />
+              <ChevronDown className="w-3.5 h-3.5 acct-muted" />
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-3 shrink-0">
-          {/* Mode Gelap Toggle Pill */}
+        <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             role="switch"
             aria-checked={isDark}
             onClick={() => setIsDark((prev) => !prev)}
-            className="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-[10px] border border-[#E2DCD1] dark:border-[#322D28] bg-[#FFFEFA] dark:bg-[#1E1B18] text-[12px] font-semibold text-[#2E2A26] dark:text-[#EFEAE2] hover:border-[#CBC3B6] dark:hover:border-[#46403A] transition-colors cursor-pointer"
+            className="acct-btn-outline inline-flex items-center gap-2 px-3 py-1.5 text-[12px] cursor-pointer"
             title={isDark ? 'Ganti ke Mode Terang' : 'Ganti ke Mode Gelap'}
           >
-            <span>Mode Gelap</span>
-            <span
-              className={`w-8 h-[18px] rounded-full p-0.5 inline-flex items-center transition-colors ${
-                isDark ? 'bg-[#C93622] justify-end' : 'bg-[#D7D1C7] justify-start'
-              }`}
-            >
-              <span className="w-3.5 h-3.5 rounded-full bg-white shadow-xs" />
-            </span>
+            {isDark ? <Sun className="w-3.5 h-3.5 acct-warn" /> : <Moon className="w-3.5 h-3.5 acct-sec" />}
+            <span>{isDark ? 'Terang' : 'Gelap'}</span>
           </button>
 
-          {/* Primary Ubah Tanggal Action Button */}
           {activeMonth ? (
             <button
               type="button"
               onClick={() => setIsRangePickerOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[#211E1B] hover:bg-[#322D29] dark:bg-[#C93622] dark:hover:bg-[#B22D1B] text-white text-[12.5px] font-bold shadow-[0_6px_16px_-4px_rgba(33,30,27,0.28)] transition-colors cursor-pointer"
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-[12px] cursor-pointer"
             >
               <CalendarRange className="w-3.5 h-3.5" />
-              <span>Ubah Tanggal</span>
+              <span>Ubah Periode</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-[10px] bg-[#C93622] hover:bg-[#B22D1B] text-white text-[12.5px] font-bold shadow-xs transition-colors cursor-pointer"
+              className="acct-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-[12px] cursor-pointer"
             >
               <Upload className="w-3.5 h-3.5" />
-              <span>Unggah File</span>
+              <span>Unggah Excel</span>
             </button>
           )}
         </div>
       </header>
       )}
 
-      <main className="wz-main max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-7 pt-4 lg:pt-6 pb-6 lg:pb-10 space-y-5 flex-1">
+      <main className="wz-main max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-7 pt-3 lg:pt-6 pb-24 lg:pb-10 space-y-4 flex-1 min-w-0">
         {status && (
           <div
             role="status"
@@ -2741,45 +2735,135 @@ export default function App() {
 
         {/* PAGE 5: PENGATURAN */}
         {activeTab === 'pengaturan' && (
-          <div className="flex flex-col items-center justify-center gap-3.5 py-10">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="wizzmie-pink-pill inline-flex items-center gap-2.5 px-6 py-3.5 text-sm font-semibold cursor-pointer"
-            >
-              <Upload className="w-4 h-4" /> Upload File Excel
-            </button>
+          <div className="acct-root max-w-2xl mx-auto space-y-4">
+            <div>
+              <h1 className="acct-h1 text-[19px] sm:text-[21px] acct-ink">
+                Pengaturan & Pusat Data
+              </h1>
+              <p className="text-[12px] acct-muted mt-0.5">
+                Upload laporan Excel/CSV, scan foto PO, dan atur tampilan aplikasi.
+              </p>
+            </div>
 
-            {/* Upload Gambar PO untuk disalin otomatis ke Menu Kedatangan */}
-            <PengaturanPoImageUploader
-              onItemsAdded={(newItems, summaryText) => {
-                handleUpdateKedatanganItems((prev) => [...prev, ...newItems]);
-                setStatus({ text: summaryText });
-              }}
-              onOpenKedatanganMenu={() => {
-                setActiveTab('kedatangan');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-            />
+            {/* Ringkasan Data Tersimpan */}
+            <section className="acct-sheet overflow-hidden">
+              <div className="grid grid-cols-3 divide-x divide-[var(--acct-hairline)]">
+                <div className="p-3.5 sm:p-4 min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+                    Stock Opname
+                  </div>
+                  <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-ink">
+                    {allDates.length} hr
+                  </div>
+                  <div className="mt-0.5 text-[11px] acct-muted truncate">
+                    {allMonths.length} bulan
+                  </div>
+                </div>
+                <div className="p-3.5 sm:p-4 min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+                    Laba Rugi
+                  </div>
+                  <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-cobalt">
+                    {pnlReportList.length}
+                  </div>
+                  <div className="mt-0.5 text-[11px] acct-muted truncate">
+                    periode P&L
+                  </div>
+                </div>
+                <div className="p-3.5 sm:p-4 min-w-0">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider acct-muted">
+                    Kedatangan
+                  </div>
+                  <div className="mt-1 acct-num text-[17px] sm:text-[19px] font-bold acct-ink">
+                    {kedatanganItems.length}
+                  </div>
+                  <div className="mt-0.5 text-[11px] acct-muted truncate">
+                    item jadwal
+                  </div>
+                </div>
+              </div>
+            </section>
 
-            {/* Tombol Ganti Tema khusus tampilan HP & Tablet (< 1024px) */}
-            <button
-              type="button"
-              onClick={() => setIsDark((prev) => !prev)}
-              className="lg:hidden inline-flex items-center gap-2.5 px-6 py-3.5 rounded-full border border-slate-300 dark:border-[#3A2E35] bg-white dark:bg-[#1A1417] text-slate-900 dark:text-white text-sm font-extrabold shadow-xs cursor-pointer transition-colors"
-            >
-              {isDark ? (
-                <>
-                  <Sun className="w-4 h-4 text-amber-400 shrink-0" />
-                  <span>Ganti Tema: Mode Terang</span>
-                </>
-              ) : (
-                <>
-                  <Moon className="w-4 h-4 text-slate-700 shrink-0" />
-                  <span>Ganti Tema: Mode Gelap</span>
-                </>
-              )}
-            </button>
+            {/* Upload Laporan Excel / CSV */}
+            <section className="acct-sheet p-4 sm:p-5 space-y-3">
+              <div>
+                <h2 className="acct-h2 text-[14.5px] acct-ink">
+                  Upload File Excel / CSV (Otomatis Terdeteksi)
+                </h2>
+                <p className="text-[12px] acct-muted mt-0.5 leading-relaxed">
+                  Mendukung Stock Opname, Profit Loss Consolidation, dan laporan POS (Recapitulation, Daily Sales, Material Usage). Bisa pilih 1 hingga 30 file sekaligus.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="acct-btn-primary w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-[13px] font-semibold cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Pilih File Excel / CSV</span>
+              </button>
+            </section>
+
+            {/* Scan Foto PO Kedatangan */}
+            <section className="acct-sheet p-4 sm:p-5">
+              <PengaturanPoImageUploader
+                onItemsAdded={(newItems, summaryText) => {
+                  handleUpdateKedatanganItems((prev) => [...prev, ...newItems]);
+                  setStatus({ text: summaryText });
+                }}
+                onOpenKedatanganMenu={() => {
+                  setActiveTab('kedatangan');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
+            </section>
+
+            {/* Preferensi Tampilan & Panduan */}
+            <section className="acct-sheet overflow-hidden acct-divide">
+              <button
+                type="button"
+                onClick={() => setIsDark((prev) => !prev)}
+                className="acct-tap-row"
+              >
+                <div className="w-9 h-9 rounded-lg acct-sheet-soft flex items-center justify-center shrink-0">
+                  {isDark ? (
+                    <Sun className="w-4 h-4 acct-warn" />
+                  ) : (
+                    <Moon className="w-4 h-4 acct-cobalt" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13.5px] font-bold acct-ink">
+                    Tema Tampilan
+                  </div>
+                  <div className="text-[11.5px] acct-muted">
+                    Saat ini: {isDark ? 'Mode Gelap (Executive Slate)' : 'Mode Terang (Accounting Paper)'}
+                  </div>
+                </div>
+                <span className="text-[12px] font-bold acct-cobalt shrink-0">
+                  Ganti
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveInfoKey('profitLoss')}
+                className="acct-tap-row"
+              >
+                <div className="w-9 h-9 rounded-lg acct-sheet-soft flex items-center justify-center shrink-0">
+                  <FileSpreadsheet className="w-4 h-4 acct-cobalt" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[13.5px] font-bold acct-ink">
+                    Panduan Istilah Akuntansi & Laba Rugi
+                  </div>
+                  <div className="text-[11.5px] acct-muted">
+                    Penjelasan sederhana Net Sales, HPP, Operasional, & Margin
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 acct-muted shrink-0" />
+              </button>
+            </section>
           </div>
         )}
 
@@ -2910,21 +2994,36 @@ export default function App() {
 }
 
 function EmptyStateCard({
-  onUploadClick: _onUploadClick,
+  onUploadClick,
 }: {
   onUploadClick: () => void;
 }) {
   return (
-    <MotionSection className="surface-3d rounded-3xl p-6 sm:p-8 lg:p-10">
-      <div className="flex flex-col justify-center space-y-3">
-        <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 dark:text-white text-balance">
-          <GsapWordTitle text="Pantau Stok Gudang Jadi Lebih Gampang" />
-        </h1>
-        <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-          Silakan buka menu <strong>Pengaturan</strong> untuk mengupload file Excel stok opname harian atau laba rugi Anda. Aplikasi langsung menghitung mana barang yang kurang, mana yang lebih, dan membantu mengecek kemungkinan salah hitung dengan bahasa sederhana.
-        </p>
-      </div>
-    </MotionSection>
+    <div className="acct-root">
+      <section className="acct-sheet p-6 sm:p-8 space-y-4">
+        <div className="space-y-1.5 max-w-xl">
+          <div className="text-[11px] font-bold uppercase tracking-wider acct-cobalt">
+            Audit Stok & Keuangan
+          </div>
+          <h1 className="acct-h1 text-[20px] sm:text-[24px] acct-ink">
+            Pantau Stok Gudang & Laba Rugi dengan Mudah
+          </h1>
+          <p className="text-[13px] acct-sec leading-relaxed">
+            Upload file Excel Stock Opname harian atau Profit Loss melalui menu <strong>Pengaturan</strong>. Sistem langsung menghitung barang kurang, barang lebih, dan ringkasan keuangan dengan bahasa sederhana.
+          </p>
+        </div>
+        <div>
+          <button
+            type="button"
+            onClick={onUploadClick}
+            className="acct-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-[13px] font-semibold cursor-pointer"
+          >
+            <Upload className="w-4 h-4" />
+            <span>Upload File di Pengaturan</span>
+          </button>
+        </div>
+      </section>
+    </div>
   );
 }
 

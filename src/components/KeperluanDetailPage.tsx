@@ -2,12 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CalendarRange,
-  ChevronDown,
   ChevronRight,
   ExternalLink,
   Search,
   X,
 } from 'lucide-react';
+import { AcctPopup, AcctPopupSection, AcctPopupStatGrid } from './AcctPopup';
 import {
   ConvertedStockRow,
   ProductStat,
@@ -167,14 +167,12 @@ export function KeperluanDetailPage({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [bagianFilter, setBagianFilter] = useState('ALL');
-  const [expandedItems, setExpandedItems] = useState<Record<string, boolean>>(
-    {}
-  );
+  const [selectedItemName, setSelectedItemName] = useState<string | null>(null);
 
   useEffect(() => {
     setSearchQuery('');
     setBagianFilter('ALL');
-    setExpandedItems({});
+    setSelectedItemName(null);
   }, [activeKeperluanId, mode]);
 
   const activeGroupDef =
@@ -547,72 +545,117 @@ export function KeperluanDetailPage({
             dengan filter pada kelompok <strong>{activeGroupDef.title}</strong>.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr>
-                  <th className="acct-th py-2.5 pl-4 sm:pl-6 pr-2 w-10">No</th>
-                  <th className="acct-th py-2.5 px-2">Nama Barang &amp; Area</th>
-                  <th className="acct-th py-2.5 px-2 text-right hidden md:table-cell">
-                    Sistem ESB
-                  </th>
-                  <th className="acct-th py-2.5 px-2 text-right hidden md:table-cell">
-                    Fisik Gudang
-                  </th>
-                  <th className="acct-th py-2.5 px-2 text-right">Selisih Qty</th>
-                  <th className="acct-th py-2.5 pl-2 pr-4 sm:pr-6 text-right">
-                    Nilai (Rp)
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y acct-border-subtle">
-                {filteredProducts.map((item, idx) => {
-                  const s = item.stat;
-                  const isExpanded = !!expandedItems[s.name];
-                  const displayVal = mode === 'neg' ? s.negVal : s.posVal;
-                  const displayQtyMap =
-                    mode === 'neg' ? s.negQtyByUnit : s.posQtyByUnit;
-                  const cleanQtyLabel = formatQtyMap(
-                    displayQtyMap,
-                    s.name,
-                    false
-                  )
-                    .replace(/^(Kurang|Lebih)\s+/i, '')
-                    .replace(/^Pas\s*\((.*)\)$/i, '$1');
-                  const sysLabel = formatQtyMap(item.sysByUnit, s.name);
-                  const opLabel = formatQtyMap(item.opByUnit, s.name);
-                  const packSpec =
-                    getItemPackagingSpec(s.name)?.specText ||
-                    'Sesuai satuan dasar ESB';
+          <>
+            {/* Mobile Compact Tap List — Zero Horizontal Scroll */}
+            <div className="md:hidden acct-divide">
+              {filteredProducts.map((item, idx) => {
+                const s = item.stat;
+                const displayVal = mode === 'neg' ? s.negVal : s.posVal;
+                const displayQtyMap =
+                  mode === 'neg' ? s.negQtyByUnit : s.posQtyByUnit;
+                const cleanQtyLabel = formatQtyMap(displayQtyMap, s.name, false)
+                  .replace(/^(Kurang|Lebih)\s+/i, '')
+                  .replace(/^Pas\s*\((.*)\)$/i, '$1');
 
-                  return (
-                    <React.Fragment key={s.name}>
-                      <tr
-                        onClick={() =>
-                          setExpandedItems((prev) => ({
-                            ...prev,
-                            [s.name]: !prev[s.name],
-                          }))
-                        }
-                        className="acct-row-hover cursor-pointer"
-                        style={
-                          isExpanded
-                            ? { backgroundColor: 'var(--acct-surface-subtle)' }
-                            : undefined
-                        }
+                return (
+                  <button
+                    key={s.name}
+                    type="button"
+                    onClick={() => setSelectedItemName(s.name)}
+                    className="acct-tap-row"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13.5px] font-semibold acct-ink truncate">
+                        <span className="acct-num text-[11px] acct-muted mr-1.5">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        {s.name}
+                      </div>
+                      <div className="text-[11px] acct-muted mt-0.5 truncate">
+                        {s.category} ·{' '}
+                        <span
+                          className={`acct-num font-semibold ${
+                            mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                          }`}
+                        >
+                          {mode === 'neg' ? '−' : '+'}
+                          {cleanQtyLabel}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`acct-num text-[13px] font-bold ${
+                          mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                        }`}
                       >
-                        <td className="py-3 pl-4 sm:pl-6 pr-2 align-top acct-num text-xs acct-muted">
-                          <span className="inline-flex items-center gap-1">
-                            {isExpanded ? (
-                              <ChevronDown className="w-3.5 h-3.5 acct-cobalt" />
-                            ) : (
-                              <ChevronRight className="w-3.5 h-3.5 acct-muted" />
-                            )}
-                            <span>{String(idx + 1).padStart(2, '0')}</span>
-                          </span>
+                        {mode === 'neg'
+                          ? `−${formatRupiah(Math.abs(displayVal))}`
+                          : `+${formatRupiah(Math.abs(displayVal))}`}
+                      </span>
+                      <ChevronRight className="w-4 h-4 acct-muted" />
+                    </div>
+                  </button>
+                );
+              })}
+
+              <div
+                className="acct-double-rule px-3.5 py-2.5 flex items-center justify-between gap-2 text-[12.5px]"
+                style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
+              >
+                <span className="font-bold acct-ink">
+                  Grand Total ({filteredProducts.length} item)
+                </span>
+                <span
+                  className={`acct-num font-bold ${
+                    mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                  }`}
+                >
+                  {mode === 'neg'
+                    ? `−${formatRupiah(Math.abs(filteredTotal))}`
+                    : `+${formatRupiah(Math.abs(filteredTotal))}`}
+                </span>
+              </div>
+            </div>
+
+            {/* Desktop Executive Table */}
+            <div className="hidden md:block">
+              <table className="w-full border-collapse text-left">
+                <thead>
+                  <tr>
+                    <th className="acct-th py-2.5 pl-6 pr-2 w-10">No</th>
+                    <th className="acct-th py-2.5 px-2">Nama Barang &amp; Area</th>
+                    <th className="acct-th py-2.5 px-2 text-right">Sistem ESB</th>
+                    <th className="acct-th py-2.5 px-2 text-right">Fisik Gudang</th>
+                    <th className="acct-th py-2.5 px-2 text-right">Selisih Qty</th>
+                    <th className="acct-th py-2.5 pl-2 pr-6 text-right">
+                      Nilai (Rp)
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y acct-border-subtle">
+                  {filteredProducts.map((item, idx) => {
+                    const s = item.stat;
+                    const displayVal = mode === 'neg' ? s.negVal : s.posVal;
+                    const displayQtyMap =
+                      mode === 'neg' ? s.negQtyByUnit : s.posQtyByUnit;
+                    const cleanQtyLabel = formatQtyMap(displayQtyMap, s.name, false)
+                      .replace(/^(Kurang|Lebih)\s+/i, '')
+                      .replace(/^Pas\s*\((.*)\)$/i, '$1');
+                    const sysLabel = formatQtyMap(item.sysByUnit, s.name);
+                    const opLabel = formatQtyMap(item.opByUnit, s.name);
+
+                    return (
+                      <tr
+                        key={s.name}
+                        onClick={() => setSelectedItemName(s.name)}
+                        className="acct-row-hover cursor-pointer group"
+                      >
+                        <td className="py-3 pl-6 pr-2 align-top acct-num text-xs acct-muted">
+                          {String(idx + 1).padStart(2, '0')}
                         </td>
-                        <td className="py-3 px-2 align-top min-w-[190px]">
-                          <div className="text-[13px] font-semibold acct-ink leading-snug">
+                        <td className="py-3 px-2 align-top">
+                          <div className="text-[13px] font-semibold acct-ink group-hover:underline leading-snug">
                             {s.name}
                           </div>
                           <div className="mt-0.5 text-[11px] acct-muted flex flex-wrap items-center gap-x-1.5">
@@ -631,10 +674,10 @@ export function KeperluanDetailPage({
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 px-2 align-top text-right acct-num text-xs acct-sec hidden md:table-cell whitespace-nowrap">
+                        <td className="py-3 px-2 align-top text-right acct-num text-xs acct-sec whitespace-nowrap">
                           {sysLabel}
                         </td>
-                        <td className="py-3 px-2 align-top text-right acct-num text-xs acct-ink font-medium hidden md:table-cell whitespace-nowrap">
+                        <td className="py-3 px-2 align-top text-right acct-num text-xs acct-ink font-medium whitespace-nowrap">
                           {opLabel}
                         </td>
                         <td
@@ -645,211 +688,189 @@ export function KeperluanDetailPage({
                           {mode === 'neg' ? '−' : '+'}
                           {cleanQtyLabel}
                         </td>
-                        <td className="py-3 pl-2 pr-4 sm:pr-6 align-top text-right whitespace-nowrap">
-                          <div
-                            className={`acct-num text-[13px] font-bold ${
-                              mode === 'neg' ? 'acct-neg' : 'acct-pos'
-                            }`}
-                          >
-                            {mode === 'neg'
-                              ? `−${formatRupiah(Math.abs(displayVal))}`
-                              : `+${formatRupiah(Math.abs(displayVal))}`}
-                          </div>
-                          {s.lastUnitPrice > 0 && (
-                            <div className="acct-num text-[10.5px] acct-muted mt-0.5">
-                              @{formatRupiah(s.lastUnitPrice, false)}
+                        <td className="py-3 pl-2 pr-6 align-top text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <div>
+                              <div
+                                className={`acct-num text-[13px] font-bold ${
+                                  mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                                }`}
+                              >
+                                {mode === 'neg'
+                                  ? `−${formatRupiah(Math.abs(displayVal))}`
+                                  : `+${formatRupiah(Math.abs(displayVal))}`}
+                              </div>
+                              {s.lastUnitPrice > 0 && (
+                                <div className="acct-num text-[10.5px] acct-muted mt-0.5">
+                                  @{formatRupiah(s.lastUnitPrice, false)}
+                                </div>
+                              )}
                             </div>
-                          )}
+                            <ChevronRight className="w-3.5 h-3.5 acct-muted opacity-60 group-hover:opacity-100" />
+                          </div>
                         </td>
                       </tr>
-
-                      {isExpanded && (
-                        <tr>
-                          <td
-                            colSpan={6}
-                            className="p-0"
-                            style={{
-                              backgroundColor: 'var(--acct-surface-subtle)',
-                            }}
-                          >
-                            <div className="px-4 sm:px-6 py-3.5 border-t acct-border-subtle space-y-3">
-                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 acct-muted">
-                                  <span>
-                                    Konversi:{' '}
-                                    <strong className="acct-ink">
-                                      {packSpec}
-                                    </strong>
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span>
-                                    Net Periode:{' '}
-                                    <strong
-                                      className={`acct-num ${
-                                        s.netVal < -0.5
-                                          ? 'acct-neg'
-                                          : s.netVal > 0.5
-                                          ? 'acct-pos'
-                                          : 'acct-ink'
-                                      }`}
-                                    >
-                                      {s.netVal < -0.5
-                                        ? `−${formatRupiah(Math.abs(s.netVal))}`
-                                        : s.netVal > 0.5
-                                        ? `+${formatRupiah(Math.abs(s.netVal))}`
-                                        : 'Rp 0'}
-                                    </strong>
-                                  </span>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    onOpenProductInCekBarang(s.name);
-                                  }}
-                                  className="inline-flex items-center gap-1 font-semibold acct-cobalt hover:underline cursor-pointer"
-                                >
-                                  <span>Buka di All Item</span>
-                                  <ExternalLink className="w-3.5 h-3.5" />
-                                </button>
-                              </div>
-
-                              <div
-                                className="overflow-x-auto border acct-border rounded-md"
-                                style={{ backgroundColor: 'var(--acct-surface)' }}
-                              >
-                                <table className="w-full border-collapse text-left text-xs">
-                                  <thead>
-                                    <tr>
-                                      <th className="acct-th py-2 px-3">
-                                        Tanggal
-                                      </th>
-                                      <th className="acct-th py-2 px-2 text-right">
-                                        Sistem ESB
-                                      </th>
-                                      <th className="acct-th py-2 px-2 text-right">
-                                        Fisik
-                                      </th>
-                                      <th className="acct-th py-2 px-2 text-right">
-                                        Selisih Qty
-                                      </th>
-                                      <th className="acct-th py-2 px-3 text-right">
-                                        Nilai (Rp)
-                                      </th>
-                                    </tr>
-                                  </thead>
-                                  <tbody className="divide-y acct-border-subtle">
-                                    {item.entries.map((entry, eIdx) => {
-                                      const r = entry.meta.row;
-                                      const unit = r[1];
-                                      const packNote = formatPackEquivalent(
-                                        Math.abs(r[4]),
-                                        unit,
-                                        r[0]
-                                      );
-                                      const rowState =
-                                        r[4] < -1e-9 || r[6] < -0.5
-                                          ? 'neg'
-                                          : r[4] > 1e-9 || r[6] > 0.5
-                                          ? 'pos'
-                                          : 'pas';
-                                      const tone =
-                                        rowState === 'neg'
-                                          ? 'acct-neg'
-                                          : rowState === 'pos'
-                                          ? 'acct-pos'
-                                          : 'acct-muted';
-                                      return (
-                                        <tr
-                                          key={`${entry.date}-${eIdx}`}
-                                          className="acct-row-hover"
-                                        >
-                                          <td className="py-2 px-3 whitespace-nowrap">
-                                            <button
-                                              type="button"
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                onOpenDayInHarian(entry.date);
-                                              }}
-                                              className="font-semibold acct-cobalt hover:underline cursor-pointer"
-                                            >
-                                              {formatDateId(entry.date)}
-                                            </button>
-                                          </td>
-                                          <td className="py-2 px-2 text-right acct-num acct-sec whitespace-nowrap">
-                                            {formatQty(r[2])} {unit}
-                                          </td>
-                                          <td className="py-2 px-2 text-right acct-num acct-ink whitespace-nowrap">
-                                            {formatQty(r[3])} {unit}
-                                          </td>
-                                          <td
-                                            className={`py-2 px-2 text-right acct-num font-semibold whitespace-nowrap ${tone}`}
-                                          >
-                                            {rowState === 'neg'
-                                              ? `−${formatQty(
-                                                  Math.abs(r[4])
-                                                )} ${unit}`
-                                              : rowState === 'pos'
-                                              ? `+${formatQty(
-                                                  Math.abs(r[4])
-                                                )} ${unit}`
-                                              : `0 ${unit}`}
-                                            {packNote ? ` (${packNote})` : ''}
-                                          </td>
-                                          <td
-                                            className={`py-2 px-3 text-right acct-num font-bold whitespace-nowrap ${tone}`}
-                                          >
-                                            {rowState === 'neg'
-                                              ? `−${formatRupiah(
-                                                  Math.abs(r[6])
-                                                )}`
-                                              : rowState === 'pos'
-                                              ? `+${formatRupiah(
-                                                  Math.abs(r[6])
-                                                )}`
-                                              : 'Rp 0'}
-                                          </td>
-                                        </tr>
-                                      );
-                                    })}
-                                  </tbody>
-                                </table>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-              <tfoot>
-                <tr
-                  className="acct-double-rule"
-                  style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
-                >
-                  <td
-                    colSpan={5}
-                    className="py-3 pl-4 sm:pl-6 pr-2 text-xs font-bold acct-ink"
+                    );
+                  })}
+                </tbody>
+                <tfoot>
+                  <tr
+                    className="acct-double-rule"
+                    style={{ backgroundColor: 'var(--acct-surface-subtle)' }}
                   >
-                    Grand Total ({filteredProducts.length} item)
-                  </td>
-                  <td
-                    className={`py-3 pl-2 pr-4 sm:pr-6 text-right acct-num text-sm font-bold whitespace-nowrap ${
-                      mode === 'neg' ? 'acct-neg' : 'acct-pos'
-                    }`}
-                  >
-                    {mode === 'neg'
-                      ? `−${formatRupiah(Math.abs(filteredTotal))}`
-                      : `+${formatRupiah(Math.abs(filteredTotal))}`}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
+                    <td colSpan={5} className="py-3 pl-6 pr-2 text-xs font-bold acct-ink">
+                      Grand Total ({filteredProducts.length} item)
+                    </td>
+                    <td
+                      className={`py-3 pl-2 pr-6 text-right acct-num text-sm font-bold whitespace-nowrap ${
+                        mode === 'neg' ? 'acct-neg' : 'acct-pos'
+                      }`}
+                    >
+                      {mode === 'neg'
+                        ? `−${formatRupiah(Math.abs(filteredTotal))}`
+                        : `+${formatRupiah(Math.abs(filteredTotal))}`}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
         )}
       </section>
+
+      {/* ITEM DETAIL & DAILY JOURNAL POPUP */}
+      {(() => {
+        const activeItem = selectedItemName
+          ? filteredProducts.find((p) => p.stat.name === selectedItemName) ?? null
+          : null;
+        if (!activeItem) return null;
+        const s = activeItem.stat;
+        const displayVal = mode === 'neg' ? s.negVal : s.posVal;
+        const packSpec =
+          getItemPackagingSpec(s.name)?.specText || 'Sesuai satuan dasar ESB';
+
+        return (
+          <AcctPopup
+            open={true}
+            onClose={() => setSelectedItemName(null)}
+            wide
+            eyebrow={`${activeGroupDef.shortLabel} · ${s.category}`}
+            title={s.name}
+            subtitle={`Konversi: ${packSpec}`}
+            footer={
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedItemName(null)}
+                  className="acct-btn-outline px-4 py-2 text-xs cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedItemName(null);
+                    onOpenProductInCekBarang(s.name);
+                  }}
+                  className="acct-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs cursor-pointer"
+                >
+                  <span>Buka di All Item</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            }
+          >
+            <AcctPopupStatGrid
+              items={[
+                {
+                  label: mode === 'neg' ? 'Total Defisit' : 'Total Surplus',
+                  value:
+                    mode === 'neg'
+                      ? `−${formatRupiah(Math.abs(displayVal))}`
+                      : `+${formatRupiah(Math.abs(displayVal))}`,
+                  sub:
+                    s.lastUnitPrice > 0
+                      ? `Harga @${formatRupiah(s.lastUnitPrice, false)}`
+                      : undefined,
+                  tone: mode === 'neg' ? 'neg' : 'pos',
+                },
+                {
+                  label: 'Sistem ESB vs Fisik',
+                  value: formatQtyMap(activeItem.opByUnit, s.name),
+                  sub: `ESB: ${formatQtyMap(activeItem.sysByUnit, s.name)}`,
+                },
+              ]}
+            />
+
+            <AcctPopupSection
+              title="Jurnal Opname Harian"
+              right={`${activeItem.entries.length} tanggal`}
+            >
+              <div className="acct-divide">
+                {activeItem.entries.map((entry, eIdx) => {
+                  const r = entry.meta.row;
+                  const unit = r[1];
+                  const packNote = formatPackEquivalent(
+                    Math.abs(r[4]),
+                    unit,
+                    r[0]
+                  );
+                  const rowState =
+                    r[4] < -1e-9 || r[6] < -0.5
+                      ? 'neg'
+                      : r[4] > 1e-9 || r[6] > 0.5
+                      ? 'pos'
+                      : 'pas';
+                  const tone =
+                    rowState === 'neg'
+                      ? 'acct-neg'
+                      : rowState === 'pos'
+                      ? 'acct-pos'
+                      : 'acct-muted';
+
+                  return (
+                    <button
+                      key={`${entry.date}-${eIdx}`}
+                      type="button"
+                      onClick={() => {
+                        setSelectedItemName(null);
+                        onOpenDayInHarian(entry.date);
+                      }}
+                      className="acct-tap-row"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[13px] font-semibold acct-cobalt">
+                          {formatDateId(entry.date)}
+                        </div>
+                        <div className="text-[11px] acct-muted acct-num mt-0.5 truncate">
+                          ESB {formatQty(r[2])} → Fisik {formatQty(r[3])} {unit}
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className={`acct-num text-[13px] font-bold ${tone}`}>
+                          {rowState === 'neg'
+                            ? `−${formatRupiah(Math.abs(r[6]))}`
+                            : rowState === 'pos'
+                            ? `+${formatRupiah(Math.abs(r[6]))}`
+                            : 'Rp 0'}
+                        </div>
+                        <div className={`acct-num text-[11px] ${tone}`}>
+                          {rowState === 'neg'
+                            ? `−${formatQty(Math.abs(r[4]))} ${unit}`
+                            : rowState === 'pos'
+                            ? `+${formatQty(Math.abs(r[4]))} ${unit}`
+                            : `0 ${unit}`}
+                          {packNote ? ` (${packNote})` : ''}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </AcctPopupSection>
+          </AcctPopup>
+        );
+      })()}
     </div>
   );
 }

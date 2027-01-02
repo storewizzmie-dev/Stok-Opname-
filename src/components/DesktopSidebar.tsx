@@ -21,7 +21,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   branchName,
 }) => {
   const isLaporanChildActive = (LAPORAN_CHILD_IDS as readonly string[]).includes(activeId);
-  const [laporanOpen, setLaporanOpen] = useState<boolean>(isLaporanChildActive);
+  const [laporanOpen, setLaporanOpen] = useState<boolean>(true);
 
   useEffect(() => {
     if (isLaporanChildActive) {
@@ -42,9 +42,8 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   const laporanChildren = LAPORAN_CHILD_IDS.map((id) => items.find((i) => i.id === id)).filter(
     (x): x is WaveNavItem => Boolean(x)
   );
-  const otherItems = items.filter(
-    (i) => i.id !== 'beranda' && !(LAPORAN_CHILD_IDS as readonly string[]).includes(i.id)
-  );
+  const opsItems = items.filter((i) => ['kedatangan', 'po', 'pemakaian'].includes(i.id));
+  const settingsItem = items.find((i) => i.id === 'pengaturan');
 
   const renderPrimaryButton = (item: WaveNavItem) => {
     const isActive = item.id === activeId;
@@ -54,10 +53,10 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         type="button"
         aria-current={isActive ? 'page' : undefined}
         onClick={() => onSelect(item.id)}
-        className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-[11px] text-[13.5px] transition-colors cursor-pointer text-left w-full ${
+        className={`relative flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] transition-colors cursor-pointer text-left w-full ${
           isActive
-            ? 'bg-gradient-to-r from-[#D92D20] to-[#C93622] text-white font-bold shadow-[0_8px_20px_-4px_rgba(201,54,34,0.55)]'
-            : 'text-[#D7D1CA] font-medium hover:text-white hover:bg-white/[0.06]'
+            ? 'bg-[#2563EB] text-white font-semibold'
+            : 'text-[#CBD5E1] font-medium hover:text-white hover:bg-white/[0.06]'
         }`}
       >
         <span className="flex items-center justify-center w-[18px] h-[18px] shrink-0 [&>svg]:w-[17px] [&>svg]:h-[17px] [&>svg]:stroke-[1.9]">
@@ -73,54 +72,47 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
       aria-label="Navigasi desktop"
       className="stokku-sidebar hidden lg:flex lg:flex-col shrink-0 select-none"
     >
-      {/* Ambient subtle crimson glow in lower-left corner */}
-      <div aria-hidden="true" className="stokku-sidebar-glow" />
-
       <div className="relative z-10 flex flex-col h-full min-h-0">
         {/* Brand header */}
         <button
           type="button"
           onClick={() => onSelect('beranda')}
-          className="flex items-center gap-3 px-2.5 pb-6 pt-1 text-left cursor-pointer group shrink-0"
+          className="flex items-center gap-2.5 px-2 pb-5 pt-1 text-left cursor-pointer group shrink-0 border-b border-white/[0.08] mb-4"
         >
-          <span className="w-8 h-8 rounded-[9px] bg-[#C93622] text-white font-display font-extrabold text-[15px] grid place-items-center shadow-[0_6px_16px_rgba(201,54,34,0.45)] group-hover:scale-105 transition-transform">
+          <span className="w-8 h-8 rounded-lg bg-[#2563EB] text-white font-display font-bold text-[15px] grid place-items-center shrink-0">
             S
           </span>
-          <span className="font-display font-extrabold text-[17px] tracking-tight text-[#F8F5EF]">
+          <span className="font-display font-bold text-[16px] tracking-tight text-white">
             Stokku
           </span>
         </button>
 
-        {/* Primary navigation with collapsible Laporan group */}
-        <nav className="flex flex-col gap-1.5 flex-1 min-h-0 overflow-y-auto scrollbar-none pr-0.5">
+        {/* Primary navigation grouped by accounting workflow */}
+        <nav className="flex flex-col gap-1 flex-1 min-h-0 overflow-y-auto scrollbar-none pr-0.5">
           {berandaItem && renderPrimaryButton(berandaItem)}
 
-          {/* Collapsible Group: Laporan (Harian, All Item, Laba) */}
-          <div className="flex flex-col">
+          {/* Collapsible Group: Laporan */}
+          <div className="flex flex-col mt-3">
             <button
               type="button"
               aria-expanded={laporanOpen}
               onClick={() => setLaporanOpen((prev) => !prev)}
-              className={`relative flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[11px] text-[13.5px] transition-colors cursor-pointer text-left w-full ${
-                isLaporanChildActive && !laporanOpen
-                  ? 'bg-white/[0.1] text-white font-bold'
-                  : laporanOpen || isLaporanChildActive
-                  ? 'bg-white/[0.06] text-white font-semibold'
-                  : 'text-[#D7D1CA] font-medium hover:text-white hover:bg-white/[0.06]'
+              className={`relative flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-[12px] font-semibold transition-colors cursor-pointer text-left w-full ${
+                isLaporanChildActive
+                  ? 'text-white'
+                  : 'text-[#94A3B8] hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-3 min-w-0">
-                <span className="flex items-center justify-center w-[18px] h-[18px] shrink-0">
-                  <FileBarChart2 className="w-[17px] h-[17px] stroke-[1.9]" />
-                </span>
-                <span className="truncate">Laporan</span>
+              <span className="flex items-center gap-2.5 min-w-0">
+                <FileBarChart2 className="w-4 h-4 shrink-0 stroke-[1.9]" />
+                <span className="truncate">Laporan & Audit</span>
               </span>
               <motion.span
                 animate={{ rotate: laporanOpen ? 180 : 0 }}
-                transition={{ duration: 0.38, ease: EXPAND_EASE }}
-                className="flex items-center justify-center shrink-0 text-[#B8B1A8]"
+                transition={{ duration: 0.22, ease: EXPAND_EASE }}
+                className="flex items-center justify-center shrink-0 text-[#64748B]"
               >
-                <ChevronDown className="w-4 h-4" />
+                <ChevronDown className="w-3.5 h-3.5" />
               </motion.span>
             </button>
 
@@ -131,37 +123,29 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: 'auto', opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.42, ease: EXPAND_EASE }}
+                  transition={{ duration: 0.22, ease: EXPAND_EASE }}
                   className="overflow-hidden"
                 >
-                  <div className="mt-1 ml-4 pl-2.5 border-l border-white/12 flex flex-col gap-1 py-0.5">
-                    {laporanChildren.map((child, idx) => {
+                  <div className="mt-1 ml-3 pl-2.5 border-l border-white/[0.1] flex flex-col gap-1 py-0.5">
+                    {laporanChildren.map((child) => {
                       const isActive = child.id === activeId;
                       return (
-                        <motion.button
+                        <button
                           key={child.id}
                           type="button"
                           aria-current={isActive ? 'page' : undefined}
-                          initial={{ opacity: 0, y: -6 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          exit={{ opacity: 0, y: -4 }}
-                          transition={{
-                            duration: 0.34,
-                            delay: idx * 0.04,
-                            ease: EXPAND_EASE,
-                          }}
                           onClick={() => onSelect(child.id)}
-                          className={`relative flex items-center gap-2.5 px-3 py-2 rounded-[10px] text-[13px] transition-colors cursor-pointer text-left w-full ${
+                          className={`relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] transition-colors cursor-pointer text-left w-full ${
                             isActive
-                              ? 'bg-gradient-to-r from-[#D92D20] to-[#C93622] text-white font-bold shadow-[0_6px_16px_-4px_rgba(201,54,34,0.55)]'
-                              : 'text-[#C8C1B8] font-medium hover:text-white hover:bg-white/[0.06]'
+                              ? 'bg-[#2563EB] text-white font-semibold'
+                              : 'text-[#CBD5E1] font-medium hover:text-white hover:bg-white/[0.06]'
                           }`}
                         >
                           <span className="flex items-center justify-center w-[16px] h-[16px] shrink-0 [&>svg]:w-[15px] [&>svg]:h-[15px] [&>svg]:stroke-[1.9]">
                             {child.icon}
                           </span>
                           <span className="truncate">{child.label}</span>
-                        </motion.button>
+                        </button>
                       );
                     })}
                   </div>
@@ -170,21 +154,32 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             </AnimatePresence>
           </div>
 
-          {otherItems.map(renderPrimaryButton)}
+          <div className="mt-3 pt-3 border-t border-white/[0.08] flex flex-col gap-1">
+            <div className="px-3 pb-1 text-[11px] font-semibold text-[#64748B]">
+              Operasional & PO
+            </div>
+            {opsItems.map(renderPrimaryButton)}
+          </div>
+
+          {settingsItem && (
+            <div className="mt-3 pt-3 border-t border-white/[0.08]">
+              {renderPrimaryButton(settingsItem)}
+            </div>
+          )}
         </nav>
 
-        {/* Bottom Store Profile Card */}
-        <div className="mt-auto pt-4 shrink-0">
-          <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] px-3 py-2.5 flex items-center gap-2.5 backdrop-blur-xs">
-            <span className="w-8 h-8 rounded-full bg-[#39342E] border border-white/10 text-[#F8F5EF] text-[11px] font-extrabold grid place-items-center shrink-0">
+        {/* Bottom Store Profile */}
+        <div className="mt-auto pt-4 shrink-0 border-t border-white/[0.08]">
+          <div className="rounded-lg bg-white/[0.04] border border-white/[0.08] px-3 py-2.5 flex items-center gap-2.5">
+            <span className="w-8 h-8 rounded-md bg-[#1E293B] border border-white/10 text-white text-[11px] font-bold grid place-items-center shrink-0">
               {initials}
             </span>
             <div className="min-w-0 leading-tight">
-              <div className="text-[12.5px] font-bold text-[#F8F5EF] truncate">
+              <div className="text-[12.5px] font-semibold text-white truncate">
                 {storeTitle}
               </div>
-              <div className="text-[11px] text-[#ABA49B] truncate mt-0.5">
-                Operasional Outlet
+              <div className="text-[11px] text-[#94A3B8] truncate mt-0.5">
+                Buku Besar Outlet
               </div>
             </div>
           </div>
