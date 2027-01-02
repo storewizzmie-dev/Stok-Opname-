@@ -58,6 +58,7 @@ import {
   StatCell,
   type LimeBarDatum,
 } from './MindflowVisuals';
+import { PoHistory } from './PoHistory';
 
 interface UploadFileStatus {
   id: string;
@@ -90,8 +91,6 @@ const MONTHS_SHORT_ID = [
   'Nov',
   'Des',
 ] as const;
-
-const WEEKDAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'] as const;
 
 function formatShortDayDateId(isoDate: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
@@ -202,9 +201,6 @@ export function PoBahanView({
   const [isDragging, setIsDragging] = useState(false);
   const [isParsingBatch, setIsParsingBatch] = useState(false);
 
-  // History controls
-  const [historyLimit, setHistoryLimit] = useState<number>(14);
-  const [historyDayFilter, setHistoryDayFilter] = useState<number | 'all'>('all');
 
   // Calculation state
   const [calcResult, setCalcResult] = useState<PoCalculationOutput | null>(null);
@@ -219,9 +215,7 @@ export function PoBahanView({
   const [uploadPanelOpen, setUploadPanelOpen] = useState(false);
   const [settingsPanelOpen, setSettingsPanelOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [avgPanelOpen, setAvgPanelOpen] = useState(true);
   const [expandedResultSamples, setExpandedResultSamples] = useState<Record<string, boolean>>({});
-  const [expandedHistoryDates, setExpandedHistoryDates] = useState<Record<string, boolean>>({});
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -282,55 +276,6 @@ export function PoBahanView({
     () => Object.keys(analytics.usageByDate).sort().reverse(),
     [analytics.usageByDate]
   );
-
-  const filteredHistoryDates = useMemo(
-    () =>
-      historyDayFilter === 'all'
-        ? usageDatesDesc
-        : usageDatesDesc.filter((d) => getDayOfWeekUtc(d) === historyDayFilter),
-    [usageDatesDesc, historyDayFilter]
-  );
-
-  const displayedHistoryDates = useMemo(
-    () => filteredHistoryDates.slice(0, historyLimit),
-    [filteredHistoryDates, historyLimit]
-  );
-
-  const historySummary = useMemo(() => {
-    const avgByItem: Record<string, number> = {};
-    const posAvgByItem: Record<string, number> = {};
-    for (const def of itemDefs) {
-      avgByItem[def.name] = 0;
-      posAvgByItem[def.name] = 0;
-    }
-    let salesSum = 0;
-    let salesCount = 0;
-    for (const d of displayedHistoryDates) {
-      const rowUsage = analytics.usageByDate[d] ?? {};
-      for (const def of itemDefs) {
-        const posKg = (rowUsage[def.sourceKey] || 0) * def.factor;
-        const shrinkMult = 1 + (def.shrinkagePct ?? 0) / 100;
-        posAvgByItem[def.name] += posKg;
-        avgByItem[def.name] += posKg * shrinkMult;
-      }
-      if (store.daily[d] !== undefined && store.daily[d] > 0) {
-        salesSum += store.daily[d];
-        salesCount++;
-      }
-    }
-    const n = displayedHistoryDates.length;
-    if (n > 0) {
-      for (const def of itemDefs) {
-        avgByItem[def.name] = avgByItem[def.name] / n;
-        posAvgByItem[def.name] = posAvgByItem[def.name] / n;
-      }
-    }
-    return {
-      avgByItem,
-      posAvgByItem,
-      avgSales: salesCount > 0 ? salesSum / salesCount : 0,
-    };
-  }, [displayedHistoryDates, itemDefs, analytics.usageByDate, store.daily]);
 
   const todayIso = useMemo(() => getLocalTodayIso(), []);
   const midDates = useMemo(
@@ -696,26 +641,6 @@ export function PoBahanView({
       tone: 'lime',
     }));
   }, [calcResult]);
-
-  const historyBarData = useMemo<LimeBarDatum[]>(() => {
-    const recent = [...displayedHistoryDates].slice(0, 10).reverse();
-    return recent.map((d) => {
-      const rowUsage = analytics.usageByDate[d] ?? {};
-      const totalKgDay = itemDefs.reduce((acc, def) => {
-        const posKg = (rowUsage[def.sourceKey] || 0) * def.factor;
-        const mult = 1 + (def.shrinkagePct ?? 0) / 100;
-        return acc + posKg * mult;
-      }, 0);
-      return {
-        key: d,
-        label: d.slice(8, 10),
-        value: totalKgDay,
-        displayValue: `${formatKg1(totalKgDay)} kg`,
-        tone: analytics.outliers.has(d) ? 'warn' : 'lime',
-        active: Boolean(expandedHistoryDates[d]),
-      };
-    });
-  }, [displayedHistoryDates, analytics.usageByDate, analytics.outliers, itemDefs, expandedHistoryDates]);
 
   return (
     <div data-no-countup className="acct-root space-y-4">
@@ -1726,256 +1651,14 @@ export function PoBahanView({
               </button>
             </section>
           ) : (
-            <>
-              {/* Filter & Bar Chart Card */}
-              <section className="mf-card p-4 space-y-3.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="acct-h2 text-[15px] acct-ink">
-                      Riwayat Pemakaian Bahan PO
-                    </h2>
-                    <p className="text-[12px] acct-muted mt-0.5">
-                      Menampilkan {displayedHistoryDates.length} hari — klik tanggal atau batang grafik untuk rincian lengkap {itemDefs.length} bahan.
-                    </p>
-                  </div>
-                  <div className="acct-seg inline-grid grid-cols-2">
-                    <button
-                      type="button"
-                      data-active={historyLimit === 14}
-                      onClick={() => setHistoryLimit(14)}
-                      className="acct-seg-btn"
-                    >
-                      14 Hari
-                    </button>
-                    <button
-                      type="button"
-                      data-active={historyLimit > 14}
-                      onClick={() => setHistoryLimit(9999)}
-                      className="acct-seg-btn"
-                    >
-                      Semua ({filteredHistoryDates.length})
-                    </button>
-                  </div>
-                </div>
-
-                {/* Weekday Filter — Electric Lime Active State */}
-                <div className="grid grid-cols-4 sm:flex sm:flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setHistoryDayFilter('all')}
-                    className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[12px] font-bold border cursor-pointer transition-colors ${
-                      historyDayFilter === 'all'
-                        ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
-                        : 'acct-btn-outline'
-                    }`}
-                  >
-                    Semua
-                  </button>
-                  {[1, 2, 3, 4, 5, 6, 0].map((dowIdx) => (
-                    <button
-                      key={dowIdx}
-                      type="button"
-                      onClick={() => setHistoryDayFilter(dowIdx)}
-                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-[12px] font-bold border cursor-pointer transition-colors ${
-                        historyDayFilter === dowIdx
-                          ? 'bg-[var(--acct-accent)] border-[var(--acct-accent)] text-[var(--acct-accent-fg)]'
-                          : 'acct-btn-outline'
-                      }`}
-                    >
-                      {WEEKDAY_SHORT[dowIdx]}
-                    </button>
-                  ))}
-                </div>
-
-                {historyBarData.length > 0 && (
-                  <div className="rounded-xl border border-[var(--acct-border)] bg-[var(--acct-bg-subtle)] p-3.5 space-y-2">
-                    <div className="text-[12px] font-bold acct-ink">
-                      Grafik Total Pemakaian Harian (kg · {historyBarData.length} Hari Terakhir)
-                    </div>
-                    <LimeVerticalBarChart
-                      data={historyBarData}
-                      height={115}
-                      onSelect={(dateKey) =>
-                        setExpandedHistoryDates((prev) => ({
-                          ...prev,
-                          [dateKey]: !prev[dateKey],
-                        }))
-                      }
-                    />
-                  </div>
-                )}
-              </section>
-
-              {/* INLINE RATA-RATA PEMAKAIAN (Zero Popup) */}
-              <InlineExpandBox
-                title={`Rata-rata Pemakaian per Hari (${displayedHistoryDates.length} hari)`}
-                subtitle={
-                  historyDayFilter === 'all'
-                    ? 'Semua hari pada filter aktif'
-                    : `Khusus hari ${DAYS_ID[historyDayFilter]}`
-                }
-                open={avgPanelOpen}
-                onToggle={() => setAvgPanelOpen((v) => !v)}
-                rightBadge={
-                  historySummary.avgSales > 0 ? (
-                    <span className="acct-num text-[11.5px] font-bold acct-lime">
-                      Sales Rp {Math.round(historySummary.avgSales).toLocaleString('id-ID')}
-                    </span>
-                  ) : undefined
-                }
-              >
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {itemDefs.map((def) => {
-                    const avgKg = historySummary.avgByItem[def.name] || 0;
-                    const posAvgKg = historySummary.posAvgByItem[def.name] || 0;
-                    const packStr = formatPackEquiv(avgKg, def.packSizeKg);
-                    return (
-                      <div
-                        key={def.name}
-                        className="mf-metric-cell flex items-center justify-between gap-2"
-                      >
-                        <div className="min-w-0">
-                          <div className="text-[12.5px] font-bold acct-ink break-words flex items-center gap-1.5">
-                            {def.packSizeKg && <Snowflake className="w-3.5 h-3.5 acct-lime shrink-0" />}
-                            <span>{def.name}</span>
-                          </div>
-                          {def.shrinkagePct ? (
-                            <div className="text-[10.5px] acct-muted acct-num mt-0.5">
-                              POS {formatKgSmart(posAvgKg)} kg + susut {def.shrinkagePct}%
-                            </div>
-                          ) : null}
-                        </div>
-                        <div className="text-right shrink-0">
-                          <div className="acct-num text-[13px] font-extrabold acct-lime">
-                            {formatKgSmart(avgKg)} kg/hr
-                          </div>
-                          {packStr && (
-                            <div className="text-[10.5px] acct-muted acct-num">
-                              {packStr}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </InlineExpandBox>
-
-              {/* COMPLETE INLINE DAILY HISTORY CARDS (Zero Popup) */}
-              {displayedHistoryDates.length === 0 ? (
-                <section className="mf-card py-10 px-4 text-center text-[13px] acct-muted">
-                  Tidak ada data untuk hari yang dipilih.
-                </section>
-              ) : (
-                <div className="space-y-2.5">
-                  {displayedHistoryDates.map((d) => {
-                    const rowUsage = analytics.usageByDate[d] ?? {};
-                    const isOutlier = analytics.outliers.has(d);
-                    const sales = store.daily[d];
-                    const totalKgDay = itemDefs.reduce((acc, def) => {
-                      const posKg = (rowUsage[def.sourceKey] || 0) * def.factor;
-                      const mult = 1 + (def.shrinkagePct ?? 0) / 100;
-                      return acc + posKg * mult;
-                    }, 0);
-                    const isExpanded = Boolean(expandedHistoryDates[d]);
-
-                    return (
-                      <section key={d} className="mf-card overflow-hidden">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setExpandedHistoryDates((prev) => ({
-                              ...prev,
-                              [d]: !prev[d],
-                            }))
-                          }
-                          aria-expanded={isExpanded}
-                          className="w-full p-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[var(--acct-surface-hover)] transition-colors"
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[14px] font-extrabold acct-ink">
-                                {formatShortDayDateId(d)}
-                              </span>
-                              {isOutlier && (
-                                <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[var(--acct-warn-soft)] acct-warn">
-                                  Hari Ramai
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[12px] acct-muted acct-num mt-0.5 break-words">
-                              {sales && sales > 0
-                                ? `Net Sales Rp ${Math.round(sales).toLocaleString('id-ID')}`
-                                : d}{' '}
-                              · {itemDefs.length} bahan PO
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-2.5 shrink-0">
-                            <div className="text-right">
-                              <div className="text-[14.5px] acct-num font-extrabold acct-lime">
-                                {formatKg1(totalKgDay)} kg
-                              </div>
-                              <div className="text-[10.5px] acct-muted">
-                                {isExpanded ? 'Tutup rincian' : 'Buka rincian'}
-                              </div>
-                            </div>
-                            <ChevronDown
-                              className={`w-4 h-4 acct-lime transition-transform duration-200 ${
-                                isExpanded ? 'rotate-180' : ''
-                              }`}
-                            />
-                          </div>
-                        </button>
-
-                        {isExpanded && (
-                          <div className="px-4 pb-4 pt-2 border-t border-[var(--acct-hairline)] bg-[var(--acct-bg-subtle)]/50">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                              {itemDefs.map((def) => {
-                                const posKg = (rowUsage[def.sourceKey] || 0) * def.factor;
-                                const shrinkPct = def.shrinkagePct ?? 0;
-                                const actualKg = posKg * (1 + shrinkPct / 100);
-                                const packStr = formatPackEquiv(actualKg, def.packSizeKg);
-                                return (
-                                  <div
-                                    key={def.name}
-                                    className="mf-metric-cell flex items-center justify-between gap-2"
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="text-[12.5px] font-bold acct-ink break-words flex items-center gap-1.5">
-                                        {def.packSizeKg && (
-                                          <Snowflake className="w-3.5 h-3.5 acct-lime shrink-0" />
-                                        )}
-                                        <span>{def.name}</span>
-                                      </div>
-                                      {shrinkPct > 0 && (
-                                        <div className="text-[10.5px] acct-muted acct-num mt-0.5">
-                                          POS {formatKgSmart(posKg)} kg + susut {shrinkPct}%
-                                        </div>
-                                      )}
-                                    </div>
-                                    <div className="text-right shrink-0">
-                                      <div className="text-[13px] acct-num font-bold acct-ink">
-                                        {formatKgSmart(actualKg)} kg
-                                      </div>
-                                      {packStr && (
-                                        <div className="text-[10.5px] acct-lime font-semibold acct-num">
-                                          {packStr}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        )}
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
-            </>
+            <PoHistory
+              itemDefs={itemDefs}
+              usageByDate={analytics.usageByDate}
+              datesDesc={usageDatesDesc}
+              sales={store.daily}
+              outliers={analytics.outliers}
+              targetDate={settings.targetDate}
+            />
           )}
         </div>
       )}

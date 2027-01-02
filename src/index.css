@@ -3353,3 +3353,36 @@ button.donut-row:hover { background: var(--acct-surface-hover); }
 @media (min-width: 1024px) { .pg-bar { margin-top: -14px; } .pg-bar-sub { color: var(--acct-ink-muted); font-size: 15px; } }
 .nav-link[aria-current="page"] .acct-muted { color: rgba(255, 255, 255, 0.86); }
 @media (min-width: 1024px) { .wz-main > .notice { margin-bottom: 30px; } }
+
+/* ---------- Riwayat PO: kartu bahan & tabel geser ---------- */
+.h-scroll { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; }
+.h-scroll::-webkit-scrollbar { display: none; }
+@media (min-width: 1024px) { .h-scroll { margin: 0; padding: 2px 0; } }
+.item-card { flex: 0 0 124px; min-width: 0; padding: 10px 12px; text-align: left; border-radius: 12px; border: 1px solid var(--acct-border); background: var(--acct-surface-subtle); cursor: pointer; transition: border-color 140ms ease; }
+.item-card:hover { border-color: var(--acct-border-strong); }
+.item-card[data-active="true"] { border-color: var(--acct-accent); background: var(--acct-surface-active); box-shadow: inset 0 0 0 1px var(--acct-accent); }
+
+.usage-scroll { overflow: auto; max-height: min(74dvh, 720px); border-top: 1px solid var(--acct-border-subtle); -webkit-overflow-scrolling: touch; }
+.usage-scroll:focus-visible { outline-offset: -3px; }
+.usage-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.usage-table th, .usage-table td { padding: 0 12px; height: 54px; white-space: nowrap; border-bottom: 1px solid var(--acct-border-subtle); }
+.usage-table td { min-width: 78px; text-align: right; color: var(--acct-ink); cursor: pointer; background: color-mix(in srgb, var(--chart-accent) var(--heat, 0%), transparent); }
+.usage-table tbody th { position: sticky; left: 0; z-index: 2; text-align: left; font-weight: 700; color: var(--acct-ink); background: var(--acct-surface); border-right: 1px solid var(--acct-border); line-height: 1.35; }
+.usage-table th span { display: block; font-size: 12px; font-weight: 500; color: var(--acct-ink-muted); }
+.usage-table th em { margin-left: 6px; padding: 1px 6px; border-radius: 6px; font-size: 12px; font-style: normal; font-weight: 600; color: var(--acct-warn); background: var(--acct-warn-soft); }
+.usage-table thead th { position: sticky; top: 0; z-index: 3; height: 50px; padding: 0; font-size: 13px; font-weight: 600; text-align: right; color: var(--acct-ink-secondary); background: var(--acct-surface-alt); }
+.usage-table thead th:first-child { left: 0; z-index: 4; padding: 0 12px; text-align: left; border-right: 1px solid var(--acct-border); line-height: 1.3; }
+.usage-table thead button { width: 100%; height: 50px; padding: 0 12px; text-align: right; cursor: pointer; font: inherit; color: inherit; }
+.usage-table thead button:focus-visible { outline-offset: -3px; }
+.usage-table thead th[data-active="true"] { color: #FFFFFF; background: var(--acct-accent); }
+.usage-table .avg-row > * { position: sticky; top: 50px; z-index: 2; font-weight: 700; background: var(--acct-surface-active); cursor: default; }
+.usage-table .avg-row > th { z-index: 3; background: var(--acct-surface-active); }
+.usage-table td[data-active="true"] { box-shadow: inset 1px 0 0 var(--acct-accent), inset -1px 0 0 var(--acct-accent); }
+.usage-table tr[data-active="true"] > th { box-shadow: inset 3px 0 0 var(--acct-accent); }
+.chart-ref { font-size: 12px; font-weight: 600; fill: var(--acct-ink-secondary); paint-order: stroke; stroke: var(--acct-surface); stroke-width: 4px; }
+@media (max-width: 639px) {
+  .usage-table th, .usage-table td { padding: 0 10px; }
+  .usage-table td { min-width: 66px; }
+  .usage-table thead th:first-child, .usage-table thead button { padding: 0 10px; }
+  .usage-table th em { margin-left: 4px; padding: 0 5px; }
+}
